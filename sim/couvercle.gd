@@ -9,7 +9,6 @@ extends RefCounted
 
 const Recipient := preload("res://sim/recipient.gd")
 
-const AXE := Vector3.UP  # axe du récipient dans son propre repère, pas la verticale du monde
 const FUITE_M2 := 20e-6  # le bord n'est jamais étanche
 const REBOND := 0.3  # part de la vitesse rendue par un choc
 const VITESSE_REPOS_M_S := 0.005  # en dessous, le choc ne rebondit plus
@@ -60,7 +59,7 @@ func ouverture_m2(p_hauteur_m: float) -> float:
 func avancer(duree_s: float, gravite_m_s2: Vector3) -> void:
 	var nb := maxi(1, ceili(duree_s / SOUS_PAS_S - 1e-9))
 	var dt_s := duree_s / nb
-	var gravite_axe_m_s2 := gravite_m_s2.dot(AXE)
+	var gravite_axe_m_s2 := gravite_m_s2.dot(Recipient.AXE)
 	var gaz_sorti_kg := 0.0
 	hauteur_max_m = hauteur_m
 	vitesse_choc_m_s = 0.0
