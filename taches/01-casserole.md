@@ -16,6 +16,8 @@ Un feu, une casserole d'eau, un couvercle, des pierres. Le couvercle doit trembl
 
 - Le feu chauffe la casserole posée dessus : 3000 W x (T_flamme - T) / (T_flamme - 20 °C), T_flamme = 1200 °C, jamais négatif.
 - Départ : 0,3 kg d'eau à 20 °C dans 3 L.
+- Le métal de la casserole (1 kg d'acier, 500 J/K) a sa propre température. Il chauffe l'eau par convection, et par des bulles dès qu'il dépasse la température d'ébullition. Feu éteint, il fait encore bouillir l'eau quelques secondes.
+- Par l'ouverture, l'air ambiant remplace le gaz humide : l'eau chaude fume même sans bouillir.
 - L'eau s'évapore jusqu'à la pression de vapeur saturante, qui dépend de la température.
 - Pression = air + vapeur, en gaz parfaits.
 - Force sur le couvercle = (pression intérieure - pression atmosphérique) x surface.
@@ -34,6 +36,8 @@ Couvercle : 0,5 kg, 20 cm de diamètre.
 - Formes simples, sans texture.
 - Vapeur et son dépendent du débit de gaz qui s'échappe.
 - Chaque choc du couvercle fait un petit bruit, plus fort si le choc est plus rapide.
+- Son calculé d'après la physique : résonance du couvercle, souffle du gaz selon sa vitesse, bulles selon leur taille.
+- Bulles visibles selon la chaleur qui passe par des bulles.
 - F3 : température, pression, masses, force sur le couvercle.
 
 ## Tests attendus

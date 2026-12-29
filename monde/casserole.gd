@@ -51,7 +51,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	recipient.puissance_w = feu.puissance_recue_w(global_position, RAYON_EXTERIEUR_M, recipient.temperature_k)
+	recipient.puissance_w = feu.puissance_recue_w(global_position, RAYON_EXTERIEUR_M, recipient.temperature_paroi_k())
 	if couvercle_pose:
 		_avancer_couvercle_pose(delta)
 	else:

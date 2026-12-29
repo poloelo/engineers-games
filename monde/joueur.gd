@@ -1,5 +1,6 @@
 extends CharacterBody3D
 ## Vue à la première personne. Touches physiques WASD, donc ZQSD sur un clavier français.
+## Le joueur traverse les objets : son corps les écraserait contre le sol et les éjecterait.
 ## Clic gauche : attraper ou poser. E : feu. Échap : libérer la souris.
 
 const Objet := preload("res://monde/objet.gd")
@@ -61,11 +62,9 @@ func _attraper() -> void:
 	if vise and vise.collider is Objet:
 		objet_tenu = vise.collider
 		objet_tenu.prendre()
-		add_collision_exception_with(objet_tenu)
 
 
 func _poser() -> void:
-	remove_collision_exception_with(objet_tenu)
 	objet_tenu.linear_velocity = Vector3.ZERO
 	objet_tenu.angular_velocity = Vector3.ZERO
 	objet_tenu.lacher()

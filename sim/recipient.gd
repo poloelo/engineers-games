@@ -2,11 +2,11 @@ extends RefCounted
 ## Récipient chauffé contenant de l'eau, de la vapeur et de l'air. Unités SI.
 ##
 ## Simplifications :
-## - Une seule température pour l'eau, la vapeur et l'air. Le métal n'a pas de masse thermique.
+## - Une seule température pour l'eau, la vapeur et l'air, une autre pour tout le métal.
 ## - L'eau et sa vapeur sont toujours à l'équilibre : l'évaporation est instantanée.
 ## - Air et vapeur sont parfaitement mélangés et s'échappent dans les mêmes proportions.
 ## - Chaleurs massiques et masse volumique de l'eau constantes. Pas de glace.
-## - À l'air libre, l'eau froide ne sèche pas : l'air ambiant ne renouvelle pas le gaz intérieur.
+## - À l'air libre, l'air ambiant remplace le gaz intérieur à une vitesse constante.
 ## - L'air qui rentre est sec.
 
 const PRESSION_ATM_PA := 101325.0
@@ -21,6 +21,13 @@ const R_AIR_J_KG_K := 287.05
 const CHALEUR_LATENTE_100C_J_KG := 2.257e6
 const RHO_EAU_KG_M3 := 1000.0
 
+# Échange entre le métal et l'eau, ordres de grandeur courants pour l'eau sur de l'acier.
+const CONVECTION_EAU_W_M2_K := 600.0
+const CONVECTION_GAZ_W_M2_K := 20.0
+const EBULLITION_W_M2_K3 := 100.0  # flux = 100 x surchauffe^3 : 100 kW/m² pour 10 K
+const FLUX_CRITIQUE_W_M2 := 1.0e6  # au-delà, la vapeur isole le métal
+const EPAISSEUR_MOUILLEE_M := 0.0005  # plus fine, l'eau ne couvre plus tout le fond
+
 const COEF_DEBIT := 0.6  # orifice à bord vif
 const SOUS_PAS_S := 1.0 / 480.0
 const FRACTION_GAZ_MAX := 0.5  # part du gaz qui peut s'échapper en un sous-pas
@@ -30,6 +37,7 @@ var eau_kg: float
 var vapeur_kg: float
 var air_kg: float
 var temperature_k: float
+var temperature_metal_k: float
 var volume_m3: float
 var energie_recue_j := 0.0
 var vapeur_echappee_kg := 0.0
@@ -40,10 +48,13 @@ var ouverture_m2 := 0.0  ## Aire de passage du gaz. À partir de surface_m2 : co
 var temperature_ext_k := 293.15
 var pertes_w_par_k := 1.5  ## 0 coupe les pertes de chaleur.
 var evaporation_active := true
+var capacite_metal_j_k := 500.0  ## 1 kg d'acier. 0 : le métal ne stocke rien.
+var vitesse_renouvellement_m_s := 0.008  ## Air ambiant qui descend dans l'ouverture. 0 le coupe.
 
 # Sorties du dernier appel à avancer()
 var force_couvercle_n := 0.0  ## Moyenne sur le pas, positive vers le haut.
 var debit_gaz_kg_s := 0.0  ## Moyenne sur le pas, positif vers l'extérieur.
+var puissance_bulles_w := 0.0  ## Chaleur qui passe par des bulles de vapeur au fond.
 
 var surface_m2: float
 
@@ -54,6 +65,7 @@ func _init(p_volume_m3: float, p_surface_m2: float, p_eau_kg: float, p_temperatu
 	volume_m3 = p_volume_m3
 	surface_m2 = p_surface_m2
 	temperature_k = p_temperature_k
+	temperature_metal_k = p_temperature_k
 	vapeur_kg = _vapeur_equilibre_kg(p_eau_kg, temperature_k)
 	eau_kg = p_eau_kg - vapeur_kg
 	var pression_vapeur_pa := vapeur_kg * R_VAPEUR_J_KG_K * temperature_k / _volume_gaz_m3()
@@ -67,12 +79,22 @@ static func pression_saturante_pa(t_k: float) -> float:
 	return 133.322 * pow(10.0, 8.07131 - 1730.63 / (233.426 + t_c))
 
 
+## Température à laquelle l'eau bout sous cette pression : Antoine, à l'envers.
+static func temperature_ebullition_k(p_pa: float) -> float:
+	return 1730.63 / (8.07131 - log(p_pa / 133.322) / log(10.0)) - 233.426 + T_ZERO_CELSIUS_K
+
+
 ## Gaz parfaits : pression de l'air + pression de la vapeur.
 func pression_pa() -> float:
 	return (air_kg * R_AIR_J_KG_K + vapeur_kg * R_VAPEUR_J_KG_K) * temperature_k / _volume_gaz_m3()
 
 
-## Énergie interne du contenu, comptée à partir de l'eau liquide à 100 °C.
+## Température de ce que touche la flamme.
+func temperature_paroi_k() -> float:
+	return temperature_metal_k if capacite_metal_j_k > 0.0 else temperature_k
+
+
+## Énergie interne du contenu, sans le métal, comptée à partir de l'eau liquide à 100 °C.
 func energie_interne_j() -> float:
 	return _energie_j(eau_kg, vapeur_kg, temperature_k)
 
@@ -103,8 +125,51 @@ func avancer(duree_s: float) -> void:
 func _chauffer(dt_s: float) -> void:
 	var recue_j := puissance_w * dt_s
 	energie_recue_j += recue_j
-	var pertes_j := pertes_w_par_k * (temperature_k - temperature_ext_k) * dt_s
-	_equilibrer(energie_interne_j() + recue_j - pertes_j)
+	var pertes_j := pertes_w_par_k * (temperature_paroi_k() - temperature_ext_k) * dt_s
+	var vers_contenu_j := recue_j - pertes_j
+	if capacite_metal_j_k > 0.0:
+		vers_contenu_j = _flux_metal_w() * dt_s
+		temperature_metal_k += (recue_j - pertes_j - vers_contenu_j) / capacite_metal_j_k
+	var energie_j := energie_interne_j() + vers_contenu_j
+	_equilibrer(energie_j + _renouveler_air(dt_s))
+
+
+## Chaleur que le fond donne au contenu : convection, plus les bulles
+## dès que le métal dépasse la température d'ébullition.
+func _flux_metal_w() -> float:
+	var ecart_k := temperature_metal_k - temperature_k
+	var mouille := clampf(eau_kg / RHO_EAU_KG_M3 / surface_m2 / EPAISSEUR_MOUILLEE_M, 0.0, 1.0)
+	var convection := lerpf(CONVECTION_GAZ_W_M2_K, CONVECTION_EAU_W_M2_K, mouille)
+	puissance_bulles_w = 0.0
+	if mouille > 0.0 and evaporation_active:
+		var surchauffe_k := maxf(0.0, temperature_metal_k - temperature_ebullition_k(pression_pa()))
+		puissance_bulles_w = mouille * surface_m2 * minf(FLUX_CRITIQUE_W_M2, EBULLITION_W_M2_K3 * pow(surchauffe_k, 3.0))
+	return convection * surface_m2 * ecart_k + puissance_bulles_w
+
+
+## Par une ouverture, du gaz humide s'en va et de l'air sec prend sa place :
+## c'est ce qui fait fumer l'eau chaude. La vapeur des bulles, en sortant, repousse cet air.
+## L'air qui entre se dilate et s'humidifie : il en entre moins qu'il ne sort de gaz.
+## Renvoie l'énergie gagnée par le contenu.
+func _renouveler_air(dt_s: float) -> float:
+	var volume_gaz := _volume_gaz_m3()
+	var gaz_kg := air_kg + vapeur_kg
+	if gaz_kg <= 0.0:
+		return 0.0
+	var bulles_m3_s := (puissance_bulles_w / CHALEUR_LATENTE_100C_J_KG
+			* R_VAPEUR_J_KG_K * temperature_k / PRESSION_ATM_PA)
+	var sortie_m3 := maxf(0.0, vitesse_renouvellement_m_s * ouverture_m2 - bulles_m3_s) * dt_s
+	var part := minf(FRACTION_GAZ_MAX, sortie_m3 / volume_gaz)
+	var part_air := air_kg * R_AIR_J_KG_K / (air_kg * R_AIR_J_KG_K + vapeur_kg * R_VAPEUR_J_KG_K)
+	var vapeur_sortie_kg := part * vapeur_kg
+	var air_sorti_kg := part * air_kg
+	var air_entre_kg := part * volume_gaz * part_air * PRESSION_ATM_PA / (R_AIR_J_KG_K * temperature_k)
+	vapeur_kg -= vapeur_sortie_kg
+	vapeur_echappee_kg += vapeur_sortie_kg
+	air_kg += air_entre_kg - air_sorti_kg
+	return (air_entre_kg * _enthalpie_air_j_kg(temperature_ext_k)
+			- air_sorti_kg * _enthalpie_air_j_kg(temperature_k)
+			- vapeur_sortie_kg * _enthalpie_vapeur_j_kg(temperature_k))
 
 
 ## Débit d'orifice : Cd x aire x racine(2 x rho x écart de pression), dans les deux sens.

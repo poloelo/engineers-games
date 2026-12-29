@@ -58,6 +58,7 @@ func test_puissance_du_feu() -> bool:
 func test_choc_apres_chute_libre() -> bool:
 	var r := Recipient.new(0.003, SURFACE_M2, 0.0, 293.15)
 	r.pertes_w_par_k = 0.0
+	r.capacite_metal_j_k = 0.0
 	var c := _couvercle(r, 1000.0)  # si lourd que la pression ne compte pas
 	c.poser(0.004, 0.0)
 	var choc_m_s := 0.0
@@ -80,7 +81,7 @@ func test_dix_minutes_avec_couvercle() -> bool:
 	var c := _couvercle(r, 0.0)
 	var valide := true
 	for i in roundi(600.0 / PAS_S):
-		r.puissance_w = Feu.puissance_w(r.temperature_k)
+		r.puissance_w = Feu.puissance_w(r.temperature_paroi_k())
 		c.avancer(PAS_S)
 		for valeur: float in [r.eau_kg, r.vapeur_kg, r.air_kg, r.temperature_k, r.pression_pa(), c.hauteur_m]:
 			valide = valide and is_finite(valeur) and valeur >= 0.0
@@ -103,7 +104,7 @@ func _couvercle(r: Recipient, charge_kg: float) -> Couvercle:
 
 func _chauffer(r: Recipient, c: Couvercle, duree_s: float) -> void:
 	for i in roundi(duree_s / PAS_S):
-		r.puissance_w = Feu.puissance_w(r.temperature_k)
+		r.puissance_w = Feu.puissance_w(r.temperature_paroi_k())
 		c.avancer(PAS_S)
 
 
@@ -134,7 +135,7 @@ func _mesurer_a_ebullition(charge_kg: float) -> Dictionary:
 	var surpression_max_pa := 0.0
 	var pas_s: float = Couvercle.SOUS_PAS_S
 	for i in roundi(5.0 / pas_s):
-		r.puissance_w = Feu.puissance_w(r.temperature_k)
+		r.puissance_w = Feu.puissance_w(r.temperature_paroi_k())
 		c.avancer(pas_s)
 		if c.hauteur_m <= 0.0:
 			depuis_pose = true
@@ -154,7 +155,7 @@ func _hauteur_max_mm(r: Recipient, c: Couvercle, duree_s: float, feu: bool) -> f
 	var hauteur_max_m := 0.0
 	for i in roundi(duree_s / PAS_S):
 		if feu:
-			r.puissance_w = Feu.puissance_w(r.temperature_k)
+			r.puissance_w = Feu.puissance_w(r.temperature_paroi_k())
 		c.avancer(PAS_S)
 		hauteur_max_m = maxf(hauteur_max_m, c.hauteur_max_m)
 	return hauteur_max_m * 1000.0

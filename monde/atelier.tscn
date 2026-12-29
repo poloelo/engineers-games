@@ -31,12 +31,11 @@ albedo_color = Color(0.5, 0.5, 0.52, 1)
 [sub_resource type="PhysicsMaterial" id="glissant"]
 friction = 0.1
 
-[sub_resource type="BoxShape3D" id="forme_sol"]
-size = Vector3(20, 0.2, 20)
+[sub_resource type="WorldBoundaryShape3D" id="forme_sol"]
 
 [sub_resource type="BoxMesh" id="mesh_sol"]
 material = SubResource("mat_sol")
-size = Vector3(20, 0.2, 20)
+size = Vector3(200, 0.2, 200)
 
 [sub_resource type="BoxShape3D" id="forme_table"]
 size = Vector3(1.2, 0.7, 0.6)
@@ -127,6 +126,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
 mesh = SubResource("mesh_sol")
 
 [node name="Forme" type="CollisionShape3D" parent="Sol"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 shape = SubResource("forme_sol")
 
 [node name="Table" type="StaticBody3D" parent="."]
@@ -176,6 +176,9 @@ mesh = SubResource("mesh_pied")
 
 [node name="Casserole" type="RigidBody3D" parent="." node_paths=PackedStringArray("feu", "couvercle", "pierres")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.752, 0)
+collision_layer = 2
+collision_mask = 3
+continuous_cd = true
 mass = 1.0
 script = ExtResource("casserole")
 feu = NodePath("../Feu")
@@ -205,6 +208,8 @@ material = SubResource("mat_metal")
 
 [node name="Couvercle" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.727, 0.1)
+collision_layer = 2
+collision_mask = 3
 mass = 0.5
 physics_material_override = SubResource("glissant")
 continuous_cd = true
@@ -236,6 +241,9 @@ shape = SubResource("forme_guide")
 
 [node name="Pierre1" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.7375, 0.1)
+collision_layer = 2
+collision_mask = 3
+continuous_cd = true
 mass = 1.0
 freeze_mode = 1
 contact_monitor = true
@@ -252,6 +260,9 @@ shape = SubResource("forme_pierre1")
 
 [node name="Pierre2" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0.7470, 0.1)
+collision_layer = 2
+collision_mask = 3
+continuous_cd = true
 mass = 2.0
 freeze_mode = 1
 contact_monitor = true
@@ -268,6 +279,9 @@ shape = SubResource("forme_pierre2")
 
 [node name="Pierre5" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.7630, 0.1)
+collision_layer = 2
+collision_mask = 3
+continuous_cd = true
 mass = 5.0
 freeze_mode = 1
 contact_monitor = true
@@ -284,6 +298,8 @@ shape = SubResource("forme_pierre5")
 
 [node name="Joueur" type="CharacterBody3D" parent="." node_paths=PackedStringArray("feu")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.86, 1.1)
+collision_layer = 4
+collision_mask = 1
 script = ExtResource("joueur")
 feu = NodePath("../Feu")
 

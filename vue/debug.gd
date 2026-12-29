@@ -24,6 +24,8 @@ func _process(_delta: float) -> void:
 	var r := casserole.recipient
 	_texte.text = "\n".join([
 		"température     %8.2f °C" % (r.temperature_k - 273.15),
+		"fond en métal   %8.2f °C" % (r.temperature_metal_k - 273.15),
+		"bulles          %8.0f W" % r.puissance_bulles_w,
 		"surpression     %8.1f Pa" % (r.pression_pa() - Recipient.PRESSION_ATM_PA),
 		"force couvercle %8.2f N" % casserole.force_couvercle_n,
 		"poids couvercle %8.2f N" % (casserole.sim_couvercle.masse_kg * 9.81 if casserole.couvercle_pose else 0.0),

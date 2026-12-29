@@ -101,6 +101,7 @@ func test_debit_de_fuite() -> bool:
 # 1 kg d'eau à 60 °C, 2 W/K, air à 20 °C, 600 s : 20 + 40 x exp(-2 x 600 / 4186) = 50,03 °C
 func test_pertes_de_chaleur() -> bool:
 	var r := Recipient.new(VOLUME_M3, SURFACE_M2, 1.0, 333.15)
+	_ideal(r)
 	r.evaporation_active = false
 	r.pertes_w_par_k = 2.0
 	_simuler(r, 600.0)
@@ -114,6 +115,50 @@ func test_energie_conservee() -> bool:
 	r.puissance_w = 3000.0
 	_simuler(r, 60.0)
 	return _comparer("Énergie gagnée, fermé, 60 s (kJ)", 180.0, (r.energie_interne_j() - avant_j) / 1000.0, 0.0001)
+
+
+# Métal 500 J/K à 60 °C, 1 kg d'eau à 20 °C, sans pertes. Couplage 600 x 0,031416 = 18,85 W/K.
+# tau = 1 / (18,85 x (1/500 + 1/4186)) = 23,70 s. Écart après 20 s : 40 x exp(-20/23,70) = 17,20 K
+func test_metal_vers_eau() -> bool:
+	var r := _sans_pertes(1.0, T_20C_K)
+	r.evaporation_active = false
+	r.capacite_metal_j_k = 500.0
+	r.temperature_metal_k = 333.15
+	_simuler(r, 20.0)
+	return _comparer("Écart métal - eau après 20 s (K)", 17.20, r.temperature_metal_k - r.temperature_k, 0.01)
+
+
+# À ébullition, 2000 W traversent le fond : 18,85 x + 3,1416 x^3 = 2000, soit x = 8,37 K
+func test_surchauffe_du_fond() -> bool:
+	var r := _sans_pertes(1.0, T_100C_K)
+	r.capacite_metal_j_k = 500.0
+	r.ouverture_m2 = SURFACE_M2
+	r.puissance_w = 2000.0
+	_simuler(r, 30.0)
+	return _comparer("Surchauffe du fond, 2000 W (K)", 8.37, r.temperature_metal_k - r.temperature_k, 0.01)
+
+
+# Feu + énergie de départ = contenu + métal, récipient fermé : 3000 W x 60 s = 180 kJ
+func test_energie_avec_metal() -> bool:
+	var r := _sans_pertes(0.3, T_20C_K)
+	r.capacite_metal_j_k = 500.0
+	var avant_j: float = r.energie_interne_j() + 500.0 * r.temperature_metal_k
+	r.puissance_w = 3000.0
+	_simuler(r, 60.0)
+	var apres_j: float = r.energie_interne_j() + 500.0 * r.temperature_metal_k
+	return _comparer("Énergie gagnée avec le métal, 60 s (kJ)", 180.0, (apres_j - avant_j) / 1000.0, 0.0001)
+
+
+# Eau à 60 °C, ouvert : 0,008 m/s x 0,031416 m² x 0,1296 kg/m³ de vapeur saturée = 32,57 mg/s.
+# L'eau refroidit de 0,2 K pendant l'essai, d'où la tolérance.
+func test_eau_chaude_fume() -> bool:
+	var r := _sans_pertes(1.0, 333.15)
+	r.vitesse_renouvellement_m_s = 0.008
+	r.ouverture_m2 = SURFACE_M2
+	_simuler(r, 1.0)
+	var avant_kg: float = r.vapeur_echappee_kg
+	_simuler(r, 10.0)
+	return _comparer("Eau à 60 °C qui fume (mg/s)", 32.57, (r.vapeur_echappee_kg - avant_kg) * 1e5, 0.02)
 
 
 func test_dix_minutes() -> bool:
@@ -139,8 +184,15 @@ func test_dix_minutes() -> bool:
 
 func _sans_pertes(eau_kg: float, temperature_k: float) -> Recipient:
 	var r := Recipient.new(VOLUME_M3, SURFACE_M2, eau_kg, temperature_k)
+	_ideal(r)
 	r.pertes_w_par_k = 0.0
 	return r
+
+
+## Les calculs à la main de la fiche ignorent le métal et l'air ambiant.
+func _ideal(r: Recipient) -> void:
+	r.capacite_metal_j_k = 0.0
+	r.vitesse_renouvellement_m_s = 0.0
 
 
 func _simuler(r: Recipient, duree_s: float) -> void:
