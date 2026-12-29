@@ -4,7 +4,7 @@
 
 En arrivant, on voit une montagne, on comprend le terrain d'un coup d'œil et on a envie d'aller voir plus loin. Le décor seulement : le climat simulé est la tâche 04.
 
-Lire `DESIGN.md` d'abord : pitch et style ont changé.
+Lire `DESIGN.md` et `STYLE.md` d'abord.
 
 ## Point de départ
 
@@ -20,11 +20,13 @@ La branche `herbe` apporte `monde/terrain.gd` (relief par bruit, 256 m), `vue/he
 
 ## Étape B : le style
 
-- Comme peint à la main : grandes masses de couleur, ombres colorées, peu de détails fins. Couleurs franches mais jamais criardes.
-- Lisible : les pentes trop raides pour marcher ont une autre couleur et une autre matière que les pentes praticables. Le lointain s'éclaircit et bleuit, plan par plan.
-- Une palette courte par biome, et une lumière commune qui les relie.
-- Herbe accordée au biome : verte en prairie, rase et sèche au bord du désert, absente sur la roche et la neige. Garder les vagues de vent, toutes dans le même sens.
-- Nuages stylisés, aux bords nets, avec du volume.
+- Suivre `STYLE.md` : règles, palettes, choses à éviter. Regarder les images de `refs/` si le dossier existe.
+- D'abord un seul point de vue, de l'atelier vers la montagne, en 3 versions à montrer à Paul :
+  - **1. Grand air** : ciel bleu franc, herbe claire, falaise blonde au soleil. Modèles : `monolithe`, `falaise-chateau`.
+  - **2. Vallée graphique** : grands aplats, ombres bleu-vert, montagnes en plans découpés. Modèle : `village`.
+  - **3. Monde étrange** : piliers de roche immenses, nuages bas, ombres bleues profondes, taches de soleil. Modèle : `piliers`.
+- Ne l'appliquer au reste du monde qu'après son choix.
+- Garder les vagues de vent dans l'herbe, toutes dans le même sens. Pas d'herbe sur la roche et la neige.
 - Légère étrangeté : on doit sentir que ce n'est pas la Terre, sans que ça saute aux yeux. Proposer une idée à Paul, ne pas en empiler dix.
 - S'inspirer d'une ambiance ne veut pas dire copier : aucun décor, modèle ou texture repris d'un jeu existant.
 
