@@ -77,6 +77,16 @@ func energie_interne_j() -> float:
 	return _energie_j(eau_kg, vapeur_kg, temperature_k)
 
 
+## Une paroi a bougé. Le gaz qui se détend fournit un travail p x dV, pris sur son énergie.
+func changer_volume(nouveau_m3: float) -> void:
+	var travail_j := pression_pa() * (nouveau_m3 - volume_m3)
+	if travail_j == 0.0:
+		return
+	var energie_j := energie_interne_j() - travail_j
+	volume_m3 = nouveau_m3
+	_equilibrer(energie_j)
+
+
 func avancer(duree_s: float) -> void:
 	var nb := maxi(1, ceili(duree_s / SOUS_PAS_S - 1e-9))
 	var dt_s := duree_s / nb
