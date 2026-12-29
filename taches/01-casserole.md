@@ -61,11 +61,11 @@ Avec le couvercle, 0,3 kg d'eau, 3000 W au départ et les pertes de chaleur :
 
 ## Fini quand
 
-- [ ] Tous les tests passent sans fenêtre.
-- [ ] Le couvercle posé sur l'eau bouillante se soulève et retombe tout seul.
-- [ ] Avec une pierre dessus, la pression visible dans F3 monte plus haut avant qu'il se soulève.
-- [ ] Feu éteint, tout se calme.
-- [ ] Rien ne part à l'infini après 10 minutes.
+- [x] Tous les tests passent sans fenêtre.
+- [x] Le couvercle posé sur l'eau bouillante se soulève et retombe tout seul.
+- [x] Avec une pierre dessus, la pression visible dans F3 monte plus haut avant qu'il se soulève.
+- [x] Feu éteint, tout se calme.
+- [x] Rien ne part à l'infini après 10 minutes.
 
 Ensuite, s'arrêter. Paul teste.
 

@@ -1,0 +1,149 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://monde/atelier.tscn" id="atelier"]
+[ext_resource type="Script" path="res://vue/debug.gd" id="debug"]
+[ext_resource type="Script" path="res://vue/eau.gd" id="eau"]
+[ext_resource type="Script" path="res://vue/flamme.gd" id="flamme"]
+[ext_resource type="Script" path="res://vue/vapeur.gd" id="vapeur"]
+[ext_resource type="Script" path="res://vue/son.gd" id="son"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ciel_mat"]
+
+[sub_resource type="Sky" id="ciel"]
+sky_material = SubResource("ciel_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("ciel")
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="mat_eau"]
+transparency = 1
+albedo_color = Color(0.2, 0.45, 0.7, 0.7)
+roughness = 0.1
+
+[sub_resource type="CylinderMesh" id="mesh_eau"]
+material = SubResource("mat_eau")
+top_radius = 0.0955
+bottom_radius = 0.0955
+height = 1.0
+
+[sub_resource type="StandardMaterial3D" id="mat_flamme"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.5, 0.12, 0.8)
+
+[sub_resource type="CylinderMesh" id="mesh_flamme"]
+material = SubResource("mat_flamme")
+top_radius = 0.07
+bottom_radius = 0.05
+height = 0.035
+
+[sub_resource type="StandardMaterial3D" id="mat_vapeur"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(1, 1, 1, 0.12)
+billboard_mode = 1
+
+[sub_resource type="SphereMesh" id="mesh_vapeur"]
+material = SubResource("mat_vapeur")
+radius = 0.02
+height = 0.04
+radial_segments = 12
+rings = 6
+
+[sub_resource type="Curve" id="courbe_taille"]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="taille"]
+curve = SubResource("courbe_taille")
+
+[sub_resource type="Gradient" id="degrade"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="couleur"]
+gradient = SubResource("degrade")
+
+[sub_resource type="ParticleProcessMaterial" id="mat_particules"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.0
+emission_ring_radius = 0.105
+emission_ring_inner_radius = 0.09
+direction = Vector3(0, 1, 0)
+spread = 20.0
+initial_velocity_min = 0.2
+initial_velocity_max = 0.5
+gravity = Vector3(0, 0.2, 0)
+scale_min = 1.0
+scale_max = 2.5
+scale_curve = SubResource("taille")
+color_ramp = SubResource("couleur")
+
+[node name="Principal" type="Node3D"]
+
+[node name="Atelier" parent="." instance=ExtResource("atelier")]
+
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8660254, -0.3535534, 0.3535534, 0, 0.7071068, 0.7071068, -0.5, -0.6123724, 0.6123724, 0, 4, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 10.0
+
+[node name="Ambiance" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Eau" type="MeshInstance3D" parent="." node_paths=PackedStringArray("casserole")]
+mesh = SubResource("mesh_eau")
+script = ExtResource("eau")
+casserole = NodePath("../Atelier/Casserole")
+
+[node name="Flamme" type="Node3D" parent="." node_paths=PackedStringArray("feu")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+script = ExtResource("flamme")
+feu = NodePath("../Atelier/Feu")
+
+[node name="Mesh" type="MeshInstance3D" parent="Flamme"]
+mesh = SubResource("mesh_flamme")
+
+[node name="Lueur" type="OmniLight3D" parent="Flamme"]
+light_color = Color(1, 0.6, 0.25, 1)
+omni_range = 0.8
+
+[node name="Vapeur" type="GPUParticles3D" parent="." node_paths=PackedStringArray("casserole")]
+emitting = false
+amount = 200
+lifetime = 1.2
+process_material = SubResource("mat_particules")
+draw_pass_1 = SubResource("mesh_vapeur")
+script = ExtResource("vapeur")
+casserole = NodePath("../Atelier/Casserole")
+
+[node name="Son" type="AudioStreamPlayer3D" parent="." node_paths=PackedStringArray("casserole")]
+script = ExtResource("son")
+casserole = NodePath("../Atelier/Casserole")
+
+[node name="Debug" type="CanvasLayer" parent="." node_paths=PackedStringArray("casserole")]
+script = ExtResource("debug")
+casserole = NodePath("../Atelier/Casserole")
+
+[node name="Texte" type="Label" parent="Debug"]
+offset_left = 16.0
+offset_top = 16.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+
+[node name="Viseur" type="CanvasLayer" parent="."]
+
+[node name="Point" type="ColorRect" parent="Viseur"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -2.0
+offset_top = -2.0
+offset_right = 2.0
+offset_bottom = 2.0
+mouse_filter = 2

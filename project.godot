@@ -7,6 +7,7 @@ config_version=5
 [application]
 
 config/name="Engineers Games"
+run/main_scene="res://vue/principal.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [physics]
