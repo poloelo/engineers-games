@@ -1,0 +1,67 @@
+# DESIGN
+
+## Le jeu en une phrase
+
+On te lâche dans un monde avec presque rien et un objectif absurde, comme « parcours 1000 km » : à toi de comprendre comment construire la machine qui y arrive.
+
+## Ce qu'on veut ressentir
+
+- « Ah mais oui ! » quand on comprend pourquoi ça marche.
+- L'envie de tout tester, même sans but.
+- Un ingénieur fait bouillir de l'eau et en tire une machine en une heure. Un débutant s'amuse dix heures sans y arriver, et ça lui va.
+
+## Principes
+
+- **Le jeu n'explique rien.** On découvre en manipulant. Chaque échec doit se voir et se comprendre.
+- **Pas d'arbre de technologies.** Rien n'est verrouillé : la progression, c'est ce que le joueur a compris.
+- **La précision est une récompense, jamais un péage.** À l'œil, ça roule mal. Avec des mesures, ça roule très bien.
+- **L'adversaire, c'est la physique** : pente, froid, surchauffe, vent, usure, panne.
+- **Lisible tout de suite.** Si un système demande un tutoriel, il est mal conçu.
+
+## Style
+
+- Monde semi-réaliste, formes simples.
+- Une vue plan : fond bleu, lignes blanches.
+- Peu d'assets : l'intérêt vient de la simulation.
+
+## Milestones (à ajuster)
+
+1. Déplace un caillou de 10 m.
+2. Fais bouillir de l'eau.
+3. Soulève 1 tonne.
+4. Parcours 1000 km.
+5. Atteins le centre de la Terre.
+6. Pose-toi sur la Lune.
+
+Chacune prépare discrètement la suivante : le couvercle qui saute (2) donne l'idée du piston (3), puis du moteur (4).
+
+## Les physiques, dans l'ordre
+
+1. Gravité, frottements, chaleur, pression
+2. Pistons, engrenages, ressorts, pendules
+3. Électricité, aimants, commandes simples, puis portes logiques et puce programmable
+4. Aérodynamisme simplifié
+5. Lumière, espace
+
+## Outils du joueur
+
+Balance, compte-tours, lunettes thermiques, ralenti, radar. Ils se fabriquent, ils ne se débloquent pas.
+
+## Grandes distances et performances
+
+- Les machines continuent d'exister hors caméra : un radar doit pouvoir suivre un avion lointain.
+- Les pièces fixes entre elles forment un seul corps physique.
+- Loin du joueur, une machine **stable** est réduite à quelques valeurs. Une machine qui chauffe ou va casser reste simulée.
+- Pour les très grandes distances, `sim/` garde les positions en trois `float` séparés (64 bits), car `Vector3` est en 32 bits.
+
+## Plus tard
+
+- Défis publiés par les joueurs. Il faut avoir réussi son défi pour le publier.
+- Classements multiples : vitesse, poids, nombre de pièces.
+
+## Pas encore tranché
+
+- Ce que la vue plan permet : dessiner avant de construire, ou seulement regarder ?
+- Assemblage : pièces sur grille ou placement libre ?
+- Solo seulement, ou construction à plusieurs ?
+- Ennemis : plutôt non.
