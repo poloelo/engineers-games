@@ -2,9 +2,11 @@ extends CanvasLayer
 ## F3 : valeurs de la simulation.
 
 const Casserole := preload("res://monde/casserole.gd")
+const Feu := preload("res://monde/feu.gd")
 const Recipient := preload("res://sim/recipient.gd")
 
 @export var casserole: Casserole
+@export var feu: Feu
 
 @onready var _texte: Label = $Texte
 
@@ -35,5 +37,9 @@ func _process(_delta: float) -> void:
 		"air             %8.3f g" % (r.air_kg * 1000.0),
 		"vapeur échappée %8.2f g" % (r.vapeur_echappee_kg * 1000.0),
 		"débit de gaz    %8.3f g/s" % (casserole.debit_gaz_kg_s * 1000.0),
+		"eau versée      %8.2f g" % (r.eau_versee_kg * 1000.0),
+		"casserole       %8.3f kg" % casserole.mass,
 		"feu             %8.0f W" % r.puissance_w,
+		"foyer           %8.0f °C" % (feu.sim.temperature_k - 273.15),
+		"eau sur foyer   %8.1f g" % (feu.sim.eau_kg * 1000.0),
 	])

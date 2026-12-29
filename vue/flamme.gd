@@ -1,5 +1,5 @@
 extends Node3D
-## Flamme visible quand le brûleur est allumé.
+## Flamme visible quand le brûleur est allumé et que rien ne l'étouffe.
 
 const Feu := preload("res://monde/feu.gd")
 
@@ -7,4 +7,4 @@ const Feu := preload("res://monde/feu.gd")
 
 
 func _process(_delta: float) -> void:
-	visible = feu.allume
+	visible = feu.sim.chauffe()

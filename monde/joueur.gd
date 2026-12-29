@@ -2,7 +2,7 @@ extends CharacterBody3D
 ## Vue à la première personne. Touches physiques WASD, donc ZQSD sur un clavier français.
 ## Le joueur traverse les objets : son corps les écraserait contre le sol et les éjecterait.
 ## Le bas est donné par la gravité à l'endroit du joueur, jamais supposé.
-## Clic gauche : attraper ou poser. E : feu. Échap : libérer la souris.
+## Clic gauche : attraper ou poser. Clic droit maintenu : pencher ce qu'on porte. E : feu. Échap : libérer la souris.
 
 const Objet := preload("res://monde/objet.gd")
 const Casserole := preload("res://monde/casserole.gd")
@@ -16,11 +16,16 @@ const MARGE_POSE_M := 0.03
 const VITESSE_PORT_M_S := 2.0
 const REACTIVITE_PORT := 12.0
 const FORCE_PORT_N := 100.0
+const VITESSE_PENCHER_RAD_S := 1.2
+const PENCHE_MAX_RAD := 2.1  # environ 120 degrés
+const HAUTEUR_VERSER_M := 0.1
 const DECALAGE_VISEE_M := 0.01  # le guide du couvercle rattrape cet écart
 
 @export var feu: Feu
 
 var objet_tenu: Objet
+
+var _penche_rad := 0.0
 
 @onready var _camera: Camera3D = $Camera
 
@@ -42,7 +47,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_attraper()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_E and global_position.distance_to(feu.global_position) < PORTEE_M:
-			feu.allume = not feu.allume
+			feu.sim.basculer()
 		elif event.physical_keycode == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -74,6 +79,7 @@ func _attraper() -> void:
 	if vise and vise.collider is Objet:
 		objet_tenu = vise.collider
 		objet_tenu.prendre()
+		_penche_rad = 0.0
 
 
 func _poser() -> void:
@@ -86,6 +92,8 @@ func _poser() -> void:
 ## L'objet tenu est amené juste au-dessus de l'endroit regardé, par une force limitée.
 ## Il reste un corps Jolt : il pousse et cogne ce qu'il rencontre.
 func _porter(delta: float) -> void:
+	var penche := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	_penche_rad = move_toward(_penche_rad, PENCHE_MAX_RAD if penche else 0.0, VITESSE_PENCHER_RAD_S * delta)
 	var direction := -_camera.global_basis.z
 	var trajet := _camera.global_position + direction * DISTANCE_PORT_M - objet_tenu.global_position
 	var vise := _viser()
@@ -97,6 +105,8 @@ func _porter(delta: float) -> void:
 			normale = up_direction
 		var a_plat := absf(normale.dot(up_direction))
 		cible += normale * (lerpf(objet_tenu.rayon_m, objet_tenu.dessous_m, a_plat) + MARGE_POSE_M)
+		# Penché, son flanc descend plus bas que son dessous. Un peu plus haut, on voit l'eau couler.
+		cible += up_direction * (objet_tenu.rayon_m + HAUTEUR_VERSER_M) * sin(minf(_penche_rad, PI / 2.0))
 		trajet = cible - objet_tenu.global_position
 		# Monter avant d'avancer, avancer avant de descendre : sinon on fauche ce qui est posé.
 		var montee_m := trajet.dot(up_direction)
@@ -109,8 +119,10 @@ func _porter(delta: float) -> void:
 	var impulsion := (vitesse - objet_tenu.linear_velocity) * objet_tenu.mass
 	objet_tenu.apply_central_force(-objet_tenu.get_gravity() * objet_tenu.mass)
 	objet_tenu.apply_central_impulse(impulsion.limit_length(FORCE_PORT_N * delta))
-	# Redresse l'objet, sans changer son orientation autour de la verticale.
-	objet_tenu.angular_velocity = objet_tenu.global_basis.y.cross(up_direction) * REACTIVITE_PORT
+	# Redresse l'objet, ou le penche vers la gauche, sans le faire tourner autour de son axe.
+	# Vers l'avant, il cacherait l'eau qui coule.
+	var axe_vise := up_direction.rotated(global_basis.z.normalized(), _penche_rad)
+	objet_tenu.angular_velocity = objet_tenu.global_basis.y.cross(axe_vise) * REACTIVITE_PORT
 
 
 ## Regarder l'intérieur ou le flanc de la casserole, c'est viser son ouverture.

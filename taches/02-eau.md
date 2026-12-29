@@ -6,7 +6,7 @@ L'eau peut se verser, se perdre et se reprendre. On veut savoir si on s'amuse à
 
 ## Ce que le joueur peut faire
 
-- Pencher la casserole qu'il porte : clic droit maintenu. Relâché, elle se redresse.
+- Pencher la casserole qu'il porte : clic droit maintenu. Elle penche sur la gauche, pour qu'on voie l'eau couler. Relâché, elle se redresse.
 - Verser, ou renverser par accident.
 - Éteindre le feu en versant assez d'eau dessus. Le rallumer avec E.
 - Remplir la casserole en la tenant sous un filet d'eau.
@@ -28,7 +28,7 @@ La direction de la gravité est toujours un paramètre. Jamais -Y.
 **Éteindre (`sim/feu.gd`)**
 - Le foyer a une température et une capacité thermique : 500 J/K, 600 °C allumé, éteint en dessous de 300 °C.
 - L'eau reçue chauffe puis s'évapore, avec la chaleur du foyer. Trop peu d'eau : il siffle et repart.
-- E rallume seulement quand l'eau restée dessus est évaporée.
+- E rallume seulement quand l'eau restée dessus est évaporée ou égouttée, en 20 s environ.
 
 **Poids**
 - La masse Jolt de la casserole suit l'eau qu'elle contient : 1 kg + eau.
@@ -64,16 +64,16 @@ Et 10 minutes de remplissages, versements et chauffes au hasard : aucune valeur 
 
 ## Fini quand
 
-- [ ] Tous les tests passent sans fenêtre, ceux de la tâche 01 compris.
-- [ ] Une casserole renversée se vide, et l'eau visible est celle de la simulation.
-- [ ] Un fond d'eau fait siffler le feu sans l'éteindre. Une casserole pleine l'éteint.
-- [ ] À sec, on peut remplir et refaire bouillir sans relancer la scène.
-- [ ] De l'eau froide dans l'eau bouillante arrête l'ébullition, puis elle reprend.
-- [ ] La scène entière, tournée avec une gravité oblique, donne les mêmes résultats.
+- [x] Tous les tests passent sans fenêtre, ceux de la tâche 01 compris.
+- [x] Une casserole renversée se vide, et l'eau visible est celle de la simulation.
+- [x] Un fond d'eau fait siffler le feu sans l'éteindre. Une casserole pleine l'éteint.
+- [x] À sec, on peut remplir et refaire bouillir sans relancer la scène.
+- [x] De l'eau froide dans l'eau bouillante arrête l'ébullition, puis elle reprend.
+- [x] La scène entière, tournée avec une gravité oblique, donne les mêmes résultats.
 
 Ensuite, s'arrêter. Paul teste.
 
-## À valider par Paul
+## Validé par Paul
 
 Valeurs que la physique n'impose pas :
 - clic droit pour pencher ;

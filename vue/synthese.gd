@@ -1,8 +1,9 @@
 extends RefCounted
-## Fabrique le son à partir de grandeurs simulées. Trois phénomènes :
+## Fabrique le son à partir de grandeurs simulées :
 ## - le couvercle : une plaque d'acier frappée, qui résonne sur ses fréquences propres ;
 ## - la fuite : un jet de gaz, dont le bruit monte très vite avec la vitesse (vitesse^3) ;
 ## - les bulles : chacune sonne comme une petite cloche, plus aiguë si elle est petite.
+## - l'eau qui tombe enferme des bulles d'air, l'eau sur le foyer siffle.
 ## Les niveaux sonores (constantes NIVEAU_*) sont réglés à l'oreille, pas calculés.
 
 const FREQUENCE_HZ := 22050.0
@@ -24,11 +25,15 @@ const DISPERSION_TAILLE := 1.1
 const RESONANCE_BULLE := 0.96
 const BULLES_PAR_J := 0.12
 const NIVEAU_BULLE := 0.03
+const BULLES_PAR_KG := 6000.0  # bulles d'air enfermées par l'eau qui tombe
+const NIVEAU_SIFFLEMENT := 0.9
 
 var debit_kg_s := 0.0
 var surpression_pa := 0.0
 var puissance_bulles_w := 0.0
 var sous_ebullition_k := 0.0  ## Écart entre l'eau et sa température d'ébullition.
+var eau_qui_tombe_kg_s := 0.0
+var evaporation_kg_s := 0.0  ## Eau qui s'évapore d'un coup sur du métal très chaud.
 var amortissement_s := 0.08
 
 var _mode_1 := PackedFloat64Array()
@@ -70,10 +75,16 @@ func generer(nb: int) -> PackedVector2Array:
 
 	var vitesse_m_s := sqrt(2.0 * absf(surpression_pa) / RHO_JET_KG_M3)
 	var aire_mm2 := absf(debit_kg_s) / maxf(1.0, RHO_JET_KG_M3 * vitesse_m_s) * 1e6
-	var jet_vise := minf(0.3, NIVEAU_JET * sqrt(aire_mm2) * pow(vitesse_m_s, 3.0) / 10.0)
+	var jet_vise := minf(0.3, NIVEAU_JET * sqrt(aire_mm2) * pow(vitesse_m_s, 3.0) / 10.0
+			+ NIVEAU_SIFFLEMENT * sqrt(evaporation_kg_s))
 
+	var bulles_ebullition := puissance_bulles_w * BULLES_PAR_J
+	var bulles_chute := eau_qui_tombe_kg_s * BULLES_PAR_KG
+	var bulles_par_s := bulles_ebullition + bulles_chute
+	# Les bulles d'air de la chute ont une taille moyenne, entre l'eau chaude et l'eau froide.
 	var froid := clampf(sous_ebullition_k / 10.0, 0.0, 1.0)
-	var chance := minf(0.5, puissance_bulles_w * BULLES_PAR_J / FREQUENCE_HZ)
+	froid = (froid * bulles_ebullition + 0.6 * bulles_chute) / maxf(1e-6, bulles_par_s)
+	var chance := minf(0.5, bulles_par_s / FREQUENCE_HZ)
 	var b1 := PackedFloat64Array()
 	for f in BULLES_HZ:
 		b1.append(2.0 * RESONANCE_BULLE * cos(TAU * f / FREQUENCE_HZ))

@@ -2,7 +2,7 @@ extends "res://monde/objet.gd"
 ## Relie la simulation du récipient aux corps Jolt : casserole, couvercle, pierres.
 ## L'origine du node est au centre du fond, à l'extérieur.
 ##
-## Simplifications : l'eau ne se renverse pas, et les secousses de la casserole
+## Simplifications : l'eau ne clapote pas, et les secousses de la casserole
 ## ne secouent pas le couvercle posé. Le poids du couvercle posé n'appuie pas sur elle.
 
 const Recipient := preload("res://sim/recipient.gd")
@@ -10,9 +10,12 @@ const SimCouvercle := preload("res://sim/couvercle.gd")
 const Objet := preload("res://monde/objet.gd")
 const Couvercle := preload("res://monde/couvercle.gd")
 const Feu := preload("res://monde/feu.gd")
+const Jet := preload("res://monde/jet.gd")
 
 const VOLUME_M3 := 0.003
 const EAU_KG := 0.3
+const MASSE_VIDE_KG := 1.0
+const ECART_MASSE_KG := 0.005  # Jolt n'est prévenu qu'au-delà
 const TEMPERATURE_K := 293.15
 const SURFACE_COUVERCLE_M2 := PI * 0.1 * 0.1
 
@@ -35,6 +38,7 @@ const VITESSE_PIERRE_POSEE_M_S := 0.5
 var recipient := Recipient.new(VOLUME_M3, SURFACE_COUVERCLE_M2, EAU_KG, TEMPERATURE_K)
 var sim_couvercle := SimCouvercle.new(recipient)
 var couvercle_pose := false
+var jet := Jet.new()  ## Eau qui coule par-dessus le bord.
 var debit_gaz_kg_s := 0.0
 var force_couvercle_n := 0.0
 var poids_couvercle_n := 0.0  ## Le long de l'axe de la casserole, pierres comprises.
@@ -46,6 +50,8 @@ var _supports: Dictionary[Node, RemoteTransform3D] = {}
 
 func _ready() -> void:
 	_creer_parois()
+	recipient.rayon_interieur_m = RAYON_INTERIEUR_M
+	recipient.hauteur_interieure_m = HAUTEUR_BORD_M - FOND_M
 	sim_couvercle.retirer()
 	couvercle.attrape.connect(_liberer_couvercle)
 	for pierre in pierres:
@@ -54,10 +60,39 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	recipient.puissance_w = feu.puissance_recue_w(global_position, RAYON_EXTERIEUR_M, recipient.temperature_paroi_k())
+	jet.couper()
 	if couvercle_pose:
 		_avancer_couvercle_pose(delta)
 	else:
+		_verser(delta)
 		_avancer_couvercle_libre(delta)
+	var masse_kg := MASSE_VIDE_KG + recipient.eau_kg
+	if absf(masse_kg - mass) > ECART_MASSE_KG:
+		mass = masse_kg
+
+
+## Eau d'un filet qui arrive à cet endroit : elle n'entre que par l'ouverture.
+func recevoir_filet(ou: Vector3, masse_kg: float, temperature_k: float) -> void:
+	var place := to_local(ou)
+	if not couvercle_pose and _est_droite() and Vector2(place.x, place.z).length() < RAYON_INTERIEUR_M:
+		recipient.ajouter_eau(masse_kg, temperature_k)
+
+
+func _verser(delta: float) -> void:
+	var gravite := get_gravity()
+	var versee_kg := recipient.verser(delta, global_basis.inverse() * gravite)
+	if versee_kg <= 0.0:
+		return
+	jet.couler(get_world_3d().direct_space_state, versee_kg / delta, _point_bas_du_bord(gravite), gravite, [get_rid(), couvercle.get_rid()])
+	if jet.touche is Feu:
+		jet.touche.recevoir_eau(jet.fin, versee_kg, recipient.temperature_k)
+
+
+func _point_bas_du_bord(gravite: Vector3) -> Vector3:
+	var cote := global_basis.inverse() * gravite
+	cote.y = 0.0
+	cote = Vector3.BACK if cote.length() < 1e-3 else cote.normalized()
+	return to_global(cote * (RAYON_EXTERIEUR_M + 0.005) + Vector3(0.0, HAUTEUR_BORD_M, 0.0))
 
 
 ## Le couvercle posé et les pierres dessus.
@@ -71,7 +106,7 @@ func _avancer_couvercle_pose(delta: float) -> void:
 			_poser_pierre(pierre)
 	var gravite_locale := global_basis.inverse() * get_gravity()
 	sim_couvercle.avancer(delta, gravite_locale)
-	poids_couvercle_n = -gravite_locale.dot(SimCouvercle.AXE) * sim_couvercle.masse_kg
+	poids_couvercle_n = -gravite_locale.dot(Recipient.AXE) * sim_couvercle.masse_kg
 	debit_gaz_kg_s = sim_couvercle.debit_gaz_kg_s
 	force_couvercle_n = (recipient.pression_pa() - Recipient.PRESSION_ATM_PA) * recipient.surface_m2
 	_supports[couvercle].position.y = HAUTEUR_BORD_M + sim_couvercle.hauteur_m

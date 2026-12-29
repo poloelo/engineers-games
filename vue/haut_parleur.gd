@@ -1,0 +1,26 @@
+extends AudioStreamPlayer3D
+## Envoie à la carte son ce que calcule synthese.gd. Les scripts dérivés disent quoi écouter.
+
+const Synthese := preload("res://vue/synthese.gd")
+
+var synthese := Synthese.new()
+var _sortie: AudioStreamGeneratorPlayback
+
+
+func _ready() -> void:
+	var generateur := AudioStreamGenerator.new()
+	generateur.mix_rate = Synthese.FREQUENCE_HZ
+	generateur.buffer_length = 0.08
+	stream = generateur
+	play()
+	_sortie = get_stream_playback()
+
+
+func _process(_delta: float) -> void:
+	lire()
+	_sortie.push_buffer(synthese.generer(_sortie.get_frames_available()))
+
+
+## Copie dans la synthèse les grandeurs simulées du moment.
+func lire() -> void:
+	pass
