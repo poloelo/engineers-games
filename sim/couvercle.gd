@@ -3,13 +3,13 @@ extends RefCounted
 ## Il avance dans les mêmes sous-pas que le gaz.
 ##
 ## Simplifications :
-## - Il reste horizontal et centré. Ce qui est posé dessus fait bloc avec lui.
+## - Il reste parallèle au bord et centré : seule la gravité le long de l'axe compte. Ce qui est posé dessus fait bloc avec lui.
 ## - La pression pousse toute la surface de façon uniforme, même entrouvert.
 ## - Ni frottement de l'air, ni force de réaction sur le récipient.
 
 const Recipient := preload("res://sim/recipient.gd")
 
-const GRAVITE_M_S2 := 9.81
+const AXE := Vector3.UP  # axe du récipient dans son propre repère, pas la verticale du monde
 const FUITE_M2 := 20e-6  # le bord n'est jamais étanche
 const REBOND := 0.3  # part de la vitesse rendue par un choc
 const VITESSE_REPOS_M_S := 0.005  # en dessous, le choc ne rebondit plus
@@ -56,9 +56,11 @@ func ouverture_m2(p_hauteur_m: float) -> float:
 
 
 ## Fait avancer ensemble le gaz et le couvercle.
-func avancer(duree_s: float) -> void:
+## La gravité est donnée dans le repère du récipient. Elle peut pointer n'importe où.
+func avancer(duree_s: float, gravite_m_s2: Vector3) -> void:
 	var nb := maxi(1, ceili(duree_s / SOUS_PAS_S - 1e-9))
 	var dt_s := duree_s / nb
+	var gravite_axe_m_s2 := gravite_m_s2.dot(AXE)
 	var gaz_sorti_kg := 0.0
 	hauteur_max_m = hauteur_m
 	vitesse_choc_m_s = 0.0
@@ -66,13 +68,13 @@ func avancer(duree_s: float) -> void:
 		_recipient.ouverture_m2 = ouverture_m2(hauteur_m)
 		_recipient.avancer(dt_s)
 		gaz_sorti_kg += _recipient.debit_gaz_kg_s * dt_s
-		_bouger(dt_s)
+		_bouger(dt_s, gravite_axe_m_s2)
 		hauteur_max_m = maxf(hauteur_max_m, hauteur_m)
 	debit_gaz_kg_s = gaz_sorti_kg / duree_s
 
 
-func _bouger(dt_s: float) -> void:
-	var acceleration_m_s2 := _recipient.force_couvercle_n / masse_kg - GRAVITE_M_S2
+func _bouger(dt_s: float, gravite_axe_m_s2: float) -> void:
+	var acceleration_m_s2 := _recipient.force_couvercle_n / masse_kg + gravite_axe_m_s2
 	if hauteur_m <= 0.0 and vitesse_m_s <= 0.0 and acceleration_m_s2 <= 0.0:
 		vitesse_m_s = 0.0
 		return

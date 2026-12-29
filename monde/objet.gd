@@ -9,6 +9,12 @@ signal attrape
 var tenu := false
 
 
+## Direction opposée à la gravité, là où se trouve l'objet. Sans gravité : son propre haut.
+func haut() -> Vector3:
+	var gravite := get_gravity()
+	return global_basis.y.normalized() if gravite.is_zero_approx() else -gravite.normalized()
+
+
 func prendre() -> void:
 	attrape.emit()
 	tenu = true

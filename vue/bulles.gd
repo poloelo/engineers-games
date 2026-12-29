@@ -18,4 +18,4 @@ func _process(_delta: float) -> void:
 	var sous_ebullition_k := maxf(0.0, r.temperature_ebullition_k(r.pression_pa()) - r.temperature_k)
 	var profondeur_m := r.eau_kg / Recipient.RHO_EAU_KG_M3 / (PI * Casserole.RAYON_INTERIEUR_M ** 2)
 	lifetime = maxf(0.02, profondeur_m / VITESSE_MONTEE_M_S * lerpf(1.0, 0.25, minf(1.0, sous_ebullition_k / 20.0)))
-	global_position = casserole.global_transform * Vector3(0.0, Casserole.FOND_M, 0.0)
+	global_transform = casserole.global_transform.translated_local(Vector3(0.0, Casserole.FOND_M, 0.0))

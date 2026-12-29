@@ -1,6 +1,7 @@
 extends CharacterBody3D
 ## Vue à la première personne. Touches physiques WASD, donc ZQSD sur un clavier français.
 ## Le joueur traverse les objets : son corps les écraserait contre le sol et les éjecterait.
+## Le bas est donné par la gravité à l'endroit du joueur, jamais supposé.
 ## Clic gauche : attraper ou poser. E : feu. Échap : libérer la souris.
 
 const Objet := preload("res://monde/objet.gd")
@@ -30,7 +31,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * SENSIBILITE)
+		rotate_object_local(Vector3.UP, -event.relative.x * SENSIBILITE)
 		_camera.rotation.x = clampf(_camera.rotation.x - event.relative.y * SENSIBILITE, -1.5, 1.5)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -47,14 +48,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_se_redresser()
 	var marche := Vector3.ZERO
 	marche.x = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	marche.z = float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	marche = global_basis * marche.normalized() * VITESSE_M_S
-	velocity = Vector3(marche.x, velocity.y, marche.z) + get_gravity() * delta
+	velocity = marche + velocity.project(up_direction) + get_gravity() * delta
 	move_and_slide()
 	if objet_tenu:
 		_porter(delta)
+
+
+## Garde les pieds vers le bas, sans changer la direction du regard. Sans gravité, rien ne tourne.
+func _se_redresser() -> void:
+	var gravite := get_gravity()
+	if gravite.is_zero_approx():
+		return
+	up_direction = -gravite.normalized()
+	var debout := Basis(Quaternion(global_basis.y.normalized(), up_direction)) * global_basis
+	global_basis = debout.orthonormalized()
 
 
 func _attraper() -> void:
@@ -82,27 +94,29 @@ func _porter(delta: float) -> void:
 		var normale: Vector3 = vise.normal
 		if vise.collider is Casserole:
 			cible = _viser_ouverture(vise.collider, direction)
-			normale = Vector3.UP
-		var a_plat := absf(normale.y)
+			normale = up_direction
+		var a_plat := absf(normale.dot(up_direction))
 		cible += normale * (lerpf(objet_tenu.rayon_m, objet_tenu.dessous_m, a_plat) + MARGE_POSE_M)
 		trajet = cible - objet_tenu.global_position
 		# Monter avant d'avancer, avancer avant de descendre : sinon on fauche ce qui est posé.
-		if trajet.y > MARGE_POSE_M:
-			trajet = Vector3(0.0, trajet.y, 0.0)
-		elif trajet.y < 0.0 and Vector2(trajet.x, trajet.z).length() > MARGE_POSE_M:
-			trajet.y = 0.0
+		var montee_m := trajet.dot(up_direction)
+		var a_niveau := trajet - montee_m * up_direction
+		if montee_m > MARGE_POSE_M:
+			trajet = montee_m * up_direction
+		elif montee_m < 0.0 and a_niveau.length() > MARGE_POSE_M:
+			trajet = a_niveau
 	var vitesse := (trajet * REACTIVITE_PORT).limit_length(VITESSE_PORT_M_S)
 	var impulsion := (vitesse - objet_tenu.linear_velocity) * objet_tenu.mass
 	objet_tenu.apply_central_force(-objet_tenu.get_gravity() * objet_tenu.mass)
 	objet_tenu.apply_central_impulse(impulsion.limit_length(FORCE_PORT_N * delta))
 	# Redresse l'objet, sans changer son orientation autour de la verticale.
-	objet_tenu.angular_velocity = objet_tenu.global_basis.y.cross(Vector3.UP) * REACTIVITE_PORT
+	objet_tenu.angular_velocity = objet_tenu.global_basis.y.cross(up_direction) * REACTIVITE_PORT
 
 
 ## Regarder l'intérieur ou le flanc de la casserole, c'est viser son ouverture.
 func _viser_ouverture(casserole: Casserole, direction: Vector3) -> Vector3:
 	var centre: Vector3 = casserole.global_transform * Vector3(0.0, Casserole.HAUTEUR_BORD_M, 0.0)
-	var point: Variant = Plane(Vector3.UP, centre).intersects_ray(_camera.global_position, direction)
+	var point: Variant = Plane(up_direction, centre).intersects_ray(_camera.global_position, direction)
 	if point == null:
 		return centre
 	return centre + (point - centre).limit_length(DECALAGE_VISEE_M)

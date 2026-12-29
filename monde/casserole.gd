@@ -25,6 +25,7 @@ const NB_PAROIS := 16
 const HAUTEUR_LIBRE_M := 0.005  # plus haut, le couvercle redevient un corps Jolt
 const DECALAGE_POSE_M := 0.008
 const ALIGNEMENT_POSE := 0.998  # cosinus de l'inclinaison, environ 3,6 degrés
+const APLOMB_MIN := 0.9  # cosinus : plus penchée, elle perd son couvercle
 const VITESSE_PIERRE_POSEE_M_S := 0.5
 
 @export var feu: Feu
@@ -36,6 +37,7 @@ var sim_couvercle := SimCouvercle.new(recipient)
 var couvercle_pose := false
 var debit_gaz_kg_s := 0.0
 var force_couvercle_n := 0.0
+var poids_couvercle_n := 0.0  ## Le long de l'axe de la casserole, pierres comprises.
 
 ## Un support par objet posé : il suit la casserole et entraîne l'objet.
 ## Ceux des pierres sont enfants de celui du couvercle, donc elles bougent avec lui.
@@ -67,13 +69,15 @@ func _avancer_couvercle_pose(delta: float) -> void:
 	for pierre in pierres:
 		if _est_posee(pierre):
 			_poser_pierre(pierre)
-	sim_couvercle.avancer(delta)
+	var gravite_locale := global_basis.inverse() * get_gravity()
+	sim_couvercle.avancer(delta, gravite_locale)
+	poids_couvercle_n = -gravite_locale.dot(SimCouvercle.AXE) * sim_couvercle.masse_kg
 	debit_gaz_kg_s = sim_couvercle.debit_gaz_kg_s
 	force_couvercle_n = (recipient.pression_pa() - Recipient.PRESSION_ATM_PA) * recipient.surface_m2
 	_supports[couvercle].position.y = HAUTEUR_BORD_M + sim_couvercle.hauteur_m
 	if sim_couvercle.vitesse_choc_m_s > 0.0:
 		couvercle.choc.emit(sim_couvercle.vitesse_choc_m_s)
-	if sim_couvercle.hauteur_m > HAUTEUR_LIBRE_M or global_basis.y.y < 0.9:
+	if sim_couvercle.hauteur_m > HAUTEUR_LIBRE_M or not _est_droite():
 		_liberer_couvercle()
 
 
@@ -89,14 +93,19 @@ func _avancer_couvercle_libre(delta: float) -> void:
 		recipient.ouverture_m2 = minf(recipient.surface_m2,
 				sim_couvercle.ouverture_m2(ecart_m) + 2.0 * RAYON_EXTERIEUR_M * decalage_m)
 	recipient.avancer(delta)
+	poids_couvercle_n = 0.0
 	debit_gaz_kg_s = recipient.debit_gaz_kg_s
 	force_couvercle_n = recipient.force_couvercle_n if au_dessus else 0.0
 	if au_dessus and not couvercle.tenu:
 		couvercle.apply_central_force(couvercle.global_basis.y * force_couvercle_n)
 
 	if (not couvercle.tenu and absf(ecart_m) < HAUTEUR_LIBRE_M and decalage_m < DECALAGE_POSE_M
-			and place.basis.y.y > ALIGNEMENT_POSE and global_basis.y.y > 0.9):
+			and place.basis.y.y > ALIGNEMENT_POSE and _est_droite()):
 		_poser_couvercle(place, ecart_m)
+
+
+func _est_droite() -> bool:
+	return global_basis.y.dot(haut()) > APLOMB_MIN
 
 
 func _poser_couvercle(place: Transform3D, ecart_m: float) -> void:
@@ -127,8 +136,8 @@ func _est_posee(pierre: Objet) -> bool:
 		return false
 	if (pierre.linear_velocity - linear_velocity).length() > VITESSE_PIERRE_POSEE_M_S:
 		return false
-	var haut := pierre.global_basis.inverse() * global_basis.y
-	if haut.abs()[haut.abs().max_axis_index()] < ALIGNEMENT_POSE:
+	var axe := (pierre.global_basis.inverse() * global_basis.y).abs()
+	if axe[axe.max_axis_index()] < ALIGNEMENT_POSE:
 		return false
 	for corps in pierre.get_colliding_bodies():
 		if corps is Objet and corps in _supports:

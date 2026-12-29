@@ -28,7 +28,7 @@ func _process(_delta: float) -> void:
 		"bulles          %8.0f W" % r.puissance_bulles_w,
 		"surpression     %8.1f Pa" % (r.pression_pa() - Recipient.PRESSION_ATM_PA),
 		"force couvercle %8.2f N" % casserole.force_couvercle_n,
-		"poids couvercle %8.2f N" % (casserole.sim_couvercle.masse_kg * 9.81 if casserole.couvercle_pose else 0.0),
+		"poids couvercle %8.2f N" % casserole.poids_couvercle_n,
 		"hauteur         %8.2f mm" % (casserole.sim_couvercle.hauteur_m * 1000.0),
 		"eau             %8.2f g" % (r.eau_kg * 1000.0),
 		"vapeur          %8.3f g" % (r.vapeur_kg * 1000.0),
