@@ -10,6 +10,26 @@ On te lâche dans un monde avec presque rien et un objectif absurde, comme « pa
 - L'envie de tout tester, même sans but.
 - Un ingénieur fait bouillir de l'eau et en tire une machine en une heure. Un débutant s'amuse dix heures sans y arriver, et ça lui va.
 
+## Le monde
+
+- On arrive à mains nues dans une plaine d'herbe, sur une grande île dominée par une montagne.
+- L'île est posée sur une planète entière et jouable. Du sommet, puis en bateau ou en avion, on découvre d'autres terres.
+- Taille visée : 1000 km de tour (rayon d'environ 159 km), gravité normale. Parcourir 1000 km, c'est donc faire le tour du monde et revenir chez soi.
+- Chaque terre a une raison d'y aller : une nouvelle matière ou un phénomène nouveau. Pas de terre vide.
+
+## La boucle
+
+1. On avance jusqu'à un obstacle : rivière, pente, froid, mer, distance.
+2. On bricole avec ce qu'on a.
+3. On passe, et on découvre une nouvelle matière.
+4. Elle donne des idées, et les anciennes machines peuvent devenir meilleures.
+
+## Ressources
+
+- Une ressource est un nouveau comportement, pas un stock à remplir. Un gisement trouvé se prend librement ; la difficulté est de le transporter.
+- Le jeu n'oblige jamais à refaire ce qui marche. Pas de tapis roulants, pas de débits à équilibrer. Une machine qui produit remplit le dépôt.
+- Proposition, à confirmer par Paul : un carnet bleu à lignes blanches qui garde les matières et ce qu'on les a vues faire, le contenu du dépôt et les plans des machines.
+
 ## Principes
 
 - **Le jeu n'explique rien.** On découvre en manipulant. Chaque échec doit se voir et se comprendre.
@@ -29,7 +49,7 @@ On te lâche dans un monde avec presque rien et un objectif absurde, comme « pa
 1. Déplace un caillou de 10 m.
 2. Fais bouillir de l'eau.
 3. Soulève 1 tonne.
-4. Parcours 1000 km.
+4. Parcours 1000 km : le tour de la planète.
 5. Atteins le centre de la Terre.
 6. Pose-toi sur la Lune.
 
@@ -45,13 +65,14 @@ Chacune prépare discrètement la suivante : le couvercle qui saute (2) donne l'
 
 ## Outils du joueur
 
-Balance, compte-tours, lunettes thermiques, ralenti, radar. Ils se fabriquent, ils ne se débloquent pas.
+Balance, longue-vue, compte-tours, lunettes thermiques, ralenti, radar. Ils se fabriquent, ils ne se débloquent pas.
 
 ## Grandes distances et performances
 
 - Les machines continuent d'exister hors caméra : un radar doit pouvoir suivre un avion lointain.
 - Les pièces fixes entre elles forment un seul corps physique.
 - Loin du joueur, une machine **stable** est réduite à quelques valeurs. Une machine qui chauffe ou va casser reste simulée.
+- Le bas n'est pas toujours -Y : sur une planète, il pointe vers le centre. `sim/` reçoit la direction de la gravité, il ne la suppose jamais.
 - Pour les très grandes distances, `sim/` garde les positions en trois `float` séparés (64 bits), car `Vector3` est en 32 bits.
 
 ## Plus tard
