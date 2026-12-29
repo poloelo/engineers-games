@@ -4,6 +4,10 @@
 
 On te lâche dans un monde avec presque rien et un objectif absurde, comme « parcours 1000 km » : à toi de comprendre comment construire la machine qui y arrive.
 
+## Le pitch
+
+Un ingénieur touche un truc quantique qu'il n'aurait pas dû toucher. Boum : téléporté très loin, hors de la Voie lactée. Il se réveille sur une planète inconnue qui ressemble à la Terre, et il doit tout redécouvrir. Les techs du début sont simples, celles de la fin sont dingues.
+
 ## Ce qu'on veut ressentir
 
 - « Ah mais oui ! » quand on comprend pourquoi ça marche.
@@ -35,14 +39,18 @@ On te lâche dans un monde avec presque rien et un objectif absurde, comme « pa
 - **Le jeu n'explique rien.** On découvre en manipulant. Chaque échec doit se voir et se comprendre.
 - **Pas d'arbre de technologies.** Rien n'est verrouillé : la progression, c'est ce que le joueur a compris.
 - **La précision est une récompense, jamais un péage.** À l'œil, ça roule mal. Avec des mesures, ça roule très bien.
+- **L'adversaire, c'est le monde** : chaud, froid, sécheresse, humidité, altitude, tempête. Pas de maladies. Pas d'ennemis pour l'instant.
 - **L'adversaire, c'est la physique** : pente, froid, surchauffe, vent, usure, panne.
 - **Lisible tout de suite.** Si un système demande un tutoriel, il est mal conçu.
 
 ## Style
 
-- Monde semi-réaliste, formes simples.
+- Décor stylisé, coloré, comme peint à la main. Léché et mature, jamais enfantin.
+- Grandes formes simples, silhouettes fortes, peu de petits détails, pas de photoréalisme.
+- **Le terrain se lit d'un coup d'œil** : on voit de loin où ça monte, où ça passe, où on peut poser une machine.
+- De grandes montagnes, de vrais reliefs, des biomes proches de ceux de la Terre.
 - Une vue plan : fond bleu, lignes blanches.
-- Peu d'assets : l'intérêt vient de la simulation.
+- Paul peut fournir des modèles 3D. L'intérêt principal reste la simulation.
 
 ## Milestones (à ajuster)
 
