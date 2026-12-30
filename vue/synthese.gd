@@ -35,6 +35,7 @@ var sous_ebullition_k := 0.0  ## Écart entre l'eau et sa température d'ébulli
 var eau_qui_tombe_kg_s := 0.0
 var evaporation_kg_s := 0.0  ## Eau qui s'évapore d'un coup sur du métal très chaud.
 var amortissement_s := 0.08
+var niveau_jet := NIVEAU_JET
 
 var _mode_1 := PackedFloat64Array()
 var _mode_2 := PackedFloat64Array()
@@ -75,7 +76,7 @@ func generer(nb: int) -> PackedVector2Array:
 
 	var vitesse_m_s := sqrt(2.0 * absf(surpression_pa) / RHO_JET_KG_M3)
 	var aire_mm2 := absf(debit_kg_s) / maxf(1.0, RHO_JET_KG_M3 * vitesse_m_s) * 1e6
-	var jet_vise := minf(0.3, NIVEAU_JET * sqrt(aire_mm2) * pow(vitesse_m_s, 3.0) / 10.0
+	var jet_vise := minf(0.3, niveau_jet * sqrt(aire_mm2) * pow(vitesse_m_s, 3.0) / 10.0
 			+ NIVEAU_SIFFLEMENT * sqrt(evaporation_kg_s))
 
 	var bulles_ebullition := puissance_bulles_w * BULLES_PAR_J

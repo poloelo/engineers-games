@@ -3,12 +3,14 @@ extends CanvasLayer
 
 const Casserole := preload("res://monde/casserole.gd")
 const Feu := preload("res://monde/feu.gd")
+const MondeBleu := preload("res://monde/monde_bleu.gd")
 const Planete := preload("res://vue/planete.gd")
 const Recipient := preload("res://sim/recipient.gd")
 
 @export var casserole: Casserole
 @export var feu: Feu
 @export var planete: Planete
+@export var monde_bleu: MondeBleu
 
 @onready var _texte: Label = $Texte
 
@@ -25,6 +27,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if not _texte.visible:
 		return
+	if monde_bleu.visible:
+		# Entre la chaudière et le treuil, là où le plan est vide.
+		_texte.position.x = 0.29 * get_viewport().get_visible_rect().size.x
+		_texte.tab_stops = [130.0, 190.0, 130.0]  # largeurs des colonnes
+		_texte.text = _lire_machine()
+		return
+	_texte.position.x = 16.0
 	var r := casserole.recipient
 	var ici := planete.camera.global_position
 	_texte.text = "\n".join([
@@ -51,4 +60,18 @@ func _process(_delta: float) -> void:
 		"feu             %8.0f W" % r.puissance_w,
 		"foyer           %8.0f °C" % (feu.sim.temperature_k - 273.15),
 		"eau sur foyer   %8.1f g" % (feu.sim.eau_kg * 1000.0),
+	])
+
+
+func _lire_machine() -> String:
+	var m := monde_bleu.machine
+	return "\n".join([
+		"vitesse\t%.0f tr/min\tdiamètre\t%.0f mm" % [m.vitesse_rad_s * 60.0 / TAU, m.diametre_m * 1000.0],
+		"poids\t%.0f kg à %.2f m\tcourse\t%.0f mm" % [m.poids_kg, m.hauteur_poids_m(), m.course_m * 1000.0],
+		"feu\t%.0f W\tcalage\t%.0f °" % [m.chaudiere.puissance_w, rad_to_deg(m.calage_rad)],
+		"chaudière\t%.2f sur %.1f bar\trayon volant\t%.0f mm" % [m.surpression_chaudiere_pa() / 1e5, m.tenue_chaudiere_pa() / 1e5, m.rayon_volant_m * 1000.0],
+		"cylindre\t%.2f sur %.1f bar\tchaleur reçue\t%.0f J" % [m.surpression_cylindre_pa() / 1e5, m.tenue_cylindre_pa() / 1e5, m.chaudiere.energie_recue_j],
+		"eau\t%.2f kg à %.0f °C\ttravail piston\t%.0f J" % [m.chaudiere.eau_kg, m.chaudiere.temperature_k - 273.15, m.travail_piston_j],
+		"fuite du joint\t%.2f g/s\ttravail main\t%.0f J" % [m.debit_fuite_joint_kg_s * 1000.0, m.travail_main_j],
+		"images/s\t%.0f\tfrottements\t%.0f J" % [Engine.get_frames_per_second(), m.frottement_j],
 	])
