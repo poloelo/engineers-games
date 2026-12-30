@@ -3,6 +3,7 @@
 Jeu bac à sable d'ingénierie en 3D, sous Godot 4 (dernière version stable), GDScript, moteur physique Jolt.
 La vision du jeu est dans `DESIGN.md`. Le travail à faire est dans `taches/`, une tâche à la fois.
 Avant de toucher à Godot ou à Jolt, lire `GODOT.md`.
+Avant de toucher au décor, lire `STYLE.md` et regarder ses planches dans `docs/style/`.
 
 ## Règles non négociables
 
