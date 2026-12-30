@@ -9,6 +9,7 @@ const Position := preload("res://monde/position.gd")
 const COTES := 32  # carreaux par côté
 const POINTS := COTES + 1
 const NIVEAU_FIN := 13  # morceaux d'environ 30 m, un sommet par mètre
+const JUPE := 8.0  # en carreaux : assez pour un voisin trois niveaux plus grossier
 const TAILLE_FACE_M := 0.5 * PI * Relief.RAYON_M
 
 ## Triangles du carré, puis de la jupe. Les mêmes pour tous les morceaux.
@@ -18,6 +19,7 @@ static var indices := _creer_indices()
 var id: Vector4i  ## Face, niveau, colonne, ligne.
 var taille_m := 0.0
 var centre := Position.new()  ## Point du sol au milieu du morceau.
+var plus_haut_m := -INF
 var sommets := PackedVector3Array()  ## Relatifs au centre. Le sol, puis la jupe.
 var normales := PackedVector3Array()
 var altitudes := PackedVector2Array()  ## Altitude en x, au format des coordonnées de texture.
@@ -79,6 +81,7 @@ func calculer(relief: Relief) -> void:
 			hauts[k] = Vector3(x, y, z)
 			h[k] = altitude
 			plus_bas = minf(plus_bas, altitude)
+			plus_haut_m = maxf(plus_haut_m, altitude)
 
 	var total := POINTS * POINTS + 4 * POINTS
 	sommets.resize(total)
@@ -119,7 +122,7 @@ func faces_collision() -> PackedVector3Array:
 ## La jupe descend du bord vers le centre de la planète. Elle ferme les fentes entre deux
 ## niveaux de détail : le voisin plus grossier passe tout droit là où celui-ci a un sommet.
 func _ajouter_jupe(points: PackedVector3Array, directions: PackedVector3Array, haut: Vector3) -> void:
-	var profondeur_m := 2.0 * taille_m / COTES
+	var profondeur_m := JUPE * taille_m / COTES
 	for c in 4 * POINTS:
 		points[POINTS * POINTS + c] = points[_bord(c)] - haut * profondeur_m
 		directions[POINTS * POINTS + c] = directions[_bord(c)]

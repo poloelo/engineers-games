@@ -52,6 +52,13 @@ STOP : donner les images par seconde et comment faire le tour.
 - Quelques pitons en mer entre les deux.
 - Images pour les formes : `ile-falaise`, `plage`, `pitons-mer`, `piliers`.
 
+Choix faits en codant :
+
+- Les formes sont dans `monde/archipel.gd`, le bruit dans `monde/relief.gd`.
+- La deuxième île est au sud-sud-est, derrière la file de pitons : ils mènent l'œil vers elle.
+- Le chemin part de l'atelier et monte en lacets sur la face sud, celle qu'on voit de la plaine : 3,9 km, moins de 22 degrés.
+- La mer est déjà en bandes de couleur, sans autre effet, pour pouvoir juger le lagon.
+
 STOP : captures de la plage, de la plaine, du sommet, d'avion et de l'espace.
 
 ## Étape 3 : le style
