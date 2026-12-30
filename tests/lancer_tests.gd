@@ -1,12 +1,16 @@
 extends SceneTree
-## Lance tous les tests de sim/ sans fenêtre. Code de sortie : 0 si tout passe, 1 sinon.
-## Les tests sont indépendants : ils tournent en même temps, sur plusieurs cœurs.
+## Lance tous les tests sans fenêtre : ceux de sim/ et du relief, puis ceux de la scène, un par un. Code de sortie : 0 si tout passe, 1 sinon.
+## Les premiers sont indépendants : ils tournent en même temps, sur plusieurs cœurs.
 
 const SUITES := [
 	preload("res://tests/test_recipient.gd"),
 	preload("res://tests/test_couvercle.gd"),
 	preload("res://tests/test_eau.gd"),
+	preload("res://tests/test_planete.gd"),
 ]
+
+const SUITE_SCENE := preload("res://tests/test_scene_planete.gd")
+const DELAI_SCENE_S := 60.0
 
 var _tests: Array[Callable] = []
 var _reussis: Array[String] = []
@@ -14,15 +18,29 @@ var _verrou := Mutex.new()
 
 
 func _init() -> void:
-	quit(1)  # Si une erreur de script interrompt la suite, on sort quand même en échec.
 	for suite in SUITES:
 		for methode in suite.new().get_method_list():
 			if methode.name.begins_with("test_"):
 				_tests.append(_lancer.bind(suite, methode.name))
 	var groupe := WorkerThreadPool.add_group_task(func(i: int) -> void: _tests[i].call(), _tests.size(), -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(groupe)
-	var nb_echecs := _tests.size() - _reussis.size()
-	print("%d tests, %d échec(s)" % [_tests.size(), nb_echecs])
+
+
+func _initialize() -> void:
+	# Si une erreur de script interrompt la suite, on sort quand même, en échec.
+	create_timer(DELAI_SCENE_S).timeout.connect(func() -> void:
+		print("ECHEC  tests de scène trop longs ou interrompus")
+		quit(1))
+	var nb_tests := _tests.size()
+	for methode in SUITE_SCENE.new().get_method_list():
+		if methode.name.begins_with("test_"):
+			nb_tests += 1
+			if await SUITE_SCENE.new().call(methode.name, self) == true:
+				_reussis.append(methode.name)
+			else:
+				print("ECHEC  ", methode.name)
+	var nb_echecs := nb_tests - _reussis.size()
+	print("%d tests, %d échec(s)" % [nb_tests, nb_echecs])
 	quit(0 if _tests.size() > 0 and nb_echecs == 0 else 1)
 
 

@@ -11,8 +11,7 @@
 [ext_resource type="Script" path="res://vue/vapeur_foyer.gd" id="vapeur_foyer"]
 [ext_resource type="Script" path="res://vue/son_source.gd" id="son_source"]
 [ext_resource type="Script" path="res://vue/son_foyer.gd" id="son_foyer"]
-[ext_resource type="Script" path="res://vue/herbe.gd" id="herbe"]
-[ext_resource type="Script" path="res://vue/ambiance.gd" id="ambiance"]
+[ext_resource type="Script" path="res://vue/planete.gd" id="planete"]
 [ext_resource type="Shader" path="res://vue/ciel.gdshader" id="ciel"]
 
 [sub_resource type="FastNoiseLite" id="bruit_ciel"]
@@ -180,13 +179,12 @@ directional_shadow_max_distance = 10.0
 [node name="Ambiance" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
 
-[node name="Herbe" type="Node3D" parent="." node_paths=PackedStringArray("terrain")]
-script = ExtResource("herbe")
-terrain = NodePath("../Atelier/Sol")
-
-[node name="Fond" type="Node" parent="." node_paths=PackedStringArray("herbe")]
-script = ExtResource("ambiance")
-herbe = NodePath("../Herbe")
+[node name="Planete" type="Node3D" parent="." node_paths=PackedStringArray("planete", "camera", "soleil", "ambiance")]
+script = ExtResource("planete")
+planete = NodePath("../Atelier/Planete")
+camera = NodePath("../Atelier/Joueur/Camera")
+soleil = NodePath("../Soleil")
+ambiance = NodePath("../Ambiance")
 
 [node name="Eau" type="MeshInstance3D" parent="." node_paths=PackedStringArray("casserole")]
 material_override = SubResource("mat_eau")
@@ -194,7 +192,6 @@ script = ExtResource("eau")
 casserole = NodePath("../Atelier/Casserole")
 
 [node name="Flamme" type="Node3D" parent="." node_paths=PackedStringArray("feu")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
 script = ExtResource("flamme")
 feu = NodePath("../Atelier/Feu")
 
@@ -227,10 +224,11 @@ casserole = NodePath("../Atelier/Casserole")
 script = ExtResource("son")
 casserole = NodePath("../Atelier/Casserole")
 
-[node name="Debug" type="CanvasLayer" parent="." node_paths=PackedStringArray("casserole", "feu")]
+[node name="Debug" type="CanvasLayer" parent="." node_paths=PackedStringArray("casserole", "feu", "planete")]
 script = ExtResource("debug")
 casserole = NodePath("../Atelier/Casserole")
 feu = NodePath("../Atelier/Feu")
+planete = NodePath("../Planete")
 
 [node name="Texte" type="Label" parent="Debug"]
 offset_left = 16.0

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://monde/couvercle.gd" id="couvercle"]
 [ext_resource type="Script" path="res://monde/objet.gd" id="objet"]
 [ext_resource type="Script" path="res://monde/source.gd" id="source"]
-[ext_resource type="Script" path="res://monde/terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://monde/planete.gd" id="planete"]
 
 [sub_resource type="StandardMaterial3D" id="mat_bois"]
 albedo_color = Color(0.55, 0.4, 0.27, 1)
@@ -133,10 +133,11 @@ size = Vector3(0.04, 0.04, 0.3)
 
 [node name="Atelier" type="Node3D"]
 
-[node name="Sol" type="StaticBody3D" parent="."]
-script = ExtResource("terrain")
-
-[node name="Forme" type="CollisionShape3D" parent="Sol"]
+[node name="Planete" type="Node3D" parent="." node_paths=PackedStringArray("joueur", "fixes", "objets")]
+script = ExtResource("planete")
+joueur = NodePath("../Joueur")
+fixes = [NodePath("../Table"), NodePath("../Feu"), NodePath("../PointEau")]
+objets = [NodePath("../Casserole"), NodePath("../Couvercle"), NodePath("../Pierre1"), NodePath("../Pierre2"), NodePath("../Pierre5")]
 
 [node name="Table" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0.35, 0)
@@ -149,6 +150,7 @@ shape = SubResource("forme_table")
 
 [node name="Feu" type="AnimatableBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+sync_to_physics = false
 script = ExtResource("feu")
 
 [node name="Fourneau" type="MeshInstance3D" parent="Feu"]
@@ -307,6 +309,7 @@ shape = SubResource("forme_pierre5")
 
 [node name="PointEau" type="AnimatableBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0, 0)
+sync_to_physics = false
 
 [node name="Dalle" type="MeshInstance3D" parent="PointEau"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
@@ -337,12 +340,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.095, 0)
 script = ExtResource("source")
 corps = NodePath("..")
 
-[node name="Joueur" type="CharacterBody3D" parent="." node_paths=PackedStringArray("feu")]
+[node name="Joueur" type="CharacterBody3D" parent="." node_paths=PackedStringArray("feu", "planete")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.86, 1.1)
 collision_layer = 4
 collision_mask = 1
 script = ExtResource("joueur")
 feu = NodePath("../Feu")
+planete = NodePath("../Planete")
 
 [node name="Forme" type="CollisionShape3D" parent="Joueur"]
 shape = SubResource("forme_joueur")
@@ -350,4 +354,4 @@ shape = SubResource("forme_joueur")
 [node name="Camera" type="Camera3D" parent="Joueur"]
 transform = Transform3D(1, 0, 0, 0, 0.8660254, 0.5, 0, -0.5, 0.8660254, 0, 0.7, 0)
 fov = 70.0
-near = 0.02
+near = 0.05

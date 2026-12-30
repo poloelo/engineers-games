@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## Le joueur traverse les objets : son corps les écraserait contre le sol et les éjecterait.
 ## Le bas est donné par la gravité à l'endroit du joueur, jamais supposé.
 ## Clic gauche : attraper ou poser. Clic droit maintenu : pencher ce qu'on porte. E : feu. Échap : libérer la souris.
+## F4 : vol de debug. On va où on regarde, Espace monte, Ctrl descend, Maj va 5 fois plus vite.
 
 const Objet := preload("res://monde/objet.gd")
 const Casserole := preload("res://monde/casserole.gd")
@@ -19,11 +20,17 @@ const FORCE_PORT_N := 100.0
 const VITESSE_PENCHER_RAD_S := 1.2
 const PENCHE_MAX_RAD := 2.1  # environ 120 degrés
 const HAUTEUR_VERSER_M := 0.1
+const VOL_MIN_M_S := 8.0
+const VOL_MAX_M_S := 50000.0
+const VOL_MAJ := 5.0
+const VOL_HAUTEUR_MIN_M := 2.0
 const DECALAGE_VISEE_M := 0.01  # le guide du couvercle rattrape cet écart
 
 @export var feu: Feu
+@export var planete: Node3D  ## monde/planete.gd
 
 var objet_tenu: Objet
+var en_vol := false
 
 var _penche_rad := 0.0
 
@@ -48,6 +55,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_E and global_position.distance_to(feu.global_position) < PORTEE_M:
 			feu.sim.basculer()
+		elif event.physical_keycode == KEY_F4:
+			if objet_tenu:
+				_poser()
+			en_vol = not en_vol
+			velocity = Vector3.ZERO
 		elif event.physical_keycode == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -57,11 +69,29 @@ func _physics_process(delta: float) -> void:
 	var marche := Vector3.ZERO
 	marche.x = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	marche.z = float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
+	if en_vol:
+		_voler(marche, delta)
+		return
+	if not planete.sol_pret(self):
+		return  # on attend le sol plutôt que de passer au travers
 	marche = global_basis * marche.normalized() * VITESSE_M_S
 	velocity = marche + velocity.project(up_direction) + get_gravity() * delta
 	move_and_slide()
 	if objet_tenu:
 		_porter(delta)
+
+
+## Plus on est haut, plus on va vite : le tour de la planète prend une minute ou deux.
+func _voler(sens: Vector3, delta: float) -> void:
+	var hauteur_m: float = planete.altitude_m(global_position) - maxf(0.0, planete.altitude_sol_m(global_position))
+	var vitesse_m_s := clampf(hauteur_m, VOL_MIN_M_S, VOL_MAX_M_S)
+	if Input.is_physical_key_pressed(KEY_SHIFT):
+		vitesse_m_s *= VOL_MAJ
+	var montee := float(Input.is_physical_key_pressed(KEY_SPACE)) - float(Input.is_physical_key_pressed(KEY_CTRL))
+	var direction := _camera.global_basis * sens + up_direction * montee
+	global_position += direction.limit_length(1.0) * vitesse_m_s * delta
+	var plancher_m: float = maxf(0.0, planete.altitude_sol_m(global_position)) + VOL_HAUTEUR_MIN_M
+	global_position += up_direction * maxf(0.0, plancher_m - planete.altitude_m(global_position))
 
 
 ## Garde les pieds vers le bas, sans changer la direction du regard. Sans gravité, rien ne tourne.

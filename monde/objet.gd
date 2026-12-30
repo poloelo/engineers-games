@@ -9,8 +9,10 @@ signal attrape
 var tenu := false
 
 
-## Direction opposée à la gravité, là où se trouve l'objet. Sans gravité : son propre haut.
+## Direction opposée à la gravité, là où se trouve l'objet. Sans gravité, ou en pause : son propre haut.
 func haut() -> Vector3:
+	if process_mode == PROCESS_MODE_DISABLED:
+		return global_basis.y.normalized()
 	var gravite := get_gravity()
 	return global_basis.y.normalized() if gravite.is_zero_approx() else -gravite.normalized()
 

@@ -3,10 +3,12 @@ extends CanvasLayer
 
 const Casserole := preload("res://monde/casserole.gd")
 const Feu := preload("res://monde/feu.gd")
+const Planete := preload("res://vue/planete.gd")
 const Recipient := preload("res://sim/recipient.gd")
 
 @export var casserole: Casserole
 @export var feu: Feu
+@export var planete: Planete
 
 @onready var _texte: Label = $Texte
 
@@ -24,7 +26,14 @@ func _process(_delta: float) -> void:
 	if not _texte.visible:
 		return
 	var r := casserole.recipient
+	var ici := planete.camera.global_position
 	_texte.text = "\n".join([
+		"images/s        %8.0f" % Engine.get_frames_per_second(),
+		"altitude        %8.1f m" % planete.planete.altitude_m(ici),
+		"sol             %8.1f m" % planete.planete.altitude_sol_m(ici),
+		"depuis l'atelier %7.2f km" % (planete.planete.distance_depart_m(ici) / 1000.0),
+		"morceaux        %8d (%d en calcul)" % [planete.nb_montres, planete.nb_en_calcul()],
+		"",
 		"température     %8.2f °C" % (r.temperature_k - 273.15),
 		"fond en métal   %8.2f °C" % (r.temperature_metal_k - 273.15),
 		"bulles          %8.0f W" % r.puissance_bulles_w,

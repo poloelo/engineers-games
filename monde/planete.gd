@@ -1,0 +1,259 @@
+extends Node3D
+## La planète côté physique : où on est, vers où on tombe, sur quoi on marche.
+##
+## Jolt et l'affichage sont en 32 bits. On leur donne des positions relatives à `origine`,
+## un point en 64 bits qui suit le joueur. Quand il s'en éloigne, tout le monde recule d'un
+## coup du même nombre entier de mètres : rien ne bouge par rapport au reste.
+##
+## Simplification : au-delà de DISTANCE_ACTIVE_M du joueur, un objet est en pause, chaleur
+## comprise. Il reprend exactement où il en était. Sinon il lui faudrait son propre repère.
+
+signal recentre(decalage: Vector3)
+
+const Joueur := preload("res://monde/joueur.gd")
+const Cube := preload("res://monde/cube.gd")
+const Morceau := preload("res://monde/morceau.gd")
+const Position := preload("res://monde/position.gd")
+const Relief := preload("res://monde/relief.gd")
+
+const DISTANCE_RECENTRAGE_M := 1500.0
+const DISTANCE_ACTIVE_M := 2000.0  # avec le recentrage, tout reste à moins de 4 km de l'origine
+const DISTANCE_REPRISE_M := 1900.0
+const PORTEE_SOL_M := 15.0  # sol solide autour de chaque corps
+const PAS_SURVEILLANCE_M := 3.0
+
+@export var graine := 8
+@export var joueur: Joueur
+@export var fixes: Array[Node3D]  ## Posés au départ, ils ne bougent plus.
+@export var objets: Array[RigidBody3D]
+
+var relief: Relief
+var origine := Position.new()
+
+var _base_depart := Basis()
+var _positions: Dictionary[Node3D, Position] = {}  ## En 64 bits : ce qui est fixe ou en pause.
+var _sols: Dictionary[Vector4i, StaticBody3D] = {}
+var _taches: Dictionary[int, Morceau] = {}  ## Morceaux en cours de calcul, par numéro de tâche.
+var _demandes: Dictionary[Vector4i, bool] = {}
+var _surveilles: Dictionary[Node3D, Position] = {}  ## Où était chaque corps à la dernière recherche de sol.
+var _besoins: Dictionary[Node3D, Array] = {}
+
+
+func _ready() -> void:
+	process_physics_priority = 100  # après les mouvements du joueur
+	relief = Relief.new(graine)
+	var haut := Vector3(Relief.DEPART_X, Relief.DEPART_Y, Relief.DEPART_Z).normalized()
+	_base_depart = Basis(Quaternion(Vector3.UP, haut))
+	var rayon_m := Relief.RAYON_M + relief.altitude_depart_m
+	origine = Position.new(roundf(Relief.DEPART_X * rayon_m), roundf(Relief.DEPART_Y * rayon_m), roundf(Relief.DEPART_Z * rayon_m))
+	var place := Transform3D(_base_depart, Vector3(Relief.DEPART_X * rayon_m - origine.x_m,
+			Relief.DEPART_Y * rayon_m - origine.y_m, Relief.DEPART_Z * rayon_m - origine.z_m))
+	_regler_gravite()
+	for noeud in _tous():
+		_deplacer(noeud, place * noeud.transform)
+		if noeud in fixes:
+			_positions[noeud] = position_de(noeud.global_position)
+	# Le sol du départ est prêt avant la première chute.
+	for id in _morceaux_autour(joueur):
+		var morceau := Morceau.new(id)
+		morceau.calculer(relief)
+		_ajouter_sol(morceau, morceau.faces_collision())
+
+
+func _exit_tree() -> void:
+	for tache in _taches:
+		WorkerThreadPool.wait_for_task_completion(tache)
+	_taches.clear()
+
+
+func _physics_process(_delta: float) -> void:
+	if joueur.global_position.length() > DISTANCE_RECENTRAGE_M:
+		recentrer(joueur.global_position.round())
+	_mettre_en_pause()
+	_suivre_sols()
+
+
+## Position en 64 bits d'un point du monde affiché.
+func position_de(point: Vector3) -> Position:
+	return Position.new(origine.x_m + point.x, origine.y_m + point.y, origine.z_m + point.z)
+
+
+## Point du monde affiché pour une position en 64 bits.
+func point_de(position_64: Position) -> Vector3:
+	return Vector3(position_64.x_m - origine.x_m, position_64.y_m - origine.y_m, position_64.z_m - origine.z_m)
+
+
+func altitude_sol_m(point: Vector3) -> float:
+	var p := position_de(point)
+	var r := p.rayon_m()
+	return relief.altitude_m(p.x_m / r, p.y_m / r, p.z_m / r)
+
+
+func altitude_m(point: Vector3) -> float:
+	return position_de(point).rayon_m() - Relief.RAYON_M
+
+
+func haut_en(point: Vector3) -> Vector3:
+	return (point - point_de(Position.new())).normalized()
+
+
+## Distance à l'atelier en suivant la courbe de la planète, au niveau zéro.
+func distance_depart_m(point: Vector3) -> float:
+	var depart := Vector3(Relief.DEPART_X, Relief.DEPART_Y, Relief.DEPART_Z)
+	return haut_en(point).angle_to(depart) * Relief.RAYON_M
+
+
+## Repère de l'atelier dans le monde affiché.
+func repere_depart() -> Transform3D:
+	var rayon_m := Relief.RAYON_M + relief.altitude_depart_m
+	return Transform3D(_base_depart, point_de(Position.new(
+			Relief.DEPART_X * rayon_m, Relief.DEPART_Y * rayon_m, Relief.DEPART_Z * rayon_m)))
+
+
+## Le sol sous ce corps est-il déjà solide ?
+func sol_pret(corps: Node3D) -> bool:
+	return _id_sous(position_de(corps.global_position)) in _sols
+
+
+## Déplace l'origine. Le décalage doit être en mètres entiers : la soustraction est alors exacte.
+func recentrer(decalage: Vector3) -> void:
+	# Toutes les places d'abord : déplacer la casserole entraîne déjà le couvercle posé dessus.
+	var places: Dictionary[Node3D, Vector3] = {}
+	for noeud in _tous():
+		places[noeud] = noeud.global_position - decalage
+	origine.avancer(decalage)
+	for noeud in _positions:
+		places[noeud] = point_de(_positions[noeud])
+	_regler_gravite()
+	for noeud in places:
+		_deplacer(noeud, Transform3D(noeud.global_basis, places[noeud]))
+	for sol: StaticBody3D in _sols.values():
+		sol.global_position = point_de(sol.get_meta("centre"))
+	recentre.emit(decalage)
+
+
+func _tous() -> Array[Node3D]:
+	var tous: Array[Node3D] = [joueur]
+	tous.append_array(fixes)
+	tous.append_array(objets)
+	return tous
+
+
+## Gravité vers le centre, en 1/r² comme une vraie planète, égale à celle du projet au niveau zéro.
+func _regler_gravite() -> void:
+	var espace := get_world_3d().space
+	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY_IS_POINT, true)
+	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY_POINT_UNIT_DISTANCE, Relief.RAYON_M)
+	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, point_de(Position.new()))
+
+
+## Jolt ne téléporte pas un corps cinématique : il le fait glisser, et pousser ce qu'il touche.
+## On le rend fixe le temps du déplacement.
+## Un AnimatableBody3D doit avoir sync_to_physics coupé, sinon il revient à son ancienne place.
+func _deplacer(noeud: Node3D, place: Transform3D) -> void:
+	var corps := noeud as PhysicsBody3D
+	var fige := noeud is RigidBody3D and (noeud as RigidBody3D).freeze
+	if not corps or not (corps is CharacterBody3D or corps is AnimatableBody3D or fige):
+		noeud.global_transform = place
+		return
+	var mode := PhysicsServer3D.body_get_mode(corps.get_rid())
+	PhysicsServer3D.body_set_mode(corps.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
+	corps.global_transform = place
+	PhysicsServer3D.body_set_state(corps.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, place)
+	PhysicsServer3D.body_set_mode(corps.get_rid(), mode)
+
+
+func _mettre_en_pause() -> void:
+	for objet in objets:
+		var en_pause := objet in _positions
+		var distance_m := objet.global_position.distance_to(joueur.global_position)
+		if not en_pause and distance_m > DISTANCE_ACTIVE_M:
+			_positions[objet] = position_de(objet.global_position)
+			objet.process_mode = Node.PROCESS_MODE_DISABLED
+		elif en_pause and distance_m < DISTANCE_REPRISE_M and sol_pret(objet):
+			_positions.erase(objet)
+			objet.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+func _suivre_sols() -> void:
+	var corps: Array[Node3D] = []
+	if not joueur.en_vol:
+		corps.append(joueur)
+	for objet in objets:
+		if objet.global_position.distance_to(joueur.global_position) < DISTANCE_ACTIVE_M:
+			corps.append(objet)
+	var change := false
+	for noeud in _besoins.keys():
+		if noeud not in corps:
+			_besoins.erase(noeud)
+			_surveilles.erase(noeud)
+			change = true
+	for noeud in corps:
+		if noeud not in _surveilles or point_de(_surveilles[noeud]).distance_to(noeud.global_position) > PAS_SURVEILLANCE_M:
+			_surveilles[noeud] = position_de(noeud.global_position)
+			_besoins[noeud] = _morceaux_autour(noeud)
+			change = true
+	if change:
+		var utiles: Dictionary[Vector4i, bool] = {}
+		for noeud in _besoins:
+			for id: Vector4i in _besoins[noeud]:
+				utiles[id] = true
+		for id: Vector4i in _sols.keys():
+			if id not in utiles:
+				_sols[id].queue_free()
+				_sols.erase(id)
+		_demandes = utiles
+		for id in utiles:
+			if id not in _sols and not _en_calcul(id):
+				var morceau := Morceau.new(id)
+				var faces := []
+				morceau.set_meta("faces", faces)
+				_taches[WorkerThreadPool.add_task(_calculer.bind(morceau, faces), true)] = morceau
+	for tache: int in _taches.keys():
+		if WorkerThreadPool.is_task_completed(tache):
+			WorkerThreadPool.wait_for_task_completion(tache)
+			var morceau := _taches[tache]
+			_taches.erase(tache)
+			if morceau.id in _demandes and morceau.id not in _sols:
+				_ajouter_sol(morceau, morceau.get_meta("faces")[0])
+			break  # un seul par pas : Jolt range les triangles à ce moment-là
+
+
+func _calculer(morceau: Morceau, faces: Array) -> void:
+	morceau.calculer(relief)
+	faces.append(morceau.faces_collision())
+
+
+func _en_calcul(id: Vector4i) -> bool:
+	for morceau: Morceau in _taches.values():
+		if morceau.id == id:
+			return true
+	return false
+
+
+func _ajouter_sol(morceau: Morceau, faces: PackedVector3Array) -> void:
+	var triangles := ConcavePolygonShape3D.new()
+	triangles.set_faces(faces)
+	var forme := CollisionShape3D.new()
+	forme.shape = triangles
+	var sol := StaticBody3D.new()
+	sol.add_child(forme)
+	sol.set_meta("centre", morceau.centre)
+	add_child(sol)
+	sol.global_position = point_de(morceau.centre)
+	_sols[morceau.id] = sol
+
+
+func _id_sous(p: Position) -> Vector4i:
+	return Cube.trouver(p.x_m, p.y_m, p.z_m, Morceau.NIVEAU_FIN)
+
+
+func _morceaux_autour(noeud: Node3D) -> Array[Vector4i]:
+	var ids: Array[Vector4i] = []
+	var base := Basis(Quaternion(Vector3.UP, haut_en(noeud.global_position)))
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			var id := _id_sous(position_de(noeud.global_position + base * Vector3(i * PORTEE_SOL_M, 0.0, j * PORTEE_SOL_M)))
+			if id not in ids:
+				ids.append(id)
+	return ids
