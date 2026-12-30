@@ -3,3 +3,5 @@
 /android/
 *.translation
 export_credentials.cfg
+# Images de référence : œuvres d'autres artistes, à ne pas publier
+/refs/
