@@ -201,16 +201,3 @@ func test_eclate_et_se_vide() -> bool:
 	ok = m.chaudiere_eclatee and fuite > 0.0 and ok
 	_lancer_sans_main(m, 20.0)
 	return _proche("Surpression après (bar)", m.surpression_chaudiere_pa() / 1e5, 0.0, 0.1) and _proche("Eau (kg)", m.eau_totale_kg(), depart_kg, 1e-9) and ok
-
-
-# Juste à la limite où la dernière goutte s'évapore, l'énergie demandée doit être l'énergie obtenue.
-func test_derniere_goutte_sans_energie_perdue() -> bool:
-	var pire_j := 0.0
-	for i in 400:
-		var c := Chambre.new(0.00127456, 0.05, 0.0, 390.7478)
-		c.air_kg = 2.88e-6
-		c.vapeur_kg = 0.0013004
-		var visee_j := 2650.0 + 0.5 * i
-		c._equilibrer(visee_j)
-		pire_j = maxf(pire_j, absf(c.energie_interne_j() - visee_j))
-	return _proche("Pire écart d'énergie (J)", pire_j, 0.0, 1e-5)

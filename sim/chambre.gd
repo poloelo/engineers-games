@@ -113,35 +113,3 @@ func _recevoir(paquet: PackedFloat64Array) -> void:
 	air_kg += paquet[1]
 	eau_kg += paquet[2]
 	_equilibrer(energie_j)
-
-
-## Juste quand la dernière goutte s'évapore, la recherche de recipient.gd peut osciller sans fin
-## entre deux températures et rendre une énergie fausse. On finit alors par dichotomie.
-func _equilibrer(energie_j: float) -> void:
-	super(energie_j)
-	var eau_totale := eau_kg + vapeur_kg
-	if eau_totale + air_kg <= 0.0 or absf(energie_interne_j() - energie_j) < 1e-9 * (1.0 + absf(energie_j)):
-		return
-	var bas_k := temperature_k
-	var haut_k := temperature_k
-	var marge_k := 1.0
-	while bas_k > 1.0 and _energie_a_j(eau_totale, bas_k) > energie_j:
-		bas_k = maxf(1.0, bas_k - marge_k)
-		marge_k *= 2.0
-	while haut_k < 1e7 and _energie_a_j(eau_totale, haut_k) < energie_j:
-		haut_k += marge_k
-		marge_k *= 2.0
-	for i in 60:
-		var milieu_k := 0.5 * (bas_k + haut_k)
-		if _energie_a_j(eau_totale, milieu_k) > energie_j:
-			haut_k = milieu_k
-		else:
-			bas_k = milieu_k
-	temperature_k = 0.5 * (bas_k + haut_k)
-	vapeur_kg = _vapeur_equilibre_kg(eau_totale, temperature_k) if evaporation_active else vapeur_kg
-	eau_kg = eau_totale - vapeur_kg
-
-
-func _energie_a_j(eau_totale: float, t_k: float) -> float:
-	var vapeur := _vapeur_equilibre_kg(eau_totale, t_k) if evaporation_active else vapeur_kg
-	return _energie_j(eau_totale - vapeur, vapeur, t_k)

@@ -211,6 +211,19 @@ func _surpression_qui_souleve_pa(masse_kg: float) -> float:
 	return NAN
 
 
+# Juste à la limite où la dernière goutte s'évapore, l'énergie demandée doit être l'énergie obtenue.
+func test_derniere_goutte_sans_energie_perdue() -> bool:
+	var pire_j := 0.0
+	for i in 400:
+		var r := Recipient.new(0.00127456, 0.05, 0.0, 390.7478)
+		r.air_kg = 2.88e-6
+		r.vapeur_kg = 0.0013004
+		var visee_j := 2650.0 + 0.5 * i
+		r._equilibrer(visee_j)
+		pire_j = maxf(pire_j, absf(r.energie_interne_j() - visee_j))
+	return _verifier("Dernière goutte : pire écart %s J (tolérance 0.00001 J)" % pire_j, pire_j <= 1e-5)
+
+
 func _etat_valide(r: Recipient) -> bool:
 	for valeur: float in [r.eau_kg, r.vapeur_kg, r.air_kg, r.vapeur_echappee_kg, r.temperature_k, r.pression_pa()]:
 		if not is_finite(valeur) or valeur < 0.0:

@@ -338,9 +338,12 @@ func _equilibrer(energie_j: float) -> void:
 				+ air_kg * (CP_AIR_J_KG_K - R_AIR_J_KG_K)
 				+ vapeur_par_k * evaporer_j_kg)
 		var suivant_k := t_k - ecart_j / pente_j_k if pente_j_k > 0.0 else bas_k
-		if suivant_k < bas_k or suivant_k > haut_k:
-			suivant_k = 0.5 * (bas_k + haut_k)
 		var fini := absf(suivant_k - t_k) < 1e-9 * t_k
+		# Quand la dernière goutte s'évapore, la pente change d'un coup et la recherche peut
+		# rebondir sans fin entre deux températures : après 10 essais, on coupe en deux une fois sur deux.
+		if suivant_k < bas_k or suivant_k > haut_k or (i >= 10 and i % 2 == 0 and not fini):
+			suivant_k = 0.5 * (bas_k + haut_k)
+			fini = haut_k - bas_k < 1e-12 * t_k
 		t_k = suivant_k
 		if fini:
 			break
