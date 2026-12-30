@@ -8,6 +8,10 @@ const SUITES := [
 	preload("res://tests/test_eau.gd"),
 	preload("res://tests/test_planete.gd"),
 	preload("res://tests/test_machine.gd"),
+	preload("res://tests/test_axes.gd"),
+	preload("res://tests/test_mecanisme.gd"),
+	preload("res://tests/test_plan.gd"),
+	preload("res://tests/test_montages.gd"),
 ]
 
 const SUITE_SCENE := preload("res://tests/test_scene_planete.gd")

@@ -1,0 +1,192 @@
+extends RefCounted
+## Le catalogue des pièces : réglages, attaches, dimensions, et où elles se trouvent sur le plan.
+
+const Machine := preload("res://sim/machine_vapeur.gd")
+
+## Réglages : [valeur de départ, minimum, maximum]
+const REGLAGES := {
+	"foyer": {"feu": [4.0, 0.0, 10.0]},
+	"chaudiere": {"rayon_m": [0.1, 0.05, 0.2]},
+	"cylindre": {"diametre_m": [0.1, 0.04, 0.2], "course_m": [0.16, 0.06, 0.3]},
+	"tiroir": {},
+	"soupape": {"pression_pa": [4.0e5, 0.5e5, 1.2e6]},
+	"manivelle": {"rayon_m": [0.08, 0.03, 0.15], "phase_rad": [0.0, -PI, PI]},
+	"excentrique": {"phase_rad": [0.0, -PI, PI]},
+	"volant": {"rayon_m": [0.3, 0.1, 0.42]},
+	"engrenage": {"dents": [48.0, 12.0, 160.0]},
+	"poulie": {"rayon_m": [0.08, 0.02, 0.25]},
+	"treuil": {"poids_kg": [150.0, 10.0, 2000.0]},
+	"pompe": {"diametre_m": [0.08, 0.03, 0.15], "course_m": [0.12, 0.06, 0.3]},
+	"puits": {"profondeur_m": [30.0, 2.0, 60.0]},
+	"trou_charbon": {},
+	"trou_eau": {},
+	"trou_fumee": {},
+	"trou_axe": {},
+}
+
+## Chaque attache a une nature. Voir COMPATIBLES.
+const ATTACHES := {
+	"foyer": {"charbon": "charbon", "fumee": "fumee"},
+	"chaudiere": {"vapeur": "gaz", "eau": "eau"},
+	"cylindre": {"lumiere": "gaz", "tige": "pousse"},
+	"tiroir": {"admission": "gaz", "cylindre": "gaz", "echappement": "gaz", "tige": "pousse"},
+	"soupape": {"entree": "gaz"},
+	"manivelle": {"maneton": "tourne"},
+	"excentrique": {"maneton": "tourne"},
+	"poulie": {"gorge": "courroie"},
+	"pompe": {"tige": "pousse", "aspiration": "eau", "refoulement": "eau"},
+	"puits": {"eau": "eau"},
+	"trou_charbon": {"charbon": "charbon"},
+	"trou_eau": {"eau": "eau"},
+	"trou_fumee": {"fumee": "fumee"},
+}
+const COMPATIBLES := {"gaz": "gaz", "eau": "eau", "pousse": "tourne", "tourne": "pousse",
+		"courroie": "courroie", "charbon": "charbon", "fumee": "fumee"}
+## Une seule chose à la fois sur ces attaches.
+const EXCLUSIVES := ["pousse"]
+
+const TOURNANTES := ["manivelle", "excentrique", "volant", "engrenage", "poulie", "treuil", "trou_axe"]
+const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_axe"]
+
+const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)
+const MODULE_M := 0.0026  # rayon d'une roue dentée = dents x module / 2
+const TIGE_M := 0.06  # de la course du piston à la bielle
+const BRIDE_M := 0.03
+const FOYER_M := Vector2(0.32, 0.16)
+const CONTACT_M := 0.03
+const MEME_AXE_M := 0.001
+const DENTS_TOUCHENT_M := 0.002
+const SOUPAPE_HAUT_M := 0.08
+const TUYAU_M2 := Machine.TUYAU_M2
+const TUYAU_MIN_M2 := 1.0e-5
+const TUYAU_MAX_M2 := 1.5e-3
+
+
+static func reglages_de_depart(type: String) -> Dictionary:
+	var valeurs := {}
+	for nom: String in REGLAGES[type]:
+		valeurs[nom] = REGLAGES[type][nom][0]
+	return valeurs
+
+
+## Ramène un réglage dans ses bornes. Un angle fait le tour, un nombre de dents est entier.
+static func borner(type: String, nom: String, valeur: float) -> float:
+	var bornes: Array = REGLAGES[type][nom]
+	if not is_finite(valeur):
+		return bornes[0]
+	if nom == "phase_rad":
+		return arrondir(wrapf(valeur, -PI, PI))
+	return arrondir(clampf(roundf(valeur) if nom == "dents" else valeur, bornes[1], bornes[2]))
+
+
+## Au milliardième : la lecture d'un fichier perd parfois le dernier chiffre d'un nombre, pas ceux-là.
+static func arrondir(valeur: float) -> float:
+	return roundf(valeur * 1e9) / 1e9
+
+
+static func position(piece: Dictionary) -> Vector2:
+	return Vector2(piece.x, piece.y)
+
+
+## Rayon du bord d'une pièce tournante.
+static func rayon_m(piece: Dictionary) -> float:
+	match piece.type:
+		"engrenage":
+			return 0.5 * MODULE_M * piece.dents
+		"excentrique":
+			return Machine.EXCENTRIQUE_M
+		"treuil":
+			return Machine.TAMBOUR_M
+		"trou_axe":
+			return 0.02
+	return piece.get("rayon_m", 0.0)
+
+
+static func longueur_chaudiere_m(piece: Dictionary) -> float:
+	return 3.2 * piece.rayon_m
+
+
+## L'autre bout du premier lien accroché à cette attache : [pièce, attache], ou rien.
+static func voisin(plan: RefCounted, id: String, port: String) -> Array:
+	for lien: Dictionary in plan.liens.values():
+		if lien.de == id and lien.port_de == port and lien.vers != "":
+			return [lien.vers, lien.port_vers]
+		if lien.vers == id and lien.port_vers == port:
+			return [lien.de, lien.port_de]
+	return []
+
+
+## Un cylindre ou une pompe se tourne vers son axe. Un tiroir s'aligne sur son cylindre.
+static func direction(plan: RefCounted, id: String) -> Vector2:
+	var piece: Dictionary = plan.pieces[id]
+	if piece.type == "tiroir":
+		var cylindre := voisin(plan, id, "cylindre")
+		if cylindre and plan.pieces[cylindre[0]].type == "cylindre":
+			return direction(plan, cylindre[0])
+	if piece.type in ["cylindre", "pompe", "tiroir"]:
+		var axe := voisin(plan, id, "tige")
+		if axe:
+			var vers := position(plan.pieces[axe[0]]) - position(piece)
+			if vers.length() > 1e-4:
+				return vers.normalized()
+	return Vector2.RIGHT
+
+
+## Le côté « haut » d'une pièce tournée de cette façon.
+static func dessus(u: Vector2) -> Vector2:
+	return Vector2(-u.y, u.x) if u.x >= 0.0 else Vector2(u.y, -u.x)
+
+
+## Où se trouve une attache qui ne bouge pas. Un maneton tourne : voir angle_rad.
+static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0) -> Vector2:
+	var piece: Dictionary = plan.pieces[id]
+	var ici := position(piece)
+	var u := direction(plan, id)
+	var n := dessus(u)
+	match [piece.type, port]:
+		["foyer", "charbon"]:
+			return ici + Vector2(-0.5 * FOYER_M.x, -0.05)
+		["foyer", "fumee"]:
+			return ici + Vector2(0.5 * FOYER_M.x, 0.04)
+		["chaudiere", "vapeur"]:
+			return ici + Vector2(0.5 * longueur_chaudiere_m(piece), 0.6 * piece.rayon_m)
+		["chaudiere", "eau"]:
+			return ici + Vector2(-0.5 * longueur_chaudiere_m(piece), -0.5 * piece.rayon_m)
+		["cylindre", "lumiere"]:
+			return ici + u * 0.012 + n * (0.5 * piece.diametre_m + 0.028)
+		["pompe", "aspiration"]:
+			return ici + u * 0.012 - n * (0.5 * piece.diametre_m + 0.02)
+		["pompe", "refoulement"]:
+			return ici + u * 0.012 + n * (0.5 * piece.diametre_m + 0.02)
+		["cylindre", "tige"], ["pompe", "tige"]:
+			return ici + u * (1.1 * piece.course_m + TIGE_M)
+		["tiroir", "cylindre"]:
+			return ici - n * 0.02
+		["tiroir", "admission"]:
+			return ici + u * 0.055 + n * 0.02
+		["tiroir", "echappement"]:
+			return ici - u * 0.065 - n * 0.06
+		["tiroir", "tige"]:
+			return ici + u * 0.3
+		["soupape", "entree"]:
+			return ici
+		["puits", "eau"]:
+			return ici
+		["manivelle", "maneton"], ["excentrique", "maneton"]:
+			return ici + Vector2.from_angle(angle_rad + piece.phase_rad) * rayon_m(piece)
+	return ici
+
+
+## Un tuyau très court est une bride.
+static func est_bride(plan: RefCounted, lien: Dictionary) -> bool:
+	return lien.vers != "" and attache(plan, lien.de, lien.port_de).distance_to(attache(plan, lien.vers, lien.port_vers)) < BRIDE_M
+
+
+## Le foyer est juste sous la chaudière.
+static func chauffe(foyer: Dictionary, chaudiere: Dictionary) -> bool:
+	var ecart_y: float = chaudiere.y - chaudiere.rayon_m - foyer.y - 0.5 * FOYER_M.y
+	return absf(ecart_y) < CONTACT_M and absf(chaudiere.x - foyer.x) < 0.5 * longueur_chaudiere_m(chaudiere)
+
+
+static func s_engrenent(a: Dictionary, b: Dictionary) -> bool:
+	return absf(position(a).distance_to(position(b)) - rayon_m(a) - rayon_m(b)) < DENTS_TOUCHENT_M
