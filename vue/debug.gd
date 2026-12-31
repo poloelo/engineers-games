@@ -28,8 +28,8 @@ func _process(_delta: float) -> void:
 	if not _texte.visible:
 		return
 	if monde_bleu.visible:
-		# Entre la chaudière et le treuil, là où le plan est vide.
-		_texte.position.x = 0.29 * get_viewport().get_visible_rect().size.x
+		# À droite de la bande de pièces.
+		_texte.position.x = monde_bleu.largeur_bande_px() + 16.0
 		_texte.tab_stops = [130.0, 190.0, 130.0]  # largeurs des colonnes
 		_texte.text = _lire_machine()
 		return
@@ -64,14 +64,31 @@ func _process(_delta: float) -> void:
 
 
 func _lire_machine() -> String:
-	var m := monde_bleu.machine
-	return "\n".join([
-		"vitesse\t%.0f tr/min\tdiamètre\t%.0f mm" % [m.vitesse_rad_s * 60.0 / TAU, m.diametre_m * 1000.0],
-		"poids\t%.0f kg à %.2f m\tcourse\t%.0f mm" % [m.poids_kg, m.hauteur_poids_m(), m.course_m * 1000.0],
-		"feu\t%.0f W\tcalage\t%.0f °" % [m.chaudiere.puissance_w, rad_to_deg(m.calage_rad)],
-		"chaudière\t%.2f sur %.1f bar\trayon volant\t%.0f mm" % [m.surpression_chaudiere_pa() / 1e5, m.tenue_chaudiere_pa() / 1e5, m.rayon_volant_m * 1000.0],
-		"cylindre\t%.2f sur %.1f bar\tchaleur reçue\t%.0f J" % [m.surpression_cylindre_pa() / 1e5, m.tenue_cylindre_pa() / 1e5, m.chaudiere.energie_recue_j],
-		"eau\t%.2f kg à %.0f °C\ttravail piston\t%.0f J" % [m.chaudiere.eau_kg, m.chaudiere.temperature_k - 273.15, m.travail_piston_j],
-		"fuite du joint\t%.2f g/s\ttravail main\t%.0f J" % [m.debit_fuite_joint_kg_s * 1000.0, m.travail_main_j],
-		"images/s\t%.0f\tfrottements\t%.0f J" % [Engine.get_frames_per_second(), m.frottement_j],
-	])
+	var m := monde_bleu.mecanisme
+	var lignes: Array[String] = ["images/s\t%.0f\ttemps\t%.0f %%" % [Engine.get_frames_per_second(), monde_bleu.ralenti * 100.0]]
+	lignes.append("chaleur\t%.0f J\ttravail\t%.0f J" % [m.chaleur_j, m.travail_piston_j])
+	lignes.append("eau montée\t%.1f kg\tvapeur\t%.3f kg" % [m.eau_montee_kg, m.gaz.eau_sortie_kg])
+	var id: String = monde_bleu.survol.get("id", "")
+	if not monde_bleu.plan.pieces.has(id):
+		return "\n".join(lignes)
+	var piece: Dictionary = monde_bleu.plan.pieces[id]
+	lignes.append("")
+	lignes.append(piece.type)
+	for nom: String in piece:
+		if not nom in ["type", "x", "y"]:
+			lignes.append("%s\t%s" % [nom, String.num(piece[nom], 3)])
+	if m.axe_de.has(id):
+		var axe: int = m.axe_de[id]
+		lignes.append("vitesse\t%.0f tr/min%s" % [m.axes.vitesse_rad_s[axe] * 60.0 / TAU, " bloqué" if m.axes.est_bloque(axe) else ""])
+	if m.chaudieres.has(id):
+		var c: Dictionary = m.chaudieres[id]
+		lignes.append("pression\t%.2f sur %.1f bar" % [(c.chambre.pression_pa() - Recipient.PRESSION_ATM_PA) / 1e5, m.tenue_chaudiere_pa(id) / 1e5])
+		lignes.append("eau\t%.2f kg à %.0f °C" % [c.chambre.eau_kg, c.chambre.temperature_k - 273.15])
+	if m.cylindres.has(id):
+		var c: Dictionary = m.cylindres[id]
+		lignes.append("pression\t%.2f sur %.1f bar" % [(c.chambre.pression_pa() - Recipient.PRESSION_ATM_PA) / 1e5, m.tenue_cylindre_pa(id) / 1e5])
+	if m.foyers.has(id):
+		lignes.append("puissance\t%.0f W" % m.foyers[id].puissance_w)
+	if m.puits.has(id):
+		lignes.append("eau\t%.1f kg à %.1f m" % [m.puits[id].eau_kg, m.hauteur_puits_m(id)])
+	return "\n".join(lignes)

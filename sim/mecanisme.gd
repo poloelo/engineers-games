@@ -1,0 +1,626 @@
+extends RefCounted
+## Fait marcher un plan : axes, vapeur, feu, pompes, treuils.
+## Reconstruit quand le plan change ; les pièces qui restent gardent leur état.
+##
+## Voir la méthode et les simplifications dans taches/06-monde-bleu.md.
+
+const Plan := preload("res://sim/plan.gd")
+const Pieces := preload("res://sim/pieces.gd")
+const Axes := preload("res://sim/axes.gd")
+const Reseau := preload("res://sim/reseau_gaz.gd")
+const Chambre := preload("res://sim/chambre.gd")
+const Machine := preload("res://sim/machine_vapeur.gd")
+const Feu := preload("res://sim/feu.gd")
+
+const SOUS_PAS_S := Machine.SOUS_PAS_S
+const PAS_THERMIQUE := Machine.PAS_THERMIQUE
+
+const CHARBON_KG := 2.0
+const CHARBON_J_KG := 1.5e7  # ce qui arrive à la chaudière, la moitié part en fumée
+const TIRAGE_SANS_CONDUIT := 0.3
+
+const SOUPAPE_M2 := 1.0e-4
+const SOUPAPE_LEVEE_PA := 3.0e4  # de sa pression à sa pleine ouverture
+
+const EAU_FROIDE_K := 288.15
+const PUITS_EAU_KG := 60.0
+const PUITS_AIRE_M2 := 0.03
+const PUITS_RETOUR_S := 60.0
+const CHAUDIERE_PLEINE := 0.9
+
+const RHO_FONTE_KG_M3 := 7200.0
+const EPAISSEUR_DENTS_M := 0.01
+const EPAISSEUR_POULIE_M := 0.008
+
+var plan: Plan
+var gravite_m_s2 := 9.81
+var axes := Axes.new()
+var gaz := Reseau.new()
+
+# État des pièces, par identifiant. Lu par l'affichage.
+var axe_de := {}  ## Pièce tournante -> son axe.
+var chaudieres := {}
+var cylindres := {}
+var tiroirs := {}
+var soupapes := {}
+var foyers := {}
+var treuils := {}
+var pompes := {}
+var puits := {}
+var tuyaux := {}  ## Lien -> passages du réseau : {passage, joint}
+var courroies := {}  ## Lien -> rang dans axes.courroies.
+
+# La main sur une pièce tournante
+var main_piece := ""
+var main_vitesse_rad_s := 0.0
+
+# Bilan depuis la construction
+var depart_j := 0.0
+var depart_eau_kg := 0.0
+var chaleur_j := 0.0  ## Reçue par les chaudières.
+var pertes_j := 0.0
+var travail_piston_j := 0.0
+var travail_atmosphere_j := 0.0
+var travail_main_j := 0.0
+var travail_pompe_j := 0.0
+var eau_montee_kg := 0.0
+var travail_utile_pompe_j := 0.0  ## Masse x gravité x hauteur de l'eau montée.
+var alimentation_j := 0.0  ## Énergie de l'eau poussée dans les chaudières.
+var alimentation_kg := 0.0
+var eau_reseau_kg := 0.0  ## Prise au trou d'eau.
+
+var _compte := 0
+
+
+func _init(p_plan: Plan, ancien: RefCounted = null) -> void:
+	plan = p_plan
+	if ancien:
+		gravite_m_s2 = ancien.gravite_m_s2
+	_monter_axes(ancien)
+	_monter_chambres(ancien)
+	_monter_gaz()
+	axes.assembler()
+	gaz.assembler()
+	for id: String in cylindres:
+		_placer_piston(cylindres[id], ancien.cylindres.get(id) if ancien else null)
+	for id: String in pompes:
+		var p: Dictionary = pompes[id]
+		p.course_faite_m = _course_faite(p, _angle(p)) if p.axe >= 0 else p.course_faite_m
+		p.contenu_kg = minf(p.contenu_kg, p.aire_m2 * p.course_faite_m * Chambre.RHO_EAU_KG_M3)
+	depart_j = energie_j()
+	depart_eau_kg = eau_kg()
+
+
+# --- Construction ---
+
+func _monter_axes(ancien: RefCounted) -> void:
+	var centres: Array[Vector2] = []
+	for id: String in plan.pieces:
+		var piece: Dictionary = plan.pieces[id]
+		if not piece.type in Pieces.TOURNANTES:
+			continue
+		var ici := Pieces.position(piece)
+		var axe := -1
+		for i in centres.size():
+			if centres[i].distance_to(ici) < Pieces.MEME_AXE_M:
+				axe = i
+		if axe < 0:
+			centres.append(ici)
+			axe = axes.ajouter(0.0)
+		var inertie := _inertie_kg_m2(piece)
+		if ancien and ancien.axe_de.has(id):
+			# Les pièces enfilées sur un même axe finissent à la même vitesse : l'élan se partage.
+			var avant: int = ancien.axe_de[id]
+			if axes.inertie_kg_m2[axe] == 0.0:
+				axes.angle_rad[axe] = ancien.axes.angle_rad[avant]
+			axes.vitesse_rad_s[axe] = (axes.vitesse_rad_s[axe] * axes.inertie_kg_m2[axe]
+					+ ancien.axes.vitesse_rad_s[avant] * inertie) / (axes.inertie_kg_m2[axe] + inertie)
+		else:
+			axes.vitesse_rad_s[axe] *= axes.inertie_kg_m2[axe] / (axes.inertie_kg_m2[axe] + inertie)
+		axes.inertie_kg_m2[axe] += inertie
+		axe_de[id] = axe
+		if piece.type == "treuil":
+			treuils[id] = {"axe": axe, "poids_kg": piece.poids_kg, "couple_nm": 0.0, "reste_j": 0.0,
+					"corde_m": ancien.treuils[id].corde_m if ancien and ancien.treuils.has(id) else 0.0}
+	var roues: Array = plan.pieces.keys().filter(func(id: String) -> bool: return plan.pieces[id].type == "engrenage")
+	for i in roues.size():
+		for j in i:
+			var a: Dictionary = plan.pieces[roues[i]]
+			var b: Dictionary = plan.pieces[roues[j]]
+			if axe_de[roues[i]] != axe_de[roues[j]] and Pieces.s_engrenent(a, b):
+				axes.engrener(axe_de[roues[i]], axe_de[roues[j]], a.dents, b.dents)
+	for id: String in plan.liens:
+		var lien: Dictionary = plan.liens[id]
+		if plan.nature(lien.de, lien.port_de) != "courroie":
+			continue
+		var a: Dictionary = plan.pieces[lien.de]
+		var b: Dictionary = plan.pieces[lien.vers]
+		if axe_de[lien.de] == axe_de[lien.vers]:
+			continue
+		courroies[id] = axes.relier_courroie(axe_de[lien.de], axe_de[lien.vers], a.rayon_m, b.rayon_m,
+				Pieces.position(a).distance_to(Pieces.position(b)))
+		if ancien and ancien.courroies.has(id):
+			axes.courroies[-1].temperature_k = ancien.axes.courroies[ancien.courroies[id]].temperature_k
+
+
+func _inertie_kg_m2(piece: Dictionary) -> float:
+	var r := Pieces.rayon_m(piece)
+	match piece.type:
+		"volant":
+			return 0.5 * Machine.RHO_ACIER_KG_M3 * PI * pow(r, 4.0) * Machine.VOLANT_EPAISSEUR_M
+		"engrenage":
+			return 0.5 * RHO_FONTE_KG_M3 * PI * pow(r, 4.0) * EPAISSEUR_DENTS_M
+		"poulie":
+			return 0.5 * RHO_FONTE_KG_M3 * PI * pow(r, 4.0) * EPAISSEUR_POULIE_M + 1e-5
+		"treuil":
+			return piece.poids_kg * r * r
+		"manivelle":
+			return 0.5 * r * r + 1e-4
+	return 2e-4
+
+
+func _monter_chambres(ancien: RefCounted) -> void:
+	for id: String in plan.pieces:
+		var piece: Dictionary = plan.pieces[id]
+		match piece.type:
+			"chaudiere":
+				chaudieres[id] = _monter_chaudiere(piece, ancien.chaudieres.get(id) if ancien else null)
+			"cylindre":
+				cylindres[id] = _monter_bielle(id, piece)
+			"pompe":
+				var pompe := _monter_bielle(id, piece)
+				pompe.contenu_kg = 0.0
+				if ancien and ancien.pompes.has(id):
+					pompe.contenu_kg = ancien.pompes[id].contenu_kg
+					pompe.course_faite_m = minf(piece.course_m, ancien.pompes[id].course_faite_m)
+				pompe.source = Pieces.voisin(plan, id, "aspiration")
+				pompe.cible = Pieces.voisin(plan, id, "refoulement")
+				pompe.debit_kg = 0.0
+				pompes[id] = pompe
+			"puits":
+				puits[id] = {"eau_kg": ancien.puits[id].eau_kg if ancien and ancien.puits.has(id) else PUITS_EAU_KG,
+						"profondeur_m": piece.profondeur_m, "venue_kg": 0.0}
+			"foyer":
+				foyers[id] = {"feu": piece.feu, "puissance_w": 0.0, "chaudiere": "",
+						"charbon_kg": ancien.foyers[id].charbon_kg if ancien and ancien.foyers.has(id) else CHARBON_KG,
+						"alimente": _mene_a(id, "charbon"), "tirage": 1.0 if _mene_a(id, "fumee") else TIRAGE_SANS_CONDUIT}
+	for id: String in foyers:
+		for c: String in chaudieres:
+			if foyers[id].chaudiere == "" and Pieces.chauffe(plan.pieces[id], plan.pieces[c]):
+				foyers[id].chaudiere = c
+
+
+func _mene_a(id: String, port: String) -> bool:
+	var bout := Pieces.voisin(plan, id, port)
+	return not bout.is_empty() and plan.pieces[bout[0]].type.begins_with("trou_")
+
+
+func _monter_chaudiere(piece: Dictionary, ancienne: Variant) -> Dictionary:
+	var taille: float = piece.rayon_m / Machine.CHAUDIERE_RAYON_M
+	var volume := Machine.CHAUDIERE_VOLUME_M3 * pow(taille, 3.0)
+	var c: Chambre
+	if ancienne:
+		c = ancienne.chambre
+		# Une chaudière plus petite que son eau : le trop-plein est retiré à la main.
+		var trop_kg := c.eau_kg - CHAUDIERE_PLEINE * volume * Chambre.RHO_EAU_KG_M3
+		if trop_kg > 0.0 or absf(volume / c.volume_m3 - 1.0) > 0.2:
+			c = _chambre_neuve(volume, minf(c.eau_kg, 0.5 * volume * Chambre.RHO_EAU_KG_M3), c.temperature_k)
+		else:
+			c.changer_volume(volume)
+	else:
+		c = _chambre_neuve(volume, Machine.EAU_DEPART_KG * pow(taille, 3.0), Machine.T_DEPART_K)
+	c.surface_m2 = Machine.CHAUDIERE_CHAUFFE_M2 * taille * taille
+	c.capacite_metal_j_k = Machine.CHAUDIERE_METAL_J_K * taille * taille
+	c.pertes_w_par_k = Machine.CHAUDIERE_PERTES_W_K * taille * taille
+	return {"chambre": c, "rayon_m": piece.rayon_m, "eclatee": ancienne.eclatee if ancienne else false, "trou": -1}
+
+
+func _chambre_neuve(volume_m3: float, eau: float, temperature_k: float) -> Chambre:
+	return Chambre.new(volume_m3, 0.05, eau, temperature_k)
+
+
+## Cylindre ou pompe : un piston, une bielle, une manivelle.
+func _monter_bielle(id: String, piece: Dictionary) -> Dictionary:
+	var c := {"axe": -1, "phase_rad": 0.0, "r_m": 0.0, "bielle_m": 1.0, "impossible": false,
+			"diametre_m": piece.diametre_m, "course_m": piece.course_m,
+			"aire_m2": PI * piece.diametre_m * piece.diametre_m / 4.0,
+			"course_faite_m": 0.0, "couple_nm": 0.0}
+	var bout := Pieces.voisin(plan, id, "tige")
+	if bout.is_empty():
+		return c
+	var roue: Dictionary = plan.pieces[bout[0]]
+	var vers := Pieces.position(piece) - Pieces.position(roue)
+	c.axe = axe_de[bout[0]]
+	c.r_m = Pieces.rayon_m(roue)
+	c.phase_rad = roue.phase_rad - vers.angle()
+	c.bielle_m = vers.length() - c.r_m - 1.1 * piece.course_m - Pieces.TIGE_M
+	if c.bielle_m < 1.05 * c.r_m:
+		# La bielle ne peut pas faire le tour : tout se coince.
+		c.impossible = true
+		c.bielle_m = 1.05 * c.r_m
+		axes.bloquer(c.axe)
+	return c
+
+
+func _placer_piston(c: Dictionary, ancien: Variant) -> void:
+	if c.axe >= 0:
+		c.course_faite_m = _course_faite(c, _angle(c))
+	elif ancien:
+		c.course_faite_m = minf(c.course_m, ancien.course_faite_m)
+	var volume := _volume_m3(c)
+	c.eclate = ancien.eclate if ancien else false
+	var chambre: Chambre = ancien.chambre if ancien else null
+	if chambre and absf(volume / chambre.volume_m3 - 1.0) < 0.2:
+		chambre.changer_volume(volume)
+	else:
+		# Neuf, ou démonté à la main : il se remplit d'air.
+		var metal_k := chambre.temperature_metal_k if chambre else Machine.T_DEPART_K
+		chambre = _chambre_neuve(volume, 0.0, metal_k)
+		chambre.brume = true
+		chambre.capacite_metal_j_k = Machine.CYLINDRE_METAL_J_K
+		chambre.pertes_w_par_k = Machine.CYLINDRE_PERTES_W_K
+	chambre.surface_m2 = PI * c.diametre_m * c.course_m
+	c.chambre = chambre
+	gaz.remplacer_chambre(c.noeud, chambre)
+
+
+func _monter_gaz() -> void:
+	var noeuds := {}
+	for id: String in chaudieres:
+		noeuds[id + "/vapeur"] = gaz.ajouter_noeud(chaudieres[id].chambre)
+	for id: String in cylindres:
+		# La vraie chambre vient dans _placer_piston, quand les axes ont leur angle.
+		cylindres[id].noeud = gaz.ajouter_noeud(Chambre.new(1e-3, 0.01, 0.0, 300.0))
+		noeuds[id + "/lumiere"] = cylindres[id].noeud
+	for id: String in plan.pieces:
+		var piece: Dictionary = plan.pieces[id]
+		if piece.type == "tiroir":
+			for port: String in ["admission", "cylindre", "echappement"]:
+				# Une attache de tiroir que rien ne prolonge donne à l'air libre.
+				var pris := _est_pris(id, port)
+				noeuds[id + "/" + port] = gaz.ajouter_noeud() if pris else Reseau.AIR_LIBRE
+			tiroirs[id] = _monter_tiroir(id)
+		elif piece.type == "soupape":
+			noeuds[id + "/entree"] = gaz.ajouter_noeud()
+	for id: String in plan.liens:
+		var lien: Dictionary = plan.liens[id]
+		if not lien.has("aire_m2"):
+			continue
+		var a: int = noeuds[lien.de + "/" + lien.port_de]
+		var b: int = noeuds[lien.vers + "/" + lien.port_vers] if lien.vers != "" else Reseau.AIR_LIBRE
+		var bride := Pieces.est_bride(plan, lien)
+		tuyaux[id] = {"passage": gaz.ajouter_passage(a, b, 1.0 if bride else lien.aire_m2), "bride": bride, "joints": []}
+		for bout: String in [lien.de, lien.vers]:
+			if chaudieres.has(bout) and not bride:
+				tuyaux[id].joints.append({"chaudiere": bout, "passage": gaz.ajouter_passage(noeuds[bout + "/vapeur"], Reseau.AIR_LIBRE)})
+	for id: String in tiroirs:
+		tiroirs[id].admission = gaz.ajouter_passage(noeuds[id + "/admission"], noeuds[id + "/cylindre"])
+		tiroirs[id].echappement = gaz.ajouter_passage(noeuds[id + "/cylindre"], noeuds[id + "/echappement"])
+	for id: String in plan.pieces:
+		if plan.pieces[id].type == "soupape":
+			var bout := Pieces.voisin(plan, id, "entree")
+			soupapes[id] = {"pression_pa": plan.pieces[id].pression_pa, "noeud": noeuds[bout[0] + "/" + bout[1]] if bout else 0,
+					"passage": gaz.ajouter_passage(noeuds[id + "/entree"], Reseau.AIR_LIBRE)}
+	for id: String in cylindres:
+		var c: Dictionary = cylindres[id]
+		c.fuite = gaz.ajouter_passage(c.noeud, Reseau.AIR_LIBRE)
+		c.trou = gaz.ajouter_passage(c.noeud, Reseau.AIR_LIBRE)
+	for id: String in chaudieres:
+		chaudieres[id].trou = gaz.ajouter_passage(noeuds[id + "/vapeur"], Reseau.AIR_LIBRE)
+
+
+func _est_pris(id: String, port: String) -> bool:
+	for lien: Dictionary in plan.liens.values():
+		if Plan._touche(lien, id, port):
+			return true
+	return false
+
+
+func _monter_tiroir(id: String) -> Dictionary:
+	var t := {"axe": -1, "phase_rad": 0.0, "r_m": 0.0}
+	var bout := Pieces.voisin(plan, id, "tige")
+	if bout:
+		var roue: Dictionary = plan.pieces[bout[0]]
+		t.axe = axe_de[bout[0]]
+		t.r_m = minf(Pieces.rayon_m(roue), 0.05)  # la boîte n'est pas plus longue que ça
+		t.phase_rad = roue.phase_rad - (-Pieces.direction(plan, id)).angle()
+	return t
+
+
+# --- Géométrie des bielles ---
+
+func _angle(c: Dictionary) -> float:
+	return axes.angle_rad[c.axe] + c.phase_rad
+
+
+## Distance du piston à son point le plus au fond.
+static func _course_faite(c: Dictionary, angle: float) -> float:
+	var r: float = c.r_m
+	var l: float = c.bielle_m
+	var s := r * sin(angle)
+	return r * (1.0 - cos(angle)) + l - sqrt(l * l - s * s)
+
+
+static func _levier_m(c: Dictionary, angle: float) -> float:
+	var r: float = c.r_m
+	var l: float = c.bielle_m
+	var s := r * sin(angle)
+	return s + s * r * cos(angle) / sqrt(l * l - s * s)
+
+
+static func _volume_m3(c: Dictionary) -> float:
+	return c.aire_m2 * (Machine.VOLUME_MORT * c.course_m + c.course_faite_m)
+
+
+## Déplacement du tiroir : positif, il découvre l'admission.
+func tiroir_m(id: String) -> float:
+	var t: Dictionary = tiroirs[id]
+	return t.r_m * cos(axes.angle_rad[t.axe] + t.phase_rad) if t.axe >= 0 else 0.0
+
+
+func tenue_chaudiere_pa(id: String) -> float:
+	var c: Dictionary = chaudieres[id]
+	return Machine.tenue_pa(c.rayon_m, Machine.CHAUDIERE_PAROI_M, c.chambre.temperature_metal_k)
+
+
+func tenue_cylindre_pa(id: String) -> float:
+	var c: Dictionary = cylindres[id]
+	return Machine.tenue_pa(0.5 * c.diametre_m, Machine.CYLINDRE_PAROI_M, c.chambre.temperature_metal_k)
+
+
+func hauteur_poids_m(id: String) -> float:
+	return maxf(0.0, absf(treuils[id].corde_m) - Machine.ALLONGEMENT_CORDE_M)
+
+
+## Profondeur où la pompe trouve l'eau : elle descend quand le puits se vide.
+func hauteur_puits_m(id: String) -> float:
+	var p: Dictionary = puits[id]
+	return p.profondeur_m + (PUITS_EAU_KG - p.eau_kg) / (Chambre.RHO_EAU_KG_M3 * PUITS_AIRE_M2)
+
+
+# --- Bilans ---
+
+func energie_j() -> float:
+	var total := axes.energie_cinetique_j() + axes.energie_courroies_j()
+	for c: Dictionary in chaudieres.values() + cylindres.values():
+		total += c.chambre.energie_totale_j()
+	for t: Dictionary in treuils.values():
+		total += _energie_corde_j(t, t.corde_m)
+	return total
+
+
+## Énergie du poids soulevé, de la corde tendue et de la butée.
+func _energie_corde_j(t: Dictionary, corde_m: float) -> float:
+	var tire_m := absf(corde_m)
+	var tendue_m := minf(tire_m, Machine.ALLONGEMENT_CORDE_M)
+	var trop_m := maxf(0.0, tire_m - Machine.HAUTEUR_MAX_M)
+	return (t.poids_kg * gravite_m_s2 * (0.5 * tendue_m * tendue_m / Machine.ALLONGEMENT_CORDE_M + tire_m - tendue_m)
+			+ 0.5 * Machine.BUTEE_N_M * trop_m * trop_m)
+
+
+## Ce que energie_j() devrait valoir : le départ, plus ce qui est entré, moins ce qui est sorti.
+func energie_attendue_j() -> float:
+	return (depart_j + chaleur_j + travail_main_j + alimentation_j - pertes_j - gaz.energie_sortie_j
+			- travail_atmosphere_j - travail_pompe_j - axes.frottement_j - axes.refroidi_j)
+
+
+## Eau et vapeur dans la machine et les puits, plus celle qui est partie, moins celle qui est venue.
+func eau_kg() -> float:
+	var total := gaz.eau_sortie_kg + eau_montee_kg - eau_reseau_kg
+	for c: Dictionary in chaudieres.values() + cylindres.values():
+		total += c.chambre.eau_kg + c.chambre.vapeur_kg
+	for p: Dictionary in pompes.values():
+		total += p.contenu_kg
+	for p: Dictionary in puits.values():
+		total += p.eau_kg - p.venue_kg
+	return total
+
+
+# --- Un pas ---
+
+func avancer(duree_s: float) -> void:
+	var nb := maxi(1, ceili(duree_s / SOUS_PAS_S - 1e-9))
+	var dt_s := duree_s / nb
+	gaz.vider_debits()
+	for p: Dictionary in pompes.values():
+		p.debit_kg = 0.0
+	for i in nb:
+		if _compte % PAS_THERMIQUE == 0:
+			_chauffer(dt_s * PAS_THERMIQUE)
+		_compte += 1
+		_ouvrir_passages()
+		gaz.couler(dt_s)
+		_tourner(dt_s)
+		for id: String in chaudieres:
+			var c: Dictionary = chaudieres[id]
+			c.eclatee = c.eclatee or c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA > tenue_chaudiere_pa(id)
+		for id: String in cylindres:
+			var c: Dictionary = cylindres[id]
+			c.eclate = c.eclate or c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA > tenue_cylindre_pa(id)
+
+
+func _chauffer(dt_s: float) -> void:
+	for c: Dictionary in chaudieres.values():
+		c.chambre.puissance_w = 0.0
+	for f: Dictionary in foyers.values():
+		var chambre: Chambre = chaudieres[f.chaudiere].chambre if f.chaudiere else null
+		f.puissance_w = f.feu * f.tirage * Feu.puissance_w(chambre.temperature_paroi_k() if chambre else Feu.T_FROID_K)
+		if not f.alimente:
+			f.puissance_w = minf(f.puissance_w, f.charbon_kg * CHARBON_J_KG / dt_s)
+			f.charbon_kg = maxf(0.0, f.charbon_kg - f.puissance_w * dt_s / CHARBON_J_KG)
+		if chambre:
+			chambre.puissance_w += f.puissance_w
+	for c: Dictionary in chaudieres.values() + cylindres.values():
+		var chambre: Chambre = c.chambre
+		chaleur_j += chambre.puissance_w * dt_s
+		pertes_j += chambre.pertes_w_par_k * (chambre.temperature_paroi_k() - chambre.temperature_ext_k) * dt_s
+		chambre.avancer(dt_s)
+	for p: Dictionary in puits.values():
+		var venue: float = (PUITS_EAU_KG - p.eau_kg) * minf(1.0, dt_s / PUITS_RETOUR_S)
+		p.eau_kg += venue
+		p.venue_kg += venue
+
+
+func _ouvrir_passages() -> void:
+	for id: String in tiroirs:
+		var t: Dictionary = tiroirs[id]
+		var ecart := tiroir_m(id)
+		gaz.aire_m2[t.admission] = Machine.LUMIERE_PROFONDEUR_M * clampf(ecart - Machine.RECOUVREMENT_M, 0.0, 0.024)
+		gaz.aire_m2[t.echappement] = Machine.LUMIERE_PROFONDEUR_M * clampf(-ecart - Machine.RECOUVREMENT_M, 0.0, 0.024)
+	for s: Dictionary in soupapes.values():
+		var chambre := gaz.chambres[s.noeud]
+		var trop: float = (chambre.pression_pa() - Chambre.PRESSION_ATM_PA - s.pression_pa) if chambre else 0.0
+		gaz.aire_m2[s.passage] = SOUPAPE_M2 * clampf(trop / SOUPAPE_LEVEE_PA, 0.0, 1.0)
+	for t: Dictionary in tuyaux.values():
+		for j: Dictionary in t.joints:
+			var surpression: float = chaudieres[j.chaudiere].chambre.pression_pa() - Chambre.PRESSION_ATM_PA
+			gaz.aire_m2[j.passage] = Machine.JOINT_SOUPLESSE_M2_PA * maxf(0.0, surpression - Machine.JOINT_TIENT_PA)
+	for c: Dictionary in cylindres.values():
+		# Le jeu du piston, plus tout le tour quand il sort du cylindre.
+		gaz.aire_m2[c.fuite] = PI * c.diametre_m * (Machine.JEU_PISTON_M + maxf(0.0, c.course_faite_m - c.course_m))
+		gaz.aire_m2[c.trou] = Machine.TROU_ECLATE_M2 if c.eclate else 0.0
+	for c: Dictionary in chaudieres.values():
+		gaz.aire_m2[c.trou] = Machine.TROU_ECLATE_M2 if c.eclatee else 0.0
+
+
+## Même calcul que dans machine_vapeur.gd : chaque piston pousse son axe, et ce que le gaz perd
+## est exactement ce que l'axe et l'air extérieur reçoivent.
+func _tourner(dt_s: float) -> void:
+	var nb := axes.angle_rad.size()
+	if nb == 0:
+		return
+	var couples := PackedFloat64Array()
+	var freins := PackedFloat64Array()
+	var retenues := PackedFloat64Array()
+	couples.resize(nb)
+	freins.resize(nb)
+	retenues.resize(2 * nb)
+	for a in nb:
+		freins[a] = Machine.FROTTEMENT_PALIER_NM + Machine.FROTTEMENT_VISQUEUX_NM_S * absf(axes.vitesse_rad_s[a])
+
+	for c: Dictionary in cylindres.values():
+		if c.axe < 0:
+			continue
+		var milieu := _angle(c) + 0.5 * axes.vitesse_rad_s[c.axe] * dt_s
+		var chambre: Chambre = c.chambre
+		var gaz_m3 := chambre.volume_m3 - chambre.eau_kg / Chambre.RHO_EAU_KG_M3
+		var volume_milieu: float = c.aire_m2 * (Machine.VOLUME_MORT * c.course_m + _course_faite(c, milieu))
+		var dilate := gaz_m3 / maxf(0.1 * gaz_m3, gaz_m3 + volume_milieu - chambre.volume_m3)
+		var pression := chambre.pression_pa() * pow(dilate, chambre.indice_detente())
+		var bras: float = c.aire_m2 * _levier_m(c, milieu)
+		c.couple_nm = pression * bras
+		c.couple_air_nm = -Chambre.PRESSION_ATM_PA * bras
+		var total: float = c.couple_nm + c.couple_air_nm
+		couples[c.axe] += total
+		freins[c.axe] += (Machine.FROTTEMENT_SEGMENTS_N_M * c.diametre_m * absf(bras / c.aire_m2)
+				+ Machine.FROTTEMENT_CHARGE * absf(total))
+
+	for t: Dictionary in treuils.values():
+		# Effort moyen sur le pas : l'énergie que la corde prend, divisée par ce qu'elle parcourt.
+		# Juste même quand elle se tend ou touche la butée au milieu du pas.
+		var trajet_m := axes.vitesse_rad_s[t.axe] * dt_s * Machine.TAMBOUR_M
+		var tension_n := 0.0
+		if absf(trajet_m) > 1e-7:
+			tension_n = (_energie_corde_j(t, t.corde_m + trajet_m) - _energie_corde_j(t, t.corde_m)) / trajet_m
+		else:
+			tension_n = (_energie_corde_j(t, t.corde_m + 1e-7) - _energie_corde_j(t, t.corde_m - 1e-7)) / 2e-7
+		t.couple_nm = -tension_n * Machine.TAMBOUR_M
+		couples[t.axe] += t.couple_nm
+		freins[t.axe] += Machine.FROTTEMENT_REDUCTEUR * absf(t.couple_nm)
+
+	for p: Dictionary in pompes.values():
+		if p.axe < 0:
+			continue
+		var milieu := _angle(p) + 0.5 * axes.vitesse_rad_s[p.axe] * dt_s
+		var levier := _levier_m(p, milieu)
+		p.pression_pa = _pression_refoulement_pa(p)
+		p.retenue_nm = 0.0
+		# Pleine, elle retient le piston qui rentre, même à l'arrêt : l'eau ne se comprime pas.
+		# Dans l'autre sens les clapets s'ouvrent, elle ne pousse jamais.
+		if p.contenu_kg >= p.aire_m2 * _course_faite(p, milieu) * Chambre.RHO_EAU_KG_M3:
+			p.retenue_nm = -p.pression_pa * p.aire_m2 * levier
+		retenues[2 * p.axe + (0 if p.retenue_nm > 0.0 else 1)] += absf(p.retenue_nm)
+		freins[p.axe] += Machine.FROTTEMENT_SEGMENTS_N_M * p.diametre_m * absf(levier)
+
+	var axe_main: int = axe_de.get(main_piece, -1)
+	var couple_main := 0.0
+	if axe_main >= 0:
+		var limite := Machine.FORCE_MAIN_N * maxf(0.05, Pieces.rayon_m(plan.pieces[main_piece]))
+		couple_main = clampf(Machine.RAIDEUR_MAIN_NM_S * (main_vitesse_rad_s - axes.vitesse_rad_s[axe_main]), -limite, limite)
+		couples[axe_main] += couple_main
+
+	var tours := axes.avancer(couples, freins, dt_s, retenues)
+
+	if axe_main >= 0:
+		travail_main_j += couple_main * tours[axe_main]
+	for c: Dictionary in cylindres.values():
+		if c.axe < 0:
+			continue
+		var tour := tours[c.axe]
+		travail_piston_j += (c.couple_nm + c.couple_air_nm) * tour
+		travail_atmosphere_j -= c.couple_air_nm * tour
+		c.course_faite_m = _course_faite(c, _angle(c))
+		c.chambre.detendre(_volume_m3(c), c.couple_nm * tour)
+	for t: Dictionary in treuils.values():
+		# L'axe n'a pas tourné exactement comme prévu : la différence est reprise sur son élan.
+		var avant_j := _energie_corde_j(t, t.corde_m)
+		t.corde_m += tours[t.axe] * Machine.TAMBOUR_M
+		t.reste_j += _energie_corde_j(t, t.corde_m) - avant_j + t.couple_nm * tours[t.axe]
+		if t.reste_j != 0.0:
+			t.reste_j = axes.prendre_elan(t.axe, t.reste_j)
+	for p: Dictionary in pompes.values():
+		if p.axe >= 0:
+			var travail := axes.retenue_exercee_nm(p.axe, p.retenue_nm) * tours[p.axe]
+			axes.frottement_j -= travail  # compté comme un frein par axes.gd, mais il monte de l'eau
+			_pomper(p, travail)
+
+
+# --- Pompes ---
+
+func _pression_refoulement_pa(p: Dictionary) -> float:
+	var pression := 0.0
+	if p.source and puits.has(p.source[0]):
+		pression = Chambre.RHO_EAU_KG_M3 * gravite_m_s2 * hauteur_puits_m(p.source[0])
+	if p.cible and chaudieres.has(p.cible[0]):
+		pression += maxf(0.0, chaudieres[p.cible[0]].chambre.pression_pa() - Chambre.PRESSION_ATM_PA)
+	return pression
+
+
+## Le piston de la pompe a bougé, et l'axe lui a donné ce travail.
+func _pomper(p: Dictionary, travail_j: float) -> void:
+	var avant: float = p.course_faite_m
+	p.course_faite_m = _course_faite(p, _angle(p))
+	travail_pompe_j += travail_j
+	var place_kg: float = p.aire_m2 * p.course_faite_m * Chambre.RHO_EAU_KG_M3
+	if p.course_faite_m > avant:
+		var prise: float = minf(p.aire_m2 * (p.course_faite_m - avant) * Chambre.RHO_EAU_KG_M3, maxf(0.0, place_kg - p.contenu_kg))
+		if p.source.is_empty():
+			return
+		if puits.has(p.source[0]):
+			prise = minf(prise, puits[p.source[0]].eau_kg)
+			puits[p.source[0]].eau_kg -= prise
+		elif plan.pieces[p.source[0]].type == "trou_eau":
+			eau_reseau_kg += prise
+		else:
+			return
+		p.contenu_kg += prise
+		return
+	var masse := maxf(0.0, p.contenu_kg - place_kg)
+	if p.pression_pa > 0.0:
+		# Le travail reçu dit combien d'eau est montée : jamais plus qu'il n'en faut payer.
+		masse = minf(masse, maxf(0.0, travail_j) * Chambre.RHO_EAU_KG_M3 / p.pression_pa)
+	if masse <= 0.0:
+		return
+	p.contenu_kg -= masse
+	p.debit_kg += masse
+	if p.source and puits.has(p.source[0]):
+		travail_utile_pompe_j += masse * gravite_m_s2 * hauteur_puits_m(p.source[0])
+	if p.cible and chaudieres.has(p.cible[0]):
+		var chambre: Chambre = chaudieres[p.cible[0]].chambre
+		if chambre.eau_kg + masse < CHAUDIERE_PLEINE * chambre.volume_m3 * Chambre.RHO_EAU_KG_M3:
+			var energie := masse * (Chambre.C_EAU_J_KG_K * (EAU_FROIDE_K - Chambre.T_REF_K) + chambre.pression_pa() / Chambre.RHO_EAU_KG_M3)
+			chambre.recevoir_eau(masse, energie)
+			alimentation_j += energie
+			alimentation_kg += masse
+			return
+	eau_montee_kg += masse  # dehors, ou par le trop-plein d'une chaudière déjà pleine

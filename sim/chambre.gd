@@ -54,6 +54,11 @@ func detendre(nouveau_m3: float, travail_j: float) -> void:
 	_equilibrer(energie_j)
 
 
+## De l'eau entre avec cette énergie, poussée par une pompe.
+func recevoir_eau(masse_kg: float, energie_j: float) -> void:
+	_recevoir(PackedFloat64Array([0.0, 0.0, masse_kg, energie_j]))
+
+
 ## Combien la pression monte par kg de gaz ajouté. Estimation pour un gaz sec : si de la vapeur
 ## se condense la pression monte moins, donc on s'approche de l'équilibre sans le dépasser.
 func raideur_pa_kg() -> float:

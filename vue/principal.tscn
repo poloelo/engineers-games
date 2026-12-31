@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://monde/monde_bleu.gd" id="monde_bleu"]
 [ext_resource type="Script" path="res://vue/plan.gd" id="plan"]
 [ext_resource type="Script" path="res://vue/son_machine.gd" id="son_machine"]
+[ext_resource type="Script" path="res://vue/bande.gd" id="bande"]
 
 [sub_resource type="FastNoiseLite" id="bruit_ciel"]
 frequency = 0.012
@@ -229,7 +230,7 @@ casserole = NodePath("../Atelier/Casserole")
 
 [node name="Debug" type="CanvasLayer" parent="." node_paths=PackedStringArray("casserole", "feu", "planete", "monde_bleu")]
 process_mode = 3
-layer = 3
+layer = 4
 script = ExtResource("debug")
 monde_bleu = NodePath("../MondeBleu")
 casserole = NodePath("../Atelier/Casserole")
@@ -303,10 +304,18 @@ mouse_filter = 2
 layer = 2
 script = ExtResource("monde_bleu")
 
-[node name="Plan" type="Node2D" parent="MondeBleu" node_paths=PackedStringArray("monde")]
+[node name="Plan" type="Node2D" parent="MondeBleu" node_paths=PackedStringArray("bleu")]
 script = ExtResource("plan")
-monde = NodePath("..")
+bleu = NodePath("..")
 
 [node name="Son" type="AudioStreamPlayer" parent="MondeBleu" node_paths=PackedStringArray("monde")]
 script = ExtResource("son_machine")
 monde = NodePath("..")
+
+[node name="Bande" type="CanvasLayer" parent="MondeBleu"]
+layer = 3
+visible = false
+
+[node name="Dessins" type="Node2D" parent="MondeBleu/Bande" node_paths=PackedStringArray("bleu")]
+script = ExtResource("bande")
+bleu = NodePath("../..")
