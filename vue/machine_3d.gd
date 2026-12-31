@@ -105,7 +105,6 @@ func _batir(id: String, piece: Dictionary) -> void:
 			var f := Pieces.FOYER_M
 			_boite(self, Vector3(f.x, f.y, 0.3), FONTE, ici)
 			var feu := _boite(self, Vector3(f.x * 0.7, f.y * 0.6, 0.02), FEU, ici + Vector3(0.0, 0.0, 0.155))
-			(feu.mesh as BoxMesh).size = Vector3(f.x * 0.7, f.y * 0.6, 0.02)
 			feu.material_override = StandardMaterial3D.new()
 			feu.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_flammes[id] = feu

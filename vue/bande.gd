@@ -6,6 +6,7 @@ const MARGE := 0.14
 
 @export var bleu: MondeBleu
 
+var _vu := []  # ce qui était dessiné
 var _icones := {}  # pour chaque case : un petit plan, son mécanisme et son cadre
 
 
@@ -23,7 +24,12 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	(get_parent() as CanvasLayer).visible = bleu.visible
-	if bleu.visible:
+	if not bleu.visible:
+		return
+	# Les dessins sont fixes : on ne les refait que si la souris change de case ou la fenêtre de taille.
+	var etat := [bleu.case_sous(bleu.souris_px) if bleu.geste == MondeBleu.Geste.RIEN else "", get_viewport_rect().size]
+	if etat != _vu:
+		_vu = etat
 		queue_redraw()
 
 

@@ -37,6 +37,7 @@ func _ready() -> void:
 	_en_main.position = Vector3(0.32, -0.42, -0.75)
 	_fantome = Formes.boite(self, Vector3.ONE, Color(0.6, 0.85, 1.0, 0.35), Transform3D(), false)
 	_fantome.material_override = _fantome.material_override.duplicate()
+	_fantome.mesh = _fantome.mesh.duplicate()  # sa taille change, les autres boîtes gardent la leur
 	for i in 2:
 		_courroies.append(Formes.boite(self, Vector3(0.02, 0.05, 1.0), Color(0.3, 0.2, 0.12), Transform3D(), false))
 	for i in 3:

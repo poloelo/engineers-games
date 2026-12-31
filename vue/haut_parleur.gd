@@ -3,6 +3,8 @@ extends AudioStreamPlayer3D
 
 const Synthese := preload("res://vue/synthese.gd")
 
+const PORTEE_M := 60.0
+
 var synthese := Synthese.new()
 var _sortie: AudioStreamGeneratorPlayback
 
@@ -19,6 +21,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	lire()
+	# Le calcul du son coûte cher : ce qu'on n'entend pas se tait.
+	var oreille := get_viewport().get_camera_3d()
+	if oreille and oreille.global_position.distance_to(global_position) > PORTEE_M:
+		return
 	_sortie.push_buffer(synthese.generer(_sortie.get_frames_available()))
 
 

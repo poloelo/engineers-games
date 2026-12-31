@@ -11,7 +11,12 @@ const COULEURS := {"bois": BOIS, "pierre": PIERRE, "cuivre": CUIVRE, "seau": Col
 const SOLIDE := 1  # le joueur s'y cogne
 const VISABLE := 2  # le regard le touche, le joueur passe au travers
 
+const VUE_PAR_M := 400.0  # une forme se voit jusqu'à tant de fois sa taille : ensuite, deux pixels
+const VUE_MIN_M := 15.0
+
+# Deux formes pareilles partagent leur mesh et leur matière : la carte graphique les dessine d'un coup.
 static var _matieres := {}
+static var _meshes := {}
 
 
 static func matiere(couleur: Color) -> StandardMaterial3D:
@@ -40,6 +45,7 @@ static func montrer(parent: Node3D, mesh: Mesh, couleur: Color, place := Transfo
 	m.mesh = mesh
 	m.material_override = matiere(couleur)
 	m.transform = place
+	m.visibility_range_end = maxf(VUE_MIN_M, VUE_PAR_M * mesh.get_aabb().size.length())
 	parent.add_child(m)
 	return m
 
@@ -56,8 +62,10 @@ static func en(x: float, y: float, z: float) -> Transform3D:
 
 
 static func boite(parent: Node3D, taille: Vector3, couleur: Color, place := Transform3D(), dur := true) -> MeshInstance3D:
-	var b := BoxMesh.new()
-	b.size = taille
+	if taille not in _meshes:
+		_meshes[taille] = BoxMesh.new()
+		_meshes[taille].size = taille
+	var b: BoxMesh = _meshes[taille]
 	if dur and parent is CollisionObject3D:
 		var f := BoxShape3D.new()
 		f.size = taille
@@ -66,11 +74,16 @@ static func boite(parent: Node3D, taille: Vector3, couleur: Color, place := Tran
 
 
 static func rond(parent: Node3D, rayon: float, haut: float, couleur: Color, place := Transform3D(), dur := true, rayon_haut := -1.0) -> MeshInstance3D:
-	var c := CylinderMesh.new()
-	c.bottom_radius = rayon
-	c.top_radius = rayon if rayon_haut < 0.0 else rayon_haut
-	c.height = haut
-	c.radial_segments = 16
+	var cle := Vector4(rayon, haut, rayon if rayon_haut < 0.0 else rayon_haut, 0.0)
+	if cle not in _meshes:
+		var neuf := CylinderMesh.new()
+		neuf.bottom_radius = cle.x
+		neuf.top_radius = cle.z
+		neuf.height = haut
+		neuf.radial_segments = 16
+		neuf.rings = 0
+		_meshes[cle] = neuf
+	var c: CylinderMesh = _meshes[cle]
 	if dur and parent is CollisionObject3D:
 		var f := CylinderShape3D.new()
 		f.radius = rayon
@@ -93,6 +106,14 @@ static func objet(parent: Node3D, quoi: String, dur := false) -> void:
 
 
 static func arbre(parent: StaticBody3D, taille: float) -> void:
-	rond(parent, 0.16 * taille, 3.0 * taille, BOIS, en(0.0, 1.5 * taille, 0.0))
-	rond(parent, 1.3 * taille, 2.2 * taille, FEUILLES, en(0.0, 3.0 * taille, 0.0), false, 0.5 * taille)
-	rond(parent, 0.9 * taille, 1.9 * taille, FEUILLES, en(0.0, 4.4 * taille, 0.0), false, 0.0)
+	var tronc := CylinderShape3D.new()
+	tronc.radius = 0.16 * taille
+	tronc.height = 3.0 * taille
+	solide(parent, tronc, en(0.0, 1.5 * taille, 0.0))
+	# Le même arbre pour tous, agrandi : une collision ne supporte pas d'être agrandie, elle est à part.
+	var dessin := Node3D.new()
+	dessin.scale = Vector3.ONE * taille
+	parent.add_child(dessin)
+	rond(dessin, 0.16, 3.0, BOIS, en(0.0, 1.5, 0.0))
+	rond(dessin, 1.3, 2.2, FEUILLES, en(0.0, 3.0, 0.0), false, 0.5)
+	rond(dessin, 0.9, 1.9, FEUILLES, en(0.0, 4.4, 0.0), false, 0.0)

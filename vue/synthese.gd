@@ -27,6 +27,7 @@ const BULLES_PAR_J := 0.12
 const NIVEAU_BULLE := 0.03
 const BULLES_PAR_KG := 6000.0  # bulles d'air enfermées par l'eau qui tombe
 const NIVEAU_SIFFLEMENT := 0.9
+const INAUDIBLE := 1e-5  # sous le dernier bit d'un son 16 bits
 
 var debit_kg_s := 0.0
 var surpression_pa := 0.0
@@ -64,9 +65,30 @@ func frapper(vitesse_m_s: float) -> void:
 	_energie_modes = 1.0
 
 
+## Rien ne sonne et rien ne résonne plus : inutile de calculer du silence.
+func _est_muet() -> bool:
+	if _energie_modes > 1e-5 or maxf(_jet, _jet_vise()) > INAUDIBLE:
+		return false
+	if puissance_bulles_w > 0.0 or eau_qui_tombe_kg_s > 0.0:
+		return false
+	for m in _bulle_1.size():
+		if absf(_bulle_1[m]) + absf(_bulle_2[m]) > INAUDIBLE:
+			return false
+	return true
+
+
+func _jet_vise() -> float:
+	var vitesse_m_s := sqrt(2.0 * absf(surpression_pa) / RHO_JET_KG_M3)
+	var aire_mm2 := absf(debit_kg_s) / maxf(1.0, RHO_JET_KG_M3 * vitesse_m_s) * 1e6
+	return minf(0.3, niveau_jet * sqrt(aire_mm2) * pow(vitesse_m_s, 3.0) / 10.0
+			+ NIVEAU_SIFFLEMENT * sqrt(evaporation_kg_s))
+
+
 func generer(nb: int) -> PackedVector2Array:
 	var sortie := PackedVector2Array()
 	sortie.resize(nb)
+	if _est_muet():
+		return sortie  # des zéros
 	var modes_actifs := _energie_modes > 1e-5
 	var rayon := exp(-1.0 / (amortissement_s * FREQUENCE_HZ))
 	var a1 := PackedFloat64Array()
@@ -74,10 +96,7 @@ func generer(nb: int) -> PackedVector2Array:
 		a1.append(2.0 * rayon * cos(TAU * f / FREQUENCE_HZ))
 	var a2 := -rayon * rayon
 
-	var vitesse_m_s := sqrt(2.0 * absf(surpression_pa) / RHO_JET_KG_M3)
-	var aire_mm2 := absf(debit_kg_s) / maxf(1.0, RHO_JET_KG_M3 * vitesse_m_s) * 1e6
-	var jet_vise := minf(0.3, niveau_jet * sqrt(aire_mm2) * pow(vitesse_m_s, 3.0) / 10.0
-			+ NIVEAU_SIFFLEMENT * sqrt(evaporation_kg_s))
+	var jet_vise := _jet_vise()
 
 	var bulles_ebullition := puissance_bulles_w * BULLES_PAR_J
 	var bulles_chute := eau_qui_tombe_kg_s * BULLES_PAR_KG

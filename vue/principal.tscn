@@ -37,7 +37,7 @@ shader_parameter/bruit = SubResource("texture_ciel")
 
 [sub_resource type="Sky" id="ciel"]
 sky_material = SubResource("ciel_mat")
-process_mode = 3
+process_mode = 2
 
 [sub_resource type="Environment" id="env"]
 background_mode = 2

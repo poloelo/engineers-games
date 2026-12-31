@@ -51,9 +51,11 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 - Il faut du cuivre de la mine pour le bateau : la surface n'en donne que 16 kg.
 - Le bateau jette l'ancre quand on descend. Rien ne se perd en mer : tout revient sur la plage.
 - « Nouvelle partie » garde le plan du monde bleu.
+- Une machine éteinte, froide et arrêtée n'est plus calculée. Elle reprend dès qu'on y touche.
 
 ## Défauts connus
 
+- Allumée, la machine d'exemple met 3 min 20 à monter en pression (50 s avec T), et rien ne dit d'attendre.
 - La marche jusqu'à la plage est longue et vide, environ 7 minutes en courant.
 - Rien n'explique la courroie, la cale ou B : c'est peut-être trop caché.
 - Ce qu'on pose ne roule pas et ne s'empile pas. La mer n'a pas de vagues.

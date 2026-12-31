@@ -8,13 +8,6 @@ const Chambre := preload("res://sim/chambre.gd")
 var machine: Machine
 
 
-func _process(delta: float) -> void:
-	# Le calcul du son coûte cher : une machine qu'on n'entend pas se tait.
-	var oreille := get_viewport().get_camera_3d()
-	if oreille and oreille.global_position.distance_to(global_position) < 60.0:
-		super(delta)
-
-
 func lire() -> void:
 	synthese.niveau_jet = SonBleu.NIVEAU_JET
 	var m := machine.posee.mecanisme

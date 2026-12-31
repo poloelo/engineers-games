@@ -19,6 +19,9 @@ const CHEMIN_PIXELS := 1024
 const TRACE_M := 11.0  # plus large que le chemin : la terre pâle déborde dans la pente, sinon le bord le cache
 const TEMPS_ENVOI_USEC := 2000  # par image, pour créer les surfaces prêtes
 const RELIEF_MAX_M := 3000.0
+const FOND_CACHE_M := -10.0  # la mer est opaque : plus bas que ça, le fond ne se dessine pas
+const PAS_OEIL_M := 1.0  # on ne revoit le découpage que quand l'œil a bougé d'autant
+const PAS_OEIL_HAUTEUR := 0.01  # ou de cette part de sa hauteur, en vol
 const HAUTEUR_AIR_M := 12000.0  # le ciel devient noir en quelques fois cette hauteur
 
 enum Etat { VIDE, EN_CALCUL, PRET }
@@ -31,6 +34,7 @@ class Noeud:
 	var affiche: MeshInstance3D
 	var urgence := 0.0
 	var finesse := 1.0
+	var portee_m := 0.0  # plus loin que l'horizon de tant : le morceau est caché par la planète
 	var abandonne := false
 	var surfaces: Array = []
 
@@ -48,10 +52,12 @@ var nb_montres := 0
 var _racines: Array[Noeud] = []
 var _voulus: Array[Noeud] = []
 var _taches: Dictionary[int, Noeud] = {}
-var _taches_max := maxi(2, OS.get_processor_count() - 4)  # le reste sert au moteur
+var _taches_max := maxi(2, OS.get_processor_count() - 1)  # tout, le temps du premier chargement
 var _mat_sol := ShaderMaterial.new()
 var _mat_mer := ShaderMaterial.new()
 var _reperes: Array[Dictionary] = []  ## Centre en 64 bits, rayon, finesse.
+var _oeil_vu: Position  ## Où était l'œil au dernier découpage. Rien : à refaire.
+var _horizon_m := 0.0
 
 
 func _ready() -> void:
@@ -77,9 +83,16 @@ func _exit_tree() -> void:
 
 func _process(_delta: float) -> void:
 	_recevoir()
+	_regler_vue()
+	var oeil := planete.position_de(camera.global_position)
+	if _oeil_vu and _taches.is_empty() and _voulus.is_empty() and _ecart_m(oeil, _oeil_vu) < _pas_oeil_m(oeil):
+		_taches_max = maxi(2, OS.get_processor_count() - 4)  # le paysage est prêt : le reste sert au jeu
+		return
 	_voulus.clear()
 	nb_montres = 0
-	var oeil := planete.position_de(camera.global_position)
+	_oeil_vu = oeil
+	var altitude_m := maxf(oeil.rayon_m() - Relief.RAYON_M, 1.0) + _pas_oeil_m(oeil)
+	_horizon_m = _vue_m(altitude_m)
 	for racine in _racines:
 		if racine.etat == Etat.PRET:
 			_parcourir(racine, oeil)
@@ -87,7 +100,19 @@ func _process(_delta: float) -> void:
 			racine.urgence = INF
 			_voulus.append(racine)
 	_lancer()
-	_regler_vue()
+
+
+static func _ecart_m(a: Position, b: Position) -> float:
+	return Vector3(a.x_m - b.x_m, a.y_m - b.y_m, a.z_m - b.z_m).length()
+
+
+static func _pas_oeil_m(oeil: Position) -> float:
+	return maxf(PAS_OEIL_M, PAS_OEIL_HAUTEUR * (oeil.rayon_m() - Relief.RAYON_M))
+
+
+## Jusqu'où on voit la surface de la mer depuis cette altitude.
+static func _vue_m(altitude_m: float) -> float:
+	return sqrt(altitude_m * (2.0 * Relief.RAYON_M + altitude_m))
 
 
 func nb_en_calcul() -> int:
@@ -99,7 +124,14 @@ func _parcourir(noeud: Noeud, oeil: Position) -> void:
 	var dx := oeil.x_m - c.x_m
 	var dy := oeil.y_m - c.y_m
 	var dz := oeil.z_m - c.z_m
-	var eloignement := sqrt(dx * dx + dy * dy + dz * dz) / (noeud.morceau.taille_m * noeud.finesse)
+	var distance_m := sqrt(dx * dx + dy * dy + dz * dz)
+	if distance_m > _horizon_m + noeud.portee_m:
+		# Entièrement derrière l'horizon : ni dessiné, ni découpé.
+		if not noeud.enfants.is_empty():
+			_oublier_enfants(noeud)
+		noeud.affiche.hide()
+		return
+	var eloignement := distance_m / (noeud.morceau.taille_m * noeud.finesse)
 	if noeud.morceau.id.y < Morceau.NIVEAU_FIN and eloignement < (FINESSE if noeud.enfants.is_empty() else FINESSE_FUSION):
 		if noeud.enfants.is_empty():
 			var id := noeud.morceau.id
@@ -150,9 +182,14 @@ func _calculer(noeud: Noeud) -> void:
 	var m := noeud.morceau
 	m.calculer(planete.relief)
 	noeud.finesse = _finesse(m)
-	noeud.surfaces.append(_surface(m.sommets, m.normales, m.altitudes))
+	# Un sommet peut passer entre les mailles : on compte une maille de plus en hauteur, et le
+	# relief le plus haut près des repères. Le morceau déborde aussi de son centre.
+	var haut_m := maxf(0.0, m.plus_haut_m) + m.taille_m / Morceau.COTES
+	noeud.portee_m = _vue_m(RELIEF_MAX_M if noeud.finesse > 1.0 else minf(haut_m, RELIEF_MAX_M)) + m.taille_m
+	if m.plus_haut_m > FOND_CACHE_M or m.mer.is_empty():
+		noeud.surfaces.append([_surface(m.sommets, m.normales, m.altitudes), _mat_sol])
 	if not m.mer.is_empty():
-		noeud.surfaces.append(_surface(m.mer, m.normales_mer, m.altitudes))
+		noeud.surfaces.append([_surface(m.mer, m.normales_mer, m.altitudes), _mat_mer])
 
 
 ## Un grand morceau peut passer entre les mailles un piton de 100 m : on le découpe plus tôt.
@@ -223,8 +260,8 @@ func _recevoir() -> void:
 			continue
 		var mesh := ArrayMesh.new()
 		for i in noeud.surfaces.size():
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, noeud.surfaces[i])
-			mesh.surface_set_material(i, _mat_sol if i == 0 else _mat_mer)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, noeud.surfaces[i][0])
+			mesh.surface_set_material(i, noeud.surfaces[i][1])
 		noeud.surfaces.clear()
 		noeud.affiche = MeshInstance3D.new()
 		noeud.affiche.mesh = mesh
@@ -232,11 +269,13 @@ func _recevoir() -> void:
 		noeud.affiche.position = planete.point_de(noeud.morceau.centre)
 		add_child(noeud.affiche)
 		noeud.etat = Etat.PRET
+		_oeil_vu = null  # il reste à le montrer
 		if Time.get_ticks_usec() - debut > TEMPS_ENVOI_USEC:
 			return
 
 
 func _on_recentre(_decalage: Vector3) -> void:
+	_oeil_vu = null
 	_suivre_origine()
 	for racine in _racines:
 		_replacer(racine)
@@ -261,8 +300,7 @@ func _regler_vue() -> void:
 	var hauteur_m := altitude_m - maxf(0.0, planete.altitude_sol_m(camera.global_position))
 	camera.near = clampf(0.02 * hauteur_m, 0.05, 1000.0)
 	# Jusqu'à l'horizon, plus les sommets qui dépassent derrière.
-	camera.far = (sqrt(altitude_m * (2.0 * Relief.RAYON_M + altitude_m))
-			+ sqrt(RELIEF_MAX_M * (2.0 * Relief.RAYON_M + RELIEF_MAX_M)) + 5000.0)
+	camera.far = _vue_m(altitude_m) + _vue_m(RELIEF_MAX_M) + 5000.0
 	var ciel := ambiance.environment.sky.sky_material as ShaderMaterial
 	var cote := planete.repere_depart().basis.x
 	cote = (cote - haut * cote.dot(haut)).normalized() if absf(cote.dot(haut)) < 0.99 else haut.cross(planete.repere_depart().basis.z).normalized()

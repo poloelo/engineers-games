@@ -10,6 +10,8 @@ const Formes := preload("res://monde/formes.gd")
 const EPAIS_M := 0.4
 const POUSSEE_RAD_S := 6.0
 const POUSSEE_S := 3.0
+const REPOS_PA := 500.0
+const REPOS_K := 1.0
 
 var posee: MachinePosee
 var cadre: Rect2
@@ -74,9 +76,29 @@ func utiliser() -> void:
 
 
 func avancer(duree_s: float, couple := Callable()) -> float:
+	if _dort():
+		return 0.0
 	_pousse_s = maxf(0.0, _pousse_s - duree_s)
 	posee.pousser(_sens * POUSSEE_RAD_S if _pousse_s > 0.0 else 0.0)
 	return posee.avancer(duree_s, couple)
+
+
+## Éteinte, froide, arrêtée et servie en eau : plus rien ne changerait, on ne la calcule pas.
+## Simplification : la dernière fraction de degré ne se perd pas.
+func _dort() -> bool:
+	if posee.allumee or _pousse_s > 0.0 or absf(posee.vitesse_rad_s()) > 1e-3:
+		return false
+	var m := posee.mecanisme
+	for id: String in m.chaudieres:
+		if posee.eau_kg > 0.0 and posee._niveau_de(id) < 0.99 * MachinePosee.NIVEAU_VOULU:
+			return false
+	for c: Dictionary in m.chaudieres.values() + m.cylindres.values():
+		var ch: MachinePosee.Chambre = c.chambre
+		if absf(ch.pression_pa() - MachinePosee.Chambre.PRESSION_ATM_PA) > REPOS_PA:
+			return false
+		if maxf(ch.temperature_k, ch.temperature_metal_k) > ch.temperature_ext_k + REPOS_K:
+			return false
+	return true
 
 
 func masse_kg() -> float:
