@@ -85,6 +85,18 @@ func _explorer(voisins: Array[Array], depart: int, ici: int, passages: Array, vu
 			_explorer(voisins, depart, suivant, suite, vus_ici)
 
 
+## Ce qui souffle à l'air libre en ce moment : [masse depuis vider_debits(), surpression moyenne].
+func souffle() -> PackedFloat64Array:
+	var masse := 0.0
+	var pression := 0.0
+	for p in _bouts.size():
+		var sort := debit_kg[p] if _bouts[p].y == AIR_LIBRE else (-debit_kg[p] if _bouts[p].x == AIR_LIBRE else 0.0)
+		if sort > 0.0:
+			masse += sort
+			pression += sort * surpression_pa[p]
+	return PackedFloat64Array([masse, pression / maxf(1e-12, masse)])
+
+
 func _ranger(de: int, vers: int, chemin: Dictionary) -> void:
 	for lot in _lots:
 		if lot.de == de and lot.vers == vers:
