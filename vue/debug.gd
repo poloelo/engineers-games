@@ -3,6 +3,8 @@ extends CanvasLayer
 
 const Casserole := preload("res://monde/casserole.gd")
 const Feu := preload("res://monde/feu.gd")
+const Jeu := preload("res://monde/jeu.gd")
+const MachinePosee := preload("res://sim/machine_posee.gd")
 const MondeBleu := preload("res://monde/monde_bleu.gd")
 const Planete := preload("res://vue/planete.gd")
 const Recipient := preload("res://sim/recipient.gd")
@@ -11,6 +13,7 @@ const Recipient := preload("res://sim/recipient.gd")
 @export var feu: Feu
 @export var planete: Planete
 @export var monde_bleu: MondeBleu
+@export var jeu: Jeu
 
 @onready var _texte: Label = $Texte
 
@@ -60,7 +63,24 @@ func _process(_delta: float) -> void:
 		"feu             %8.0f W" % r.puissance_w,
 		"foyer           %8.0f °C" % (feu.sim.temperature_k - 273.15),
 		"eau sur foyer   %8.1f g" % (feu.sim.eau_kg * 1000.0),
+		_lire_partie(),
 	])
+
+
+## La mine, le bateau et les machines posées.
+func _lire_partie() -> String:
+	var lignes: Array[String] = ["", "mine            %8.2f m d'eau" % jeu.mine.galerie.hauteur_m()]
+	var machines := jeu.machines.duplicate()
+	if jeu.bateau:
+		var c := jeu.bateau.coque
+		lignes.append("bateau          %8.2f m/s, %.0f kg, enfoncé de %.2f m" % [c.vitesse_m_s, c.masse_kg, c.enfoncement_m()])
+		if jeu.bateau.machine:
+			machines.append(jeu.bateau.machine)
+	for m in machines:
+		var p: MachinePosee = m.posee
+		lignes.append("machine         %8.0f tr/min, %.2f bar, bois %.1f kg, eau %.1f kg, chaudière %.0f %%" % [
+				absf(p.vitesse_rad_s()) * 60.0 / TAU, p.surpression_pa() / 1e5, p.bois_kg, p.eau_kg, p.niveau() * 100.0])
+	return "\n".join(lignes)
 
 
 func _lire_machine() -> String:

@@ -14,6 +14,7 @@ func _ready() -> void:
 	stream = generateur
 	play()
 	_sortie = get_stream_playback()
+	set_process(DisplayServer.get_name() != "headless")  # sans fenêtre, personne n'écoute
 
 
 func _process(_delta: float) -> void:

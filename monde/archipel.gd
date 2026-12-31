@@ -27,6 +27,11 @@ const PITONS: Array[Vector4] = [
 	Vector4(6400.0, -14200.0, 170.0, 100.0),
 ]
 
+## Le rocher de la lumière, à 700 m devant la plage : une bosse où un bateau peut s'échouer.
+const PHARE := Vector2(797.0, -3235.0)
+const PHARE_RAYON_M := 45.0
+const PHARE_HAUT_M := 14.0
+
 const CHEMIN_PENTE := 0.27  # 15 degrés
 const CHEMIN_PENTE_MAX := 0.33
 const CHEMIN_PAS_M := 8.0
@@ -55,6 +60,9 @@ func forme_m(est: float, nord: float, grain := 0.0, large := 0.0) -> float:
 			var socle := lerpf(-12.0, FOND_M, smoothstep(piton.w, 3.0 * piton.w, ecart))
 			var dos := piton.z * (1.0 - 0.35 * pow(minf(ecart / piton.w, 1.0), 2.0))
 			altitude = maxf(altitude, lerpf(dos, socle, smoothstep(0.72 * piton.w, piton.w, ecart)))
+	var vers_phare := Vector2(est, nord).distance_to(PHARE)
+	if vers_phare < 200.0:
+		altitude = maxf(altitude, PHARE_HAUT_M * (1.0 - pow(vers_phare / PHARE_RAYON_M, 2.0)))
 	var vers_ile2 := Vector2(est, nord) - ILE2
 	if vers_ile2.length() < 3.0 * ILE2_RAYON_M:
 		altitude = maxf(altitude, _ile2_m(vers_ile2, grain))

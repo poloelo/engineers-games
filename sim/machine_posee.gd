@@ -1,0 +1,189 @@
+extends RefCounted
+## Une machine du monde bleu posée dehors : les mêmes pièces, mais elle coûte de la matière,
+## brûle le bois et boit l'eau qu'on lui apporte. Son axe entraîne ce qu'on veut.
+##
+## Simplifications :
+## - La réserve de bois et d'eau descend seule dans le foyer et la chaudière.
+## - Quand l'eau manque, le registre du foyer se ferme : la chaudière ne chauffe jamais à sec.
+## - Puits, pompes et treuils du plan restent dans le monde bleu : dehors, la charge est réelle.
+
+const Plan := preload("res://sim/plan.gd")
+const Pieces := preload("res://sim/pieces.gd")
+const Mecanisme := preload("res://sim/mecanisme.gd")
+const Chambre := preload("res://sim/chambre.gd")
+const Machine := preload("res://sim/machine_vapeur.gd")
+
+const RESTENT_AU_BLEU := ["puits", "pompe", "treuil", "trou_eau", "trou_charbon"]
+const BOIS_J_KG := 8.0e6  # bois sec : 16 MJ/kg, la moitié part en fumée
+const FOYER_BOIS_KG := 0.5
+const NIVEAU_VOULU := 0.5
+const NIVEAU_SEC := 0.1
+const EAU_K := 288.15
+const ALIMENTATION_KG_S := 2.0
+const RESERVE_MAX_KG := 80.0
+const NB_PAS_CHARGE := 4
+
+var plan: Plan
+var mecanisme: Mecanisme
+var sortie := ""  ## La pièce dont l'axe entraîne le dehors.
+var bois_kg := 0.0
+var eau_kg := 0.0
+var allumee := false
+var travail_livre_j := 0.0
+var bois_brule_kg := 0.0
+
+
+func _init(p_plan: Plan, etat := {}) -> void:
+	plan = alleger(p_plan)
+	mecanisme = Mecanisme.new(plan)
+	for id: String in mecanisme.chaudieres:
+		var c: Dictionary = mecanisme.chaudieres[id]
+		var e: Dictionary = etat.get("chaudieres", {}).get(id, {})
+		c.chambre = Chambre.new(c.chambre.volume_m3, 0.05, e.get("eau_kg", 0.0), e.get("temperature_k", EAU_K))
+		c.eclatee = e.get("eclatee", false)
+	for f: Dictionary in mecanisme.foyers.values():
+		f.charbon_kg = 0.0
+	mecanisme = Mecanisme.new(plan, mecanisme)
+	for a in mecanisme.axes.vitesse_rad_s.size():
+		if etat.has("vitesses") and a < etat.vitesses.size():
+			mecanisme.axes.vitesse_rad_s[a] = etat.vitesses[a]
+	mecanisme.axes.assembler()
+	sortie = _trouver_sortie()
+	bois_kg = etat.get("bois_kg", 0.0)
+	eau_kg = etat.get("eau_kg", 0.0)
+	allumee = etat.get("allumee", false)
+
+
+## Ce qu'il faut pour la refaire pareille. Seule la vapeur en route est oubliée.
+func etat() -> Dictionary:
+	var c := {}
+	for id: String in mecanisme.chaudieres:
+		var chaudiere: Dictionary = mecanisme.chaudieres[id]
+		c[id] = {"eau_kg": chaudiere.chambre.eau_kg, "temperature_k": chaudiere.chambre.temperature_k, "eclatee": chaudiere.eclatee}
+	var restant := 0.0
+	for f: Dictionary in mecanisme.foyers.values():
+		restant += f.charbon_kg * Mecanisme.CHARBON_J_KG / BOIS_J_KG
+	return {"plan": plan.en_texte(), "bois_kg": bois_kg + restant, "eau_kg": eau_kg, "allumee": allumee,
+			"chaudieres": c, "vitesses": Array(mecanisme.axes.vitesse_rad_s)}
+
+
+static func alleger(p: Plan) -> Plan:
+	var copie: Plan = Plan.lire(p.en_texte())
+	for id: String in copie.pieces.keys():
+		if copie.pieces[id].type in RESTENT_AU_BLEU:
+			copie.retirer(id)
+	return copie
+
+
+## Matières pour construire, en kg. Ce qui tourne lourd est en pierre, ce qui tient la pression en cuivre.
+static func cout_kg(p: Plan) -> Dictionary:
+	var c := {"bois": 10.0, "pierre": 0.0, "cuivre": 0.0}
+	for piece: Dictionary in alleger(p).pieces.values():
+		match piece.type:
+			"foyer":
+				c.pierre += 15.0
+			"chaudiere":
+				c.cuivre += 12.0 * TAU * piece.rayon_m * (Pieces.longueur_chaudiere_m(piece) + piece.rayon_m)
+			"cylindre":
+				c.cuivre += 30.0 * PI * piece.diametre_m * piece.course_m
+			"tiroir", "soupape":
+				c.cuivre += 0.5
+			"volant":
+				c.pierre += Machine.RHO_ACIER_KG_M3 * PI * piece.rayon_m * piece.rayon_m * Machine.VOLANT_EPAISSEUR_M
+			"engrenage", "poulie", "manivelle", "excentrique":
+				c.bois += 0.5 + 100.0 * pow(Pieces.rayon_m(piece), 2.0)
+	return c
+
+
+func _trouver_sortie() -> String:
+	for type: String in ["trou_axe", "volant"] + Pieces.TOURNANTES:
+		for id: String in plan.pieces:
+			if plan.pieces[id].type == type:
+				return id
+	return ""
+
+
+func vitesse_rad_s() -> float:
+	return mecanisme.axes.vitesse_rad_s[mecanisme.axe_de[sortie]] if sortie else 0.0
+
+
+func angle_rad() -> float:
+	return mecanisme.axes.angle_rad[mecanisme.axe_de[sortie]] if sortie else 0.0
+
+
+## La chaudière la moins remplie : 0 vide, 1 pleine.
+func niveau() -> float:
+	var bas := INF
+	for c: Dictionary in mecanisme.chaudieres.values():
+		bas = minf(bas, c.chambre.eau_kg / 1000.0 / c.chambre.volume_m3)
+	return bas if is_finite(bas) else 0.0
+
+
+func surpression_pa() -> float:
+	var p := 0.0
+	for c: Dictionary in mecanisme.chaudieres.values():
+		p = maxf(p, c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA)
+	return p
+
+
+func allumer() -> void:
+	allumee = bois_kg > 0.0 and niveau() > NIVEAU_SEC
+
+
+func eteindre() -> void:
+	allumee = false
+
+
+## La main lance le volant.
+func pousser(vitesse: float) -> void:
+	mecanisme.main_piece = sortie if vitesse != 0.0 else ""
+	mecanisme.main_vitesse_rad_s = vitesse
+
+
+## couple_nm : ce que la charge oppose à une vitesse donnée. Renvoie le travail qu'elle a vraiment reçu.
+func avancer(duree_s: float, couple_nm := Callable()) -> float:
+	_alimenter(duree_s)
+	var livre_j := 0.0
+	var dt_s := duree_s / NB_PAS_CHARGE
+	for i in NB_PAS_CHARGE:
+		mecanisme.avancer(dt_s)
+		if sortie and couple_nm.is_valid():
+			var w := vitesse_rad_s()
+			var demande_j: float = absf(couple_nm.call(w) * w) * dt_s
+			livre_j += demande_j - mecanisme.axes.prendre_elan(mecanisme.axe_de[sortie], demande_j)
+	travail_livre_j += livre_j
+	return livre_j
+
+
+func _alimenter(duree_s: float) -> void:
+	for id: String in mecanisme.foyers:
+		var f: Dictionary = mecanisme.foyers[id]
+		var sec: bool = f.chaudiere != "" and _niveau_de(f.chaudiere) < NIVEAU_SEC
+		f.feu = plan.pieces[id].feu if allumee and not sec else 0.0
+		var manque: float = FOYER_BOIS_KG - f.charbon_kg * Mecanisme.CHARBON_J_KG / BOIS_J_KG
+		if f.feu > 0.0 and manque > 0.0:
+			var pris := minf(manque, bois_kg)
+			bois_kg -= pris
+			bois_brule_kg += pris
+			f.charbon_kg += pris * BOIS_J_KG / Mecanisme.CHARBON_J_KG
+	if allumee and bois_kg <= 0.0 and mecanisme.foyers.values().all(func(f: Dictionary) -> bool: return f.charbon_kg <= 0.0):
+		allumee = false
+	for id: String in mecanisme.chaudieres:
+		var c: Chambre = mecanisme.chaudieres[id].chambre
+		var kg := minf(minf(ALIMENTATION_KG_S * duree_s, eau_kg), (NIVEAU_VOULU - _niveau_de(id)) * c.volume_m3 * 1000.0)
+		if kg > 0.0 and not mecanisme.chaudieres[id].eclatee:
+			# L'eau pousse contre la pression : l'axe paie ce travail, ou la main s'il est arrêté.
+			var travail_j := maxf(0.0, c.pression_pa() - Chambre.PRESSION_ATM_PA) * kg / 1000.0
+			var a_la_main_j := travail_j
+			if sortie:
+				a_la_main_j = mecanisme.axes.prendre_elan(mecanisme.axe_de[sortie], travail_j)
+			var energie_j := kg * Chambre.C_EAU_J_KG_K * (EAU_K - Chambre.T_REF_K) + travail_j
+			c.recevoir_eau(kg, energie_j)
+			mecanisme.alimentation_j += energie_j - travail_j + a_la_main_j
+			mecanisme.alimentation_kg += kg
+			eau_kg -= kg
+
+
+func _niveau_de(id: String) -> float:
+	var c: Chambre = mecanisme.chaudieres[id].chambre
+	return c.eau_kg / 1000.0 / c.volume_m3

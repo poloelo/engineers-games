@@ -1,0 +1,92 @@
+extends StaticBody3D
+## Une machine posée dehors ou dans le bateau. La simulation est dans sim/machine_posee.gd.
+## L'origine est au milieu du bas. Le plan est debout, face à +Z.
+
+const MachinePosee := preload("res://sim/machine_posee.gd")
+const Pieces := preload("res://sim/pieces.gd")
+const Plan := preload("res://sim/plan.gd")
+const Formes := preload("res://monde/formes.gd")
+
+const EPAIS_M := 0.4
+const POUSSEE_RAD_S := 6.0
+const POUSSEE_S := 3.0
+
+var posee: MachinePosee
+var cadre: Rect2
+var plan_origine: Plan  ## Tel qu'il a été payé, pour tout rendre.
+var cout_kg := {}
+
+var _pousse_s := 0.0
+var _sens := -1.0
+var _deja_poussee := false
+
+
+func _init(plan: Plan, etat := {}) -> void:
+	set_meta("role", "machine")
+	collision_layer = Formes.SOLIDE
+	collision_mask = 0
+	plan_origine = plan
+	cout_kg = MachinePosee.cout_kg(plan)
+	posee = MachinePosee.new(plan, etat)
+	cadre = cadre_de(posee.plan)
+	var f := BoxShape3D.new()
+	f.size = Vector3(cadre.size.x, cadre.size.y, EPAIS_M)
+	Formes.solide(self, f, Formes.en(0.0, 0.5 * cadre.size.y, 0.0))
+
+
+## Le rectangle du plan qui contient toutes les pièces, tuyaux exclus.
+static func cadre_de(plan: Plan) -> Rect2:
+	var r := Rect2()
+	var vide := true
+	for piece: Dictionary in plan.pieces.values():
+		if piece.type in Pieces.TROUS and piece.type != "trou_axe":
+			continue
+		var demi := Vector2.ONE * maxf(0.1, Pieces.rayon_m(piece))
+		if piece.type == "chaudiere":
+			demi = Vector2(0.5 * Pieces.longueur_chaudiere_m(piece), piece.rayon_m)
+		elif piece.type == "foyer":
+			demi = 0.5 * Pieces.FOYER_M
+		var ici := Rect2(Pieces.position(piece) - demi, 2.0 * demi)
+		r = ici if vide else r.merge(ici)
+		vide = false
+	return Rect2(-0.3, -0.3, 0.6, 0.6) if vide else r.grow(0.03)
+
+
+## Un point du plan dans le repère de la machine.
+func place(p: Vector2, z := 0.0) -> Vector3:
+	return Vector3(p.x - cadre.get_center().x, p.y - cadre.position.y, z)
+
+
+func place_sortie() -> Vector3:
+	return place(Pieces.position(posee.plan.pieces[posee.sortie]), -0.3) if posee.sortie else Vector3.ZERO
+
+
+## Éteinte : on l'allume. Allumée : on lance le volant.
+func utiliser() -> void:
+	if not posee.allumee:
+		posee.allumer()
+	if posee.allumee or posee.surpression_pa() > 1.0e4:
+		# Elle n'est pas partie la dernière fois : on essaie dans l'autre sens.
+		if _deja_poussee and absf(posee.vitesse_rad_s()) < 1.0:
+			_sens = -_sens
+		_deja_poussee = true
+		_pousse_s = POUSSEE_S
+
+
+func avancer(duree_s: float, couple := Callable()) -> float:
+	_pousse_s = maxf(0.0, _pousse_s - duree_s)
+	posee.pousser(_sens * POUSSEE_RAD_S if _pousse_s > 0.0 else 0.0)
+	return posee.avancer(duree_s, couple)
+
+
+func masse_kg() -> float:
+	var total: float = cout_kg.bois + cout_kg.pierre + cout_kg.cuivre + posee.bois_kg + posee.eau_kg
+	for ch: Dictionary in posee.mecanisme.chaudieres.values():
+		total += ch.chambre.eau_kg
+	return total
+
+
+func etat() -> Dictionary:
+	var e := posee.etat()
+	e.plan = plan_origine.en_texte()
+	return e

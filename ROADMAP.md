@@ -48,21 +48,21 @@ Les ressources servent à un projet précis. Pas de tapis roulants, pas de « pr
 
 **[x] 1. Réunir les branches.** Garder d'abord dans un commit tout travail en cours. La branche `boucle` existe déjà sur GitHub, créée depuis `tache-06-monde-bleu` avec ce fichier : la récupérer, y fusionner le travail local pas encore poussé s'il y en a, puis `origin/main`. Seul conflit connu : `tests/lancer_tests.gd`, garder les deux suites. Ajouter `A-JOUER.md`. Les 68 tests passent.
 
-**[ ] 2. La partie automatique.** Un robot de test joue la partie sans fenêtre, avec les mêmes actions que le joueur. Il peut sauter les longues marches. Il grandit à chaque tâche, et dit où il est resté bloqué. Viser moins de 3 minutes.
+**[x] 2. La partie automatique.** Un robot de test joue la partie sans fenêtre, avec les mêmes actions que le joueur. Il peut sauter les longues marches. Il grandit à chaque tâche, et dit où il est resté bloqué. Viser moins de 3 minutes.
 
-**[ ] 3. Ramasser et transporter.** Arbres à couper, pierres, un peu de cuivre en surface. On porte à la main, ou dans une brouette pour le lourd. Ce qu'on pose près de l'atelier est disponible pour construire.
+**[x] 3. Ramasser et transporter.** Arbres à couper, pierres, un peu de cuivre en surface. On porte à la main, ou dans une brouette pour le lourd. Ce qu'on pose près de l'atelier est disponible pour construire.
 
-**[ ] 4. Poser sa machine dehors.** La machine à vapeur du monde bleu, avec ses réglages, se construit près de l'atelier si on a les matières. Plus elle est grosse, plus elle coûte. On l'alimente en bois et en eau, on peut la démonter et tout récupérer. Son axe peut entraîner autre chose que le treuil.
+**[x] 4. Poser sa machine dehors.** La machine à vapeur du monde bleu, avec ses réglages, se construit près de l'atelier si on a les matières. Plus elle est grosse, plus elle coûte. On l'alimente en bois et en eau, on peut la démonter et tout récupérer. Son axe peut entraîner autre chose que le treuil.
 
-**[ ] 5. La mine noyée.** Une galerie pleine d'eau, pas loin de l'atelier. Une pompe entraînée par la machine la vide. Avec une machine trop faible, l'eau revient plus vite qu'elle ne part. Dedans : beaucoup de cuivre.
+**[x] 5. La mine noyée.** Une galerie pleine d'eau, pas loin de l'atelier. Une pompe entraînée par la machine la vide. Avec une machine trop faible, l'eau revient plus vite qu'elle ne part. Dedans : beaucoup de cuivre.
 
-**[ ] 6. Le bateau.** Une coque en bois qui flotte selon son poids, une roue à aubes entraînée par la machine, une barre. On charge du bois et de l'eau. Trop chargé, il coule ; en panne, il dérive jusqu'à la plage, sans rien perdre. À pied, on ne marche plus au fond de la mer : on nage, et le courant ramène au bord.
+**[x] 6. Le bateau.** Une coque en bois qui flotte selon son poids, une roue à aubes entraînée par la machine, une barre. On charge du bois et de l'eau. Trop chargé, il coule ; en panne, il dérive jusqu'à la plage, sans rien perdre. À pied, on ne marche plus au fond de la mer : on nage, et le courant ramène au bord.
 
-**[ ] 7. La lumière et la fin.** Un nouveau rocher à environ 700 m de la plage, avec la lumière, visible dès le départ. Les pitons actuels sont à 1,7 km de la côte : trop long pour une première traversée. Repère mesuré : la machine actuelle donne 100 W aux réglages de départ et environ 350 W bien réglée. Viser 5 à 10 minutes de traversée, sans truquer la poussée. On allume, on voit la fin, on continue.
+**[x] 7. La lumière et la fin.** Un nouveau rocher à environ 700 m de la plage, avec la lumière, visible dès le départ. Les pitons actuels sont à 1,7 km de la côte : trop long pour une première traversée. Repère mesuré : la machine actuelle donne 100 W aux réglages de départ et environ 350 W bien réglée. Viser 5 à 10 minutes de traversée, sans truquer la poussée. On allume, on voit la fin, on continue.
 
-**[ ] 8. Menu et sauvegarde.** Nouvelle partie, continuer, quitter. Tout est gardé : objets, machines, mine, bateau, position. Une touche ramène à l'atelier si on est coincé.
+**[x] 8. Menu et sauvegarde.** Nouvelle partie, continuer, quitter. Tout est gardé : objets, machines, mine, bateau, position. Une touche ramène à l'atelier si on est coincé.
 
-**[ ] 9. Finir la partie.** Le robot va du réveil à la fin, trois fois de suite, avec trois réglages de machine différents, et en rechargeant au milieu. Jouer aussi avec la fenêtre et regarder des captures de chaque étape. Corriger tout ce qui bloque, plante ou rame. Écrire `A-JOUER.md`.
+**[x] 9. Finir la partie.** Le robot va du réveil à la fin, trois fois de suite, avec trois réglages de machine différents, et en rechargeant au milieu. Jouer aussi avec la fenêtre et regarder des captures de chaque étape. Corriger tout ce qui bloque, plante ou rame. Écrire `A-JOUER.md`.
 
 **FIN DE LA PASSE 1 : s'arrêter.** Le jeu peut se finir.
 

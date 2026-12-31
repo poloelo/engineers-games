@@ -2,7 +2,9 @@ extends CharacterBody3D
 ## Vue à la première personne. Touches physiques WASD, donc ZQSD sur un clavier français.
 ## Le joueur traverse les objets : son corps les écraserait contre le sol et les éjecterait.
 ## Le bas est donné par la gravité à l'endroit du joueur, jamais supposé.
-## Clic gauche : attraper ou poser. Clic droit maintenu : pencher ce qu'on porte. E : feu. Échap : libérer la souris.
+## Clic gauche : attraper, poser, donner, couper. Clic droit maintenu : pencher ce qu'on porte.
+## E : se servir de ce qu'on regarde. Maj : courir, ou éteindre avec E. B : poser sa machine. X : la démonter.
+## H : rentrer à l'atelier. T maintenu : le temps des machines passe plus vite.
 ## F4 : vol de debug. On va où on regarde, Espace monte, Ctrl descend, Maj va 5 fois plus vite.
 
 const Objet := preload("res://monde/objet.gd")
@@ -10,6 +12,9 @@ const Casserole := preload("res://monde/casserole.gd")
 const Feu := preload("res://monde/feu.gd")
 
 const VITESSE_M_S := 2.5
+const COURSE_M_S := 6.5
+const NAGE_M_S := 1.2
+const FLOTTE_M := 1.3  # eau au-dessus des pieds quand on nage
 const SENSIBILITE := 0.002
 const PORTEE_M := 2.2
 const DISTANCE_PORT_M := 0.9
@@ -30,9 +35,11 @@ const DECALAGE_VISEE_M := 0.01  # le guide du couvercle rattrape cet écart
 @export var planete: Node3D  ## monde/planete.gd
 
 var objet_tenu: Objet
+var jeu: Node3D  ## monde/jeu.gd, ou rien : l'atelier marche aussi tout seul.
 var en_vol := false
 
 var _penche_rad := 0.0
+var _cap_bateau := NAN
 
 @onready var _camera: Camera3D = $Camera
 
@@ -48,20 +55,60 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		elif objet_tenu:
-			_poser()
 		else:
-			_attraper()
+			cliquer()
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_E and global_position.distance_to(feu.global_position) < PORTEE_M:
-			feu.sim.basculer()
+		if event.physical_keycode == KEY_E:
+			if jeu and event.shift_pressed:
+				jeu.eteindre()
+			elif jeu and jeu.utiliser():
+				pass
+			elif global_position.distance_to(feu.global_position) < PORTEE_M:
+				feu.sim.basculer()
+		elif jeu and event.physical_keycode == KEY_B:
+			jeu.preparer_machine()
+		elif jeu and event.physical_keycode == KEY_X:
+			jeu.demonter()
+		elif jeu and event.physical_keycode == KEY_H:
+			if objet_tenu:
+				poser()
+			jeu.rentrer()
 		elif event.physical_keycode == KEY_F4:
 			if objet_tenu:
-				_poser()
+				poser()
 			en_vol = not en_vol
 			velocity = Vector3.ZERO
 		elif event.physical_keycode == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func cliquer() -> void:
+	if objet_tenu:
+		poser()
+	elif not jeu or not jeu.cliquer():
+		_attraper()
+
+
+func oeil() -> Transform3D:
+	return _camera.global_transform
+
+
+func regarder_droit() -> void:
+	_camera.rotation.x = -0.05
+
+
+## Vers où il regarde, 0 au nord, dans le repère donné.
+func cap_rad(base: Basis) -> float:
+	var devant := base.inverse() * -global_basis.z
+	return atan2(-devant.x, -devant.z)
+
+
+## Assis dans quelque chose qui avance et qui tourne.
+func accompagner(ou: Vector3, cap: float) -> void:
+	velocity = Vector3.ZERO
+	global_position = ou + up_direction * 0.85
+	rotate_object_local(Vector3.UP, wrapf(cap - _cap_bateau, -PI, PI) if is_finite(_cap_bateau) else 0.0)
+	_cap_bateau = cap
 
 
 func _physics_process(delta: float) -> void:
@@ -72,10 +119,22 @@ func _physics_process(delta: float) -> void:
 	if en_vol:
 		_voler(marche, delta)
 		return
+	if jeu and jeu.a_bord:
+		return
+	_cap_bateau = NAN
 	if not planete.sol_pret(self):
 		return  # on attend le sol plutôt que de passer au travers
-	marche = global_basis * marche.normalized() * VITESSE_M_S
+	var eau_m: float = jeu.immersion_m() if jeu else 0.0
+	var vitesse_m_s := COURSE_M_S if Input.is_physical_key_pressed(KEY_SHIFT) and jeu else VITESSE_M_S
+	if jeu:
+		vitesse_m_s *= jeu.lenteur()
+	if eau_m > 0.3:
+		vitesse_m_s = minf(vitesse_m_s, lerpf(VITESSE_M_S, NAGE_M_S, clampf(eau_m / FLOTTE_M, 0.0, 1.0)))
+	marche = global_basis * marche.normalized() * vitesse_m_s
 	velocity = marche + velocity.project(up_direction) + get_gravity() * delta
+	if eau_m > FLOTTE_M - 0.1:
+		# Il flotte : le corps remonte jusqu'à ce que la tête dépasse, et l'eau l'emporte.
+		velocity = marche + up_direction * clampf(3.0 * (eau_m - FLOTTE_M), -1.0, 1.5) + jeu.pousser_nageur()
 	move_and_slide()
 	if objet_tenu:
 		_porter(delta)
@@ -112,7 +171,7 @@ func _attraper() -> void:
 		_penche_rad = 0.0
 
 
-func _poser() -> void:
+func poser() -> void:
 	objet_tenu.linear_velocity = Vector3.ZERO
 	objet_tenu.angular_velocity = Vector3.ZERO
 	objet_tenu.lacher()
