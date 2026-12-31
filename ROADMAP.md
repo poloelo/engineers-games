@@ -46,7 +46,7 @@ Les ressources servent à un projet précis. Pas de tapis roulants, pas de « pr
 
 ## Passe 1 : une partie du début à la fin
 
-**[ ] 1. Réunir les branches.** Garder d'abord dans un commit tout travail en cours. La branche `boucle` existe déjà sur GitHub, créée depuis `tache-06-monde-bleu` avec ce fichier : la récupérer, y fusionner le travail local pas encore poussé s'il y en a, puis `origin/main`. Seul conflit connu : `tests/lancer_tests.gd`, garder les deux suites. Ajouter `A-JOUER.md`. Les 68 tests passent.
+**[x] 1. Réunir les branches.** Garder d'abord dans un commit tout travail en cours. La branche `boucle` existe déjà sur GitHub, créée depuis `tache-06-monde-bleu` avec ce fichier : la récupérer, y fusionner le travail local pas encore poussé s'il y en a, puis `origin/main`. Seul conflit connu : `tests/lancer_tests.gd`, garder les deux suites. Ajouter `A-JOUER.md`. Les 68 tests passent.
 
 **[ ] 2. La partie automatique.** Un robot de test joue la partie sans fenêtre, avec les mêmes actions que le joueur. Il peut sauter les longues marches. Il grandit à chaque tâche, et dit où il est resté bloqué. Viser moins de 3 minutes.
 

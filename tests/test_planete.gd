@@ -140,7 +140,7 @@ func test_jupe_couvre_les_fentes() -> bool:
 		for niveau in [2, 5, 8, 11, 13]:
 			var fin := Morceau.new(Cube.trouver(d[0], d[1], d[2], niveau))
 			fin.calculer(relief)
-			var profondeur_m := 2.0 * fin.taille_m / Morceau.COTES
+			var profondeur_m := Morceau.JUPE * fin.taille_m / Morceau.COTES
 			for c in range(1, 4 * Morceau.POINTS, 1):
 				var rang := c % Morceau.POINTS
 				if rang % 2 == 0:
@@ -151,3 +151,12 @@ func test_jupe_couvre_les_fentes() -> bool:
 					print("  niveau %d : fente de %.1f m, jupe de %.1f m" % [niveau, fente_m, profondeur_m])
 					return false
 	return true
+
+
+## Du plan de départ à la planète, et retour : à 22 km, moins d'un millimètre d'écart.
+func test_plan_de_depart_aller_retour() -> bool:
+	var d := Relief.direction(9500.0, -19800.0)
+	var est := d[0] * Relief.RAYON_M
+	var nord := (d[1] * Relief.DEPART_Z - d[2] * Relief.DEPART_Y) * Relief.RAYON_M
+	return (_proche("longueur", d[0] ** 2 + d[1] ** 2 + d[2] ** 2, 1.0, 1e-9)
+			and _proche("est", est, 9500.0, 0.001) and _proche("nord", nord, -19800.0, 0.001))

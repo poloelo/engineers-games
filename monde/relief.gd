@@ -3,6 +3,8 @@ extends RefCounted
 ## Affichage et collisions passent par altitude_m(), et par elle seule.
 ## Après création, rien ne change : plusieurs fils peuvent l'appeler en même temps.
 
+const Archipel := preload("res://monde/archipel.gd")
+
 const RAYON_M := 159155.0  # 1000 km de tour
 const RAYON_PLAT_M := 6.0  # sol plat sous l'atelier
 const RAYON_RACCORD_M := 120.0  # au-delà, le relief est entier
@@ -18,6 +20,8 @@ const COTE_TABLE := 64
 
 var altitude_depart_m := 0.0  ## Celle du relief naturel à cet endroit, gardée à plat autour.
 
+var archipel := Archipel.new()
+
 var _table := PackedFloat32Array()
 
 
@@ -29,19 +33,50 @@ func _init(graine := 8) -> void:
 	_table.resize(COTE_TABLE * COTE_TABLE * COTE_TABLE)
 	for i in _table.size():
 		_table[i] = hasard.randf_range(-1.0, 1.0)
-	altitude_depart_m = _altitude_naturelle_m(DEPART_X, DEPART_Y, DEPART_Z)
+	altitude_depart_m = Archipel.PLAINE_M
+	archipel.tracer_chemin(func(est: float, nord: float) -> float:
+		var d := direction(est, nord)
+		return _altitude_archipel_m(d[0] * RAYON_M, d[1] * RAYON_M, d[2] * RAYON_M, est, nord))
+
+
+## Direction du point (est, nord) du plan de départ. L'inverse exact du calcul de altitude_m().
+static func direction(est: float, nord: float) -> PackedFloat64Array:
+	var haut := sqrt(RAYON_M * RAYON_M - est * est - nord * nord)
+	return PackedFloat64Array([est / RAYON_M, (DEPART_Y * haut + DEPART_Z * nord) / RAYON_M,
+			(DEPART_Z * haut - DEPART_Y * nord) / RAYON_M])
 
 
 ## (x, y, z) : direction de longueur 1. L'océan est au niveau zéro, le fond est négatif.
 func altitude_m(x: float, y: float, z: float) -> float:
-	var altitude := _altitude_naturelle_m(x, y, z)
-	var ex := (x - DEPART_X) * RAYON_M
-	var ey := (y - DEPART_Y) * RAYON_M
-	var ez := (z - DEPART_Z) * RAYON_M
-	var ecart_m := sqrt(ex * ex + ey * ey + ez * ez)
+	# Plan posé au départ : est vers +X, nord vers le pôle +Y.
+	var est := x * RAYON_M
+	var nord := (y * DEPART_Z - z * DEPART_Y) * RAYON_M
+	var ecart_m := INF
+	if y * DEPART_Y + z * DEPART_Z > 0.0:
+		ecart_m = sqrt(est * est + nord * nord)
+	if ecart_m >= Archipel.RACCORD_M:
+		return _altitude_naturelle_m(x, y, z)
+	var altitude := _altitude_archipel_m(x * RAYON_M, y * RAYON_M, z * RAYON_M, est, nord)
+	if ecart_m > Archipel.RAYON_M:
+		altitude = lerpf(altitude, _altitude_naturelle_m(x, y, z), smoothstep(Archipel.RAYON_M, Archipel.RACCORD_M, ecart_m))
 	if ecart_m < RAYON_RACCORD_M:
 		altitude = lerpf(altitude_depart_m, altitude, smoothstep(RAYON_PLAT_M, RAYON_RACCORD_M, ecart_m))
 	return altitude
+
+
+func _altitude_archipel_m(px: float, py: float, pz: float, est: float, nord: float) -> float:
+	var grain := 70.0 * _bruit(px, py, pz, 1.0 / 420.0) + 30.0 * _bruit(py, pz, px, 1.0 / 130.0)
+	grain += 9.0 * _bruit(pz, px, py, 1.0 / 37.0)
+	var large := 220.0 * _bruit(py, pz, px, 1.0 / 1300.0)
+	var forme := archipel.forme_m(est, nord, grain, large)
+	if forme < -60.0:
+		return forme + 0.3 * grain
+	# Presque rien sur la plaine et la plage, beaucoup sur les pentes de la montagne.
+	var rude := smoothstep(100.0, 500.0, forme)
+	var plat := smoothstep(1.0, 20.0, forme)
+	var altitude := forme + (0.05 * plat + 0.45 * rude) * grain
+	altitude += (0.6 * plat + 2.5 * rude) * _bruit(px, py, pz, 1.0 / 17.0) + 0.12 * _bruit(py, pz, px, 1.0 / 6.0)
+	return archipel.tailler_m(est, nord, altitude)
 
 
 func _altitude_naturelle_m(x: float, y: float, z: float) -> float:

@@ -8,9 +8,15 @@ const Planete := preload("res://monde/planete.gd")
 const Morceau := preload("res://monde/morceau.gd")
 const Position := preload("res://monde/position.gd")
 const Relief := preload("res://monde/relief.gd")
+const Archipel := preload("res://monde/archipel.gd")
 
 const FINESSE := 2.5  # on découpe un morceau plus proche que tant de fois sa taille
 const FINESSE_FUSION := 2.8  # un peu plus loin, pour ne pas hésiter
+const FINESSE_REPERE := 4.0  # fois plus fin sur ce qui se voit de loin : pitons, deuxième île
+const FINESSE_SOMMET := 2.0
+const FINESSE_LARGE := 0.5  # fois moins sur la mer profonde
+const CHEMIN_PIXELS := 1024
+const TRACE_M := 11.0  # plus large que le chemin : la terre pâle déborde dans la pente, sinon le bord le cache
 const TEMPS_ENVOI_USEC := 2000  # par image, pour créer les surfaces prêtes
 const RELIEF_MAX_M := 3000.0
 const HAUTEUR_AIR_M := 12000.0  # le ciel devient noir en quelques fois cette hauteur
@@ -24,6 +30,7 @@ class Noeud:
 	var enfants: Array[Noeud] = []
 	var affiche: MeshInstance3D
 	var urgence := 0.0
+	var finesse := 1.0
 	var abandonne := false
 	var surfaces: Array = []
 
@@ -43,18 +50,23 @@ var _voulus: Array[Noeud] = []
 var _taches: Dictionary[int, Noeud] = {}
 var _taches_max := maxi(2, OS.get_processor_count() - 4)  # le reste sert au moteur
 var _mat_sol := ShaderMaterial.new()
-var _mat_mer := StandardMaterial3D.new()
+var _mat_mer := ShaderMaterial.new()
+var _reperes: Array[Dictionary] = []  ## Centre en 64 bits, rayon, finesse.
 
 
 func _ready() -> void:
 	_mat_sol.shader = preload("res://vue/planete.gdshader")
-	_mat_mer.albedo_color = Color(0.05, 0.2, 0.35)
-	_mat_mer.roughness = 0.35
+	_mat_mer.shader = preload("res://vue/mer.gdshader")
+	_peindre_chemin()
+	for p in Archipel.PITONS:
+		_ajouter_repere(p.x, p.y, 1.3 * p.w)
+	_ajouter_repere(Archipel.ILE2.x, Archipel.ILE2.y, Archipel.ILE2_RAYON_M)
+	_ajouter_repere(Archipel.SOMMET.x, Archipel.SOMMET.y, 600.0, FINESSE_SOMMET)
 	for face in 6:
 		_racines.append(Noeud.new(Vector4i(face, 0, 0, 0)))
 	soleil.global_basis = planete.repere_depart().basis * soleil.global_basis
 	planete.recentre.connect(_on_recentre)
-	_mat_sol.set_shader_parameter("centre", planete.point_de(Position.new()))
+	_suivre_origine()
 
 
 func _exit_tree() -> void:
@@ -87,7 +99,7 @@ func _parcourir(noeud: Noeud, oeil: Position) -> void:
 	var dx := oeil.x_m - c.x_m
 	var dy := oeil.y_m - c.y_m
 	var dz := oeil.z_m - c.z_m
-	var eloignement := sqrt(dx * dx + dy * dy + dz * dz) / noeud.morceau.taille_m
+	var eloignement := sqrt(dx * dx + dy * dy + dz * dz) / (noeud.morceau.taille_m * noeud.finesse)
 	if noeud.morceau.id.y < Morceau.NIVEAU_FIN and eloignement < (FINESSE if noeud.enfants.is_empty() else FINESSE_FUSION):
 		if noeud.enfants.is_empty():
 			var id := noeud.morceau.id
@@ -137,9 +149,56 @@ func _lancer() -> void:
 func _calculer(noeud: Noeud) -> void:
 	var m := noeud.morceau
 	m.calculer(planete.relief)
+	noeud.finesse = _finesse(m)
 	noeud.surfaces.append(_surface(m.sommets, m.normales, m.altitudes))
 	if not m.mer.is_empty():
 		noeud.surfaces.append(_surface(m.mer, m.normales_mer, m.altitudes))
+
+
+## Un grand morceau peut passer entre les mailles un piton de 100 m : on le découpe plus tôt.
+func _finesse(m: Morceau) -> float:
+	for repere in _reperes:
+		var p: Position = repere.position
+		var ecart := Vector3(m.centre.x_m - p.x_m, m.centre.y_m - p.y_m, m.centre.z_m - p.z_m).length()
+		if ecart < 0.75 * m.taille_m + repere.rayon_m:
+			return repere.finesse
+	return FINESSE_LARGE if m.plus_haut_m < -40.0 and m.id.y > 6 else 1.0
+
+
+func _ajouter_repere(est: float, nord: float, rayon_m: float, finesse := FINESSE_REPERE) -> void:
+	var d := Relief.direction(est, nord)
+	_reperes.append({position = Position.new(d[0] * Relief.RAYON_M, d[1] * Relief.RAYON_M, d[2] * Relief.RAYON_M), rayon_m = rayon_m, finesse = finesse})
+
+
+## Le chemin est trop étroit pour les sommets vus de loin : on le peint dans une image.
+func _peindre_chemin() -> void:
+	var chemin := planete.relief.archipel.chemin
+	var cadre := Rect2(chemin[0].x, chemin[0].y, 0.0, 0.0)
+	for p in chemin:
+		cadre = cadre.expand(Vector2(p.x, p.y))
+	var cote_m := maxf(cadre.size.x, cadre.size.y) + 60.0
+	var coin := cadre.get_center() - Vector2.ONE * 0.5 * cote_m
+	var pixel_m := cote_m / CHEMIN_PIXELS
+	var image := Image.create(CHEMIN_PIXELS, CHEMIN_PIXELS, true, Image.FORMAT_R8)
+	for i in chemin.size() - 1:
+		var a := Vector2(chemin[i].x, chemin[i].y)
+		var b := Vector2(chemin[i + 1].x, chemin[i + 1].y)
+		var debut := Vector2i(((a.min(b) - coin) / pixel_m).floor()) - Vector2i.ONE * 8
+		var fin := Vector2i(((a.max(b) - coin) / pixel_m).ceil()) + Vector2i.ONE * 8
+		for y in range(debut.y, fin.y + 1):
+			for x in range(debut.x, fin.x + 1):
+				var q := coin + (Vector2(x, y) + Vector2(0.5, 0.5)) * pixel_m
+				var ecart := q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b))
+				var force := 1.0 - smoothstep(Archipel.CHEMIN_LARGE_M - 1.0, TRACE_M, ecart)
+				if force > image.get_pixel(x, y).r:
+					image.set_pixel(x, y, Color(force, 0.0, 0.0))
+	image.generate_mipmaps()
+	_mat_sol.set_shader_parameter("chemin", ImageTexture.create_from_image(image))
+	_mat_sol.set_shader_parameter("chemin_coin", coin)
+	_mat_sol.set_shader_parameter("chemin_cote_m", cote_m)
+	var base := planete.repere_depart().basis
+	_mat_sol.set_shader_parameter("est", base.x)
+	_mat_sol.set_shader_parameter("nord", -base.z)
 
 
 func _surface(sommets: PackedVector3Array, normales: PackedVector3Array, altitudes: PackedVector2Array) -> Array:
@@ -178,9 +237,14 @@ func _recevoir() -> void:
 
 
 func _on_recentre(_decalage: Vector3) -> void:
-	_mat_sol.set_shader_parameter("centre", planete.point_de(Position.new()))
+	_suivre_origine()
 	for racine in _racines:
 		_replacer(racine)
+
+
+func _suivre_origine() -> void:
+	_mat_sol.set_shader_parameter("centre", planete.point_de(Position.new()))
+	_mat_sol.set_shader_parameter("depart", planete.repere_depart().origin)
 
 
 func _replacer(noeud: Noeud) -> void:
