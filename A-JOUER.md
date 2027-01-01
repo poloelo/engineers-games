@@ -14,14 +14,14 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Clic gauche, mains vides | ramasser, poser, donner à ce qu'on regarde |
 | 1, 2, molette | hache, pioche, mains |
 | Clic gauche, outil en main | tenir pour lever, lâcher pour frapper. Plus on lève, plus ça tape |
-| E | prendre un outil, saisir ou lâcher un rondin ou un morceau de roche, vider le sac sur un plateau ; se servir de ce qu'on regarde : fourneau, machine (allumer, puis lancer le volant), brouette, cale, bateau, tour, forge |
+| E | prendre un outil, saisir ou lâcher un rondin ou un morceau de roche, vider le sac sur un plateau ; se servir de ce qu'on regarde : machine (allumer, puis lancer le volant), cale, bateau, tour, forge |
 | Maj + E | éteindre la machine |
 | Tab | monde bleu : régler sa machine |
 | Dans le monde bleu | Clic sur un levier ou un interrupteur : le manœuvrer. Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
-| B puis clic | poser sa machine dehors ou dans le bateau |
-| X | démonter la machine regardée, tout est rendu |
+| B puis clic | poser sa machine dehors ou dans le bateau. Dehors, elle prend ce qui traîne à moins de 15 m, et le sac |
+| X | démonter la machine regardée, tout est rendu, par terre ou au dépôt de la plage |
 | T maintenu | le temps des machines, de la mine et du bateau passe plus vite |
-| H | rentrer à l'atelier si on est coincé |
+| H | rentrer au départ si on est coincé |
 | Échap | menu. La partie se garde seule |
 | À la forge, souris | cliquer un poste y porte la plaque, clic droit : du feu à l'enclume et retour |
 
@@ -45,7 +45,7 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 
 - Aller : cliquer sur la carte, ou choisir un biome, une autre planète ou un lieu. Le même bouton encore : le suivant.
 - Monde : changer de graine ou de curseurs en restant sur place, régler l'heure et la vitesse du temps. L'essai va dans une partie à part.
-- Moi : voler, voir son personnage, se donner des objets, la hache et la pioche, poser un filon ou un arbre devant soi, remplir les dépôts.
+- Moi : voler, voir son personnage, se donner des objets, la hache et la pioche, poser un filon ou un arbre devant soi, remplir le dépôt de la plage.
 - Mesures : images par seconde, accrocs, temps de chargement. « Copier cet endroit » donne une ligne à coller dans le chat ou dans la case en dessous : elle ramène au même point du même monde.
 
 ## La forge
@@ -66,9 +66,9 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 « Nouvelle partie » ouvre les réglages du monde : une graine (un nombre ou un mot) et cinq curseurs, relief, densité, taille des biomes, étrangeté, danger. En dessous, une section par planète : taille, gravité, relief, et la brume de la toxique. La même graine avec les mêmes curseurs redonne le même monde.
 
 - La première planète est surtout faite de milieux classiques : prairie, forêt, désert rouge à canyons, montagnes et neige, côtes, un peu de marais. Sur l'île, la prairie couvre plus de la moitié des terres. Les milieux bizarres (jardins suspendus, champignons géants, sel, sources chaudes, corail sec) sont de petites poches, environ 1 % de l'île chacun, pas tous présents dans chaque monde. Le curseur étrangeté règle leur nombre et leur taille. Des chaînes de collines et de falaises enferment des plaines.
-- Trois autres planètes, visibles au nord-ouest dans le ciel de l'atelier : feu (1 800 km, mers de lave, volcans avec leur lac), toxique (3 000 km, brume, marais acides, champignons géants) et glace (1 000 km, petite, gravité six fois plus faible, montagnes de plusieurs kilomètres). On y va avec F4, en visant la planète et en gardant W ; Maj va cinq fois plus vite. Sans Maj, compter une minute environ. La vitesse baisse toute seule à l'approche, puis F4 pour se poser. La partie se sauvegarde aussi là-bas, et H ramène à l'atelier.
+- Trois autres planètes, visibles au nord-ouest dans le ciel du départ : feu (1 800 km, mers de lave, volcans avec leur lac), toxique (3 000 km, brume, marais acides, champignons géants) et glace (1 000 km, petite, gravité six fois plus faible, montagnes de plusieurs kilomètres). On y va avec F4, en visant la planète et en gardant W ; Maj va cinq fois plus vite. Sans Maj, compter une minute environ. La vitesse baisse toute seule à l'approche, puis F4 pour se poser. La partie se sauvegarde aussi là-bas, et H ramène au départ.
 - Trois étages : des grottes à filon de cuivre dans les parois, le sol, et des jardins portés par des plantes-ballons, reliés aux tours par des ponts.
-- Les rivières suivent la pente jusqu'à la mer. Elles se passent à gué, et le seau s'y remplit.
+- Les rivières suivent la pente jusqu'à la mer. Elles se passent à gué. Le seau s'y remplit, comme dans la mer et dans le creux de la mine.
 - Espace : sauter. Le chapeau d'un champignon fait rebondir, un peu moins haut à chaque fois.
 - Les tours rocheuses se montent par une rampe qui tourne autour. Les tests vérifient sur quatre mondes que sommets, tours, grottes et cœurs des milieux se rejoignent à pied.
 - Les modèles de `monde/modeles/` et les textures de `vue/textures/` sont provisoires, faits par `outils/modeles.py`. Un fichier du même nom les remplace.
@@ -76,9 +76,9 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 
 ## Finir la partie
 
-1. Autour de l'atelier, porter du bois, des pierres et du cuivre sur les trois plateaux.
-2. Tab : régler la machine. Tab encore, puis B près de la mine (la butte grise avec une rampe, à l'ouest). Les jauges disent ce qui manque.
-3. Donner à la machine une bûche et deux seaux d'eau du bassin. E pour allumer, attendre la pression, E pour lancer.
+1. Prendre la hache et la pioche. Abattre un arbre, le débiter, casser un bloc de roche et un bloc taché de vert, et amener les morceaux près de la mine (la butte grise avec une rampe, à l'ouest).
+2. Tab : régler la machine. Tab encore, puis B au milieu des morceaux. Les jauges disent ce qui manque. Il faut environ 100 kg de pierre, 15 kg de bois et 5 kg de cuivre.
+3. Donner à la machine un rondin et deux seaux d'eau. Les seaux sont au pied de la rampe, l'eau est dans la mine. E pour allumer, attendre la pression, E pour lancer.
 4. À moins de 9 m de la roue de la pompe, une courroie se met seule. Quand l'eau a baissé, traverser le couloir et prendre le cuivre.
 5. Suivre la lumière rose, jusqu'à la plage (environ 2,6 km). Construire le bateau sur la cale avec E : 20 bûches et 20 kg de cuivre.
 6. Poser une machine dans le bateau (B en le regardant), la charger, la lancer, monter avec E.
@@ -86,7 +86,7 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 
 ## À essayer
 
-- Prendre la hache et la pioche posées devant l'atelier. Entailler un arbre d'un côté : il tombe de ce côté-là.
+- Prendre la hache et la pioche posées devant soi au réveil. Entailler un arbre d'un côté : il tombe de ce côté-là.
 - Abattre un arbre en haut d'une pente, puis le débiter là où il s'arrête.
 - Saisir un tronc trop lourd par un bout : il se traîne. Coupé plus court, il se porte.
 - Frapper un bloc dans ses fentes sombres, puis n'importe où : les fentes demandent bien moins de coups.
@@ -102,12 +102,15 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 - La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, son treuil, sa lampe, son marteau ni sa chute d'eau. Les freins, les ressorts, les balanciers et l'électricité restent aussi dans le bleu. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
 - Ce qui tourne lourd se paie en pierre, ce qui tient la pression en cuivre, le reste en bois.
 - Dehors, le bois et l'eau descendent seuls dans la machine. Sans eau, le foyer se ferme : elle n'éclate pas à sec.
-- Un arbre donne son propre poids de bois, moins les copeaux. Une charge ralentit, la brouette porte 150 kg.
+- Un arbre donne son propre poids de bois, moins les copeaux. Une charge ralentit.
 - La hache et la pioche sont données toutes faites. Les assembler, tête et manche, viendra après.
 - Deux bras soulèvent 49 kg. Au-delà, on traîne ou on fait rouler.
-- Le sol ne se creuse pas : on casse des blocs posés dessus. Neuf blocs sont placés près de l'atelier, d'autres remplacent des rochers de la prairie.
+- Le sol ne se creuse pas : on casse des blocs posés dessus. Neuf blocs sont placés près du départ, d'autres remplacent des rochers de la prairie.
 - Un tronc en mouvement traverse le joueur sans lui faire mal. Immobile et lourd, il redevient solide : on peut monter dessus.
-- Il y a deux dépôts, un à l'atelier et un sur la plage. Ils ne partagent rien.
+- Le départ est vidé de ses vieux objets : table, fourneau, casserole, pierres, fontaine, plateaux, bassin, brouette, et les pierres et le cuivre semés par terre. Il reste la forge, la mine, les outils, les arbres et les blocs.
+- Plus de dépôt au départ : une machine se bâtit avec ce qui traîne autour d'elle, au kilo près. Compte ce que deux bras soulèvent, ou qui ne se casse plus. Ce qui reste d'un morceau entamé est posé à côté.
+- Le seul dépôt est celui de la plage, pour le bateau. Mine, cale, bateau et tour n'ont pas été touchés, sauf le bassin de la plage : on puise dans la mer.
+- Une partie commencée avant ce nettoyage perd ce qu'il y avait sur les plateaux du départ et dans la brouette. Mieux vaut en commencer une neuve.
 - La mine est une butte posée sur le terrain, pour ne pas creuser l'île.
 - Un filon de surface donne environ 60 kg de cuivre : avec la pioche, la mine et les grottes ne sont plus obligatoires pour le bateau.
 - Le bateau jette l'ancre quand on descend. Rien ne se perd en mer : tout revient sur la plage.
@@ -130,6 +133,8 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 - Dans de rares mondes, la rampe d'une tour est trop étroite pour monter (une tour sur douze mondes essayés).
 - La fluidité sur une vraie carte graphique n'a pas été mesurée (1 à 2,5 millions de triangles, 600 à 1000 appels de dessin par image).
 - Allumée, la machine d'exemple met 3 min 20 à monter en pression (50 s avec T), et rien ne dit d'attendre.
+- La casserole était la première leçon sur la vapeur. Plus rien ne la remplace dehors.
+- Sans brouette, tout se porte par 49 kg au plus. La première machine demande plusieurs allers-retours.
 - La marche jusqu'à la plage est longue et vide, environ 7 minutes en courant.
 - Rien n'explique la cale ou B : c'est peut-être trop caché.
 - Ce qu'on pose ne roule pas et ne s'empile pas. La mer n'a pas de vagues.
@@ -141,7 +146,7 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 ## Questions
 
 0. Abattre et casser : est-ce amusant en soi ? Trop de coups, pas assez ? Le bruit est-il juste ?
-1. La marche vers la plage : garder, ou rapprocher la mine et l'atelier ?
+1. La marche vers la plage : garder, ou rapprocher la mine et le départ ?
 2. Devine-t-on seul qu'il faut une machine devant la mine ?
 3. Les attentes (chauffer, pomper, traverser) sont-elles agréables avec T, ou trop longues ?
 4. Le bateau est-il plaisant à barrer ?

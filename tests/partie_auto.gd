@@ -14,9 +14,11 @@ const Preferences := preload("res://monde/preferences.gd")
 const Formes := preload("res://monde/formes.gd")
 const Recolte := preload("res://monde/recolte.gd")
 const Bois := preload("res://monde/bois.gd")
+const Bloc := preload("res://monde/bloc.gd")
 const Arbres := preload("res://monde/arbres.gd")
 
 const PORTABLE_KG := 46.0
+const CHANTIER := Vector2(-19.0, -1.4)  # où la première machine se pose
 const REGLAGES := ["départ", "feu fort", "gros cylindre"]
 
 var scene: Node
@@ -173,8 +175,8 @@ func _dire(nom: String) -> void:
 
 # --- Les tâches ---
 
-func _ramasser(quoi: String, depot: int, kg: float, role := "objet") -> void:
-	var d := jeu.depots[depot]
+func _ramasser(quoi: String, kg: float) -> void:
+	var d := jeu.depots[0]
 	while d.stock[quoi] < kg:
 		var proche: Dictionary = {}
 		var distance := 200.0
@@ -186,11 +188,11 @@ func _ramasser(quoi: String, depot: int, kg: float, role := "objet") -> void:
 				distance = e
 				proche = p
 		if proche.is_empty() and quoi == "bois":
-			await _couper(d)
+			await _couper(Vector2(d.est, d.nord), _au_depot)
 			continue
 		await _verifier(not proche.is_empty(), "plus de %s" % quoi)
 		await _prendre(proche)
-		await _deposer(depot)
+		await _deposer()
 
 
 func _prendre(p: Dictionary) -> void:
@@ -199,23 +201,117 @@ func _prendre(p: Dictionary) -> void:
 	await _verifier(jeu.porte.get("quoi", "") == p.quoi, "impossible de ramasser %s" % p.quoi)
 
 
-func _deposer(depot: int) -> void:
-	var d := jeu.depots[depot]
+func _deposer() -> void:
+	var d := jeu.depots[0]
 	await _aller(jeu.point(d.est, d.nord - 2.0, jeu.sol_m(d.est, d.nord - 2.0)))
 	await _cliquer()
 	await _verifier(jeu.porte.is_empty(), "impossible de poser")
 
 
-## Un arbre : la hache, la chute, le débit en morceaux qu'on peut porter, puis le dépôt.
-func _couper(d: Dictionary) -> void:
-	if "hache" not in recolte.possedes:
-		await _aller(recolte.outils_poses.hache.global_position + joueur.up_direction * 0.5)
+func _outil(nom: String) -> void:
+	if nom not in recolte.possedes:
+		await _aller(recolte.outils_poses[nom].global_position + joueur.up_direction * 0.5)
 		recolte.utiliser()
-		await _verifier("hache" in recolte.possedes, "impossible de prendre la hache")
+		await _verifier(nom in recolte.possedes, "impossible de prendre la %s" % nom)
+	recolte.choisir(nom)
+
+
+## Ce que le chantier demande, amené autour de lui : rondins, morceaux de roche et de cuivre.
+func _amasser(cout: Dictionary) -> void:
+	for quoi: String in cout:
+		for essai in 40:
+			if jeu.matieres_autour(CHANTIER.x, CHANTIER.y)[quoi] >= cout[quoi]:
+				break
+			if quoi == "bois":
+				await _couper(Vector2.ZERO, _au_chantier)
+			else:
+				await _casser(quoi, cout[quoi] - jeu.matieres_autour(CHANTIER.x, CHANTIER.y)[quoi], essai)
+		await _verifier(jeu.matieres_autour(CHANTIER.x, CHANTIER.y)[quoi] >= cout[quoi], "pas assez de %s" % quoi)
+
+
+## Un bloc : la pioche dans ses fentes, jusqu'à en détacher assez, puis le chantier.
+func _casser(quoi: String, kg: float, tour: int) -> void:
+	await _outil("pioche")
+	var blocs := recolte.vivants.filter(func(v: RigidBody3D) -> bool: return v is Bloc and v.ancre and Recolte._matieres_kg(v)[quoi] > 5.0)
+	await _verifier(not blocs.is_empty(), "plus de bloc de %s" % quoi)
+	var avant := recolte.vivants.duplicate()
+	var bloc: Bloc = blocs[tour % blocs.size()]  # coincé devant l'un, il passe au suivant
+	var libres := func() -> Array: return recolte.vivants.filter(func(v: RigidBody3D) -> bool:
+		return v is Bloc and v not in avant and not v.ancre and v.mass < PORTABLE_KG and Recolte._matieres_kg(v)[quoi] > 0.0)
+	var poids := func() -> float: return libres.call().reduce(func(a: float, v: RigidBody3D) -> float: return a + Recolte._matieres_kg(v)[quoi], 0.0)
+	var coups := 0
+	while poids.call() < kg and coups < 20 and is_instance_valid(bloc) and not bloc.is_queued_for_deletion():
+		# La fente qui tient encore la mieux en vue, autour d'un morceau de la bonne matière.
+		var milieu := jeu.reperer(bloc.global_transform * bloc.center_of_mass)
+		var ou := Vector2(milieu.x, milieu.y) + Vector2.from_angle(tour * 2.4) * 1.9
+		jeu.teleporter(ou.x, ou.y, jeu.sol_m(ou.x, ou.y) + 0.9)
+		await _attendre(3)
+		var oeil := joueur.oeil().origin
+		var vise := Vector3.INF
+		var mieux := 0.12
+		for n in bloc.sim.joints.size():
+			var fente: Dictionary = bloc.sim.joints[n]
+			var utile := [fente.a, fente.b].any(func(m: int) -> bool: return m >= 0 and m in bloc.sim.presents and bloc.sim.morceaux[m].matiere == ["pierre", "cuivre"].find(quoi))
+			if not bloc.sim.tient(n):
+				continue
+			for p: Vector3 in fente.points:
+				var loin := bloc.global_transform * p - oeil
+				var touche := jeu._toucher(oeil, loin * 1.1)
+				var ecart: float = touche.position.distance_to(oeil + loin) + (0.0 if utile else 0.06) if touche and touche.collider == bloc else INF
+				if ecart < mieux:
+					mieux = ecart
+					vise = oeil + loin
+		if not vise.is_finite():
+			break
+		_regarder(vise)
+		coups += 1
+		await _coup()
+	await _attendre(60)
+	print("         %s : %.0f kg en %d coups de pioche" % [quoi, poids.call(), coups])
+	for v: Bloc in libres.call():
+		await _porter(v, _au_chantier)
+	recolte.choisir("")
+
+
+## Il saute avec ce qu'il tient : c'est la marche qu'il ne fait pas.
+func _porter(v: RigidBody3D, livrer: Callable) -> void:
+	await _aller(v.global_transform * v.center_of_mass, 1.0)
+	var avant_kg := recolte.sac_kg()
+	recolte.saisir(v, v.global_transform * v.center_of_mass)
+	if recolte.sac_kg() > avant_kg:
+		return  # un petit morceau, dans le sac
+	await _verifier(recolte.tenu == v, "impossible de saisir un morceau")
+	recolte.lacher()
+	await livrer.call(v)
+
+
+func _tenir_la(v: RigidBody3D) -> void:
+	v.global_position += joueur.oeil().origin - joueur.oeil().basis.z * 1.4 - v.global_transform * v.center_of_mass
+	recolte.saisir(v, v.global_transform * v.center_of_mass)
+	await _attendre(1)
+
+
+func _au_chantier(v: RigidBody3D) -> void:
+	await _aller(jeu.point(CHANTIER.x, CHANTIER.y, jeu.sol_m(CHANTIER.x, CHANTIER.y)), 3.0)
+	await _tenir_la(v)
+	recolte.lacher()
+	await _attendre(30)
+
+
+func _au_depot(v: RigidBody3D) -> void:
+	var avant_kg: float = jeu.depots[0].stock.bois
+	await _aller(jeu.depots[0].tas.bois.global_position, 1.8)
+	await _tenir_la(v)
+	recolte.appuyer()
+	await _verifier(jeu.depots[0].stock.bois > avant_kg + 1.0, "le rondin n'entre pas au dépôt")
+
+
+## Un arbre : la hache, la chute, le débit en morceaux qu'on peut porter, puis la livraison.
+func _couper(centre: Vector2, livrer: Callable) -> void:
+	await _outil("hache")
 	for a in jeu.arbres:
-		if not a.noeud or Vector2(a.est - d.est, a.nord - d.nord).length() > 70.0:
+		if not a.noeud or Vector2(a.est, a.nord).distance_to(centre) > 70.0:
 			continue
-		recolte.choisir("hache")
 		var avant := recolte.vivants.duplicate()
 		# Le tronc n'est pas droit : viser son axe à un mètre, pas l'aplomb du pied.
 		var axe := Arbres.tronc("prairie_arbre_b", a.noeud.get_child(1).scale.x).axe_en(1.0)
@@ -223,7 +319,7 @@ func _couper(d: Dictionary) -> void:
 		await _aller(jeu.point(vise.x, vise.y, vise.z), 1.6)
 		for i in 40:
 			_regarder(jeu.point(vise.x, vise.y, vise.z))
-			await _coup_de_hache()
+			await _coup()
 			if recolte.vivants.size() > avant.size() + 1:
 				break
 		var bois := func() -> Array: return recolte.vivants.filter(func(v: RigidBody3D) -> bool: return v is Bois and not v.ancre and v not in avant)
@@ -242,74 +338,84 @@ func _couper(d: Dictionary) -> void:
 			await _aller(ou.call(), 1.0)
 			for i in 20:
 				_regarder(ou.call())
-				await _coup_de_hache()
+				await _coup()
 				if recolte.vivants.size() > nb:
 					break
 			await _verifier(recolte.vivants.size() > nb, "le tronc ne se débite pas")
 			await _attendre(60)
 		for b: Bois in bois.call():
-			await _aller(b.global_transform * b.center_of_mass, 1.0)
-			recolte.utiliser()
-			await _verifier(recolte.tenu != null, "impossible de saisir un rondin")
-			var tenu: RigidBody3D = recolte.tenu
-			var avant_kg: float = d.stock.bois
-			recolte.lacher()
-			# Il saute avec son rondin : c'est la marche qu'il ne fait pas.
-			await _aller(d.tas.bois.global_position, 1.8)
-			tenu.global_position += joueur.oeil().origin - joueur.oeil().basis.z * 1.4 - tenu.global_transform * tenu.center_of_mass
-			recolte.saisir(tenu, tenu.global_transform * tenu.center_of_mass)
-			await _attendre(1)
-			recolte.appuyer()
-			await _verifier(d.stock.bois > avant_kg + 1.0, "le rondin n'entre pas au dépôt")
+			await _porter(b, livrer)
 		recolte.choisir("")
 		return
 	await _bloque("plus d'arbres")
 
 
-func _coup_de_hache() -> void:
+func _coup() -> void:
 	recolte.appuyer()
 	await _attendre(26)
 	recolte.relacher()
 	await _attendre(26)
 
 
-func _apporter_eau(cible: Callable, seaux: int) -> void:
+## Devant une eau où plonger le seau : le creux de la mine, ou le bord de la mer.
+func _au_bord_de_l_eau(mer: bool) -> void:
+	if not mer:
+		joueur.velocity = Vector3.ZERO
+		joueur.global_position = jeu.mine.global_transform * Vector3(0.0, Mine.SEUIL_M + 0.9, -5.6)
+		await _attendre(2)
+		_regarder(jeu.mine.global_transform * Vector3(0.0, 1.0, -7.1))
+		await _attendre(1)
+		return
+	var ou := jeu.archipel().cale
+	while jeu.sol_m(ou.x, ou.y) > -0.5:
+		ou += jeu.archipel().rivage * 0.5
+	await _aller(jeu.point(ou.x, ou.y, jeu.sol_m(ou.x, ou.y)))
+
+
+func _apporter_eau(cible: Callable, seaux: int, mer := false) -> void:
 	for i in seaux:
 		var seau: Dictionary = {}
-		var bassin: Node3D = null
 		for p in jeu.poses:
 			if p.quoi == "seau" and (seau.is_empty() or _loin(p.noeud, cible.call()) < _loin(seau.noeud, cible.call())):
 				seau = p
-		for n: Node3D in jeu._ancres:
-			if n.get_meta("role", "") == "bassin" and (bassin == null or _loin(n, cible.call()) < _loin(bassin, cible.call())):
-				bassin = n
 		await _prendre(seau)
-		await _aller(bassin.global_position + joueur.up_direction * 0.4, 1.8)
+		await _au_bord_de_l_eau(mer)
 		await _cliquer()
 		await _verifier(jeu.porte.eau_kg > 9.0, "le seau ne se remplit pas")
 		await _aller_machine(cible.call())
 		await _cliquer()
 		await _verifier(jeu.porte.eau_kg < 1.0, "l'eau n'entre pas dans la machine")
-		var b := jeu.reperer(bassin.global_position)
-		await _aller(jeu.point(b.x + 2.5, b.y, b.z))
+		await _aller(jeu.point(seau.est, seau.nord, seau.alt))
 		await _cliquer()
+		await _verifier(jeu.porte.is_empty(), "le seau ne se pose pas")
 
 
 func _loin(noeud: Node3D, m: Node3D) -> float:
 	return noeud.global_position.distance_to(m.global_position)
 
 
-func _apporter_bois(cible: Callable, depot: int, buches: int) -> void:
-	for i in buches:
-		await _ramasser("bois", depot, 10.0)
-		await _prendre_au_tas("bois", depot)
-		await _aller_machine(cible.call())
-		await _cliquer()
-		await _verifier(jeu.porte.is_empty(), "le bois n'entre pas dans la machine")
+func _apporter_bois(cible: Callable) -> void:
+	await _ramasser("bois", 10.0)
+	await _prendre_au_tas("bois")
+	await _aller_machine(cible.call())
+	await _cliquer()
+	await _verifier(jeu.porte.is_empty(), "le bois n'entre pas dans la machine")
 
 
-func _prendre_au_tas(quoi: String, depot: int) -> void:
-	var tas: Node3D = jeu.depots[depot].tas[quoi]
+## Un rondin entier dans le foyer, coupé exprès s'il n'en traîne plus.
+func _apporter_rondin(cible: Callable) -> void:
+	var rondins := func() -> Array: return recolte.vivants.filter(func(v: RigidBody3D) -> bool: return v is Bois and not v.ancre and v.mass < PORTABLE_KG and _loin(v, cible.call()) < 20.0)
+	if rondins.call().is_empty():
+		await _couper(Vector2.ZERO, _au_chantier)
+	var v: RigidBody3D = rondins.call()[0]
+	await _aller_machine(cible.call())
+	await _tenir_la(v)
+	recolte.appuyer()
+	await _verifier(cible.call().posee.bois_kg > 1.0, "le rondin n'entre pas dans la machine")
+
+
+func _prendre_au_tas(quoi: String) -> void:
+	var tas: Node3D = jeu.depots[0].tas[quoi]
 	await _aller(tas.global_position + joueur.up_direction * 0.05)
 	await _cliquer()
 	await _verifier(jeu.porte.get("quoi", "") == quoi, "impossible de prendre au tas")
@@ -371,26 +477,27 @@ func _jouer() -> void:
 	await _verifier(jeu.en_cours and not paused, "la partie ne commence pas")
 	_dire("réveil")
 	await _photo("01_reveil")
-	await _casserole()
 
 	_dire("ramasser")
 	await _regler()
 	var cout := MachinePosee.cout_kg(jeu.plan_voulu())
-	for quoi: String in cout:
-		await _ramasser(quoi, 0, cout[quoi])
-	await _photo("03_depot")
-	await _brouette()
+	await _amasser(cout)
+	await _photo("03_chantier")
 
 	_dire("poser la machine")
 	jeu.teleporter(-19.0, -4.0, jeu.sol_m(-19.0, -4.0) + 0.9)
 	_regarder(jeu.point(-19.0, 3.0, 30.8))
+	var autour := jeu.matieres_autour(CHANTIER.x, CHANTIER.y)
 	await _taper(KEY_B)
 	await _photo("04_fantome")
 	await _cliquer()
 	await _verifier(jeu.machines.size() == 1, "la machine ne se pose pas")
+	var apres := jeu.matieres_autour(CHANTIER.x, CHANTIER.y)
+	for quoi: String in cout:
+		await _verifier(absf(autour[quoi] - cout[quoi] - apres[quoi]) < 1e-4, "la machine n'a pas coûté le juste poids de %s" % quoi)
 	await _verifier(jeu.machine_de_la_pompe() != null, "la machine est trop loin de la pompe")
 	var a_la_mine := func() -> Node3D: return jeu.machines[0]
-	await _apporter_bois(a_la_mine, 0, 1)
+	await _apporter_rondin(a_la_mine)
 	await _apporter_eau(a_la_mine, 2)
 	await _demarrer(a_la_mine)
 	await _photo("05_machine")
@@ -424,11 +531,11 @@ func _finir(cout: Dictionary) -> void:
 		await _attendre(1)
 		await _cliquer()
 		await _verifier(jeu.porte.get("quoi", "") == "cuivre", "la pépite ne se prend pas")
-		await _deposer(1)
+		await _deposer()
 	await _aller_machine(jeu.machines[0])
-	var stock_avant: float = jeu.depots[0].stock.pierre
+	var avant_kg: float = jeu.matieres_autour(CHANTIER.x, CHANTIER.y).pierre
 	await _taper(KEY_X)
-	await _verifier(jeu.machines.is_empty() and is_equal_approx(jeu.depots[0].stock.pierre, stock_avant + cout.pierre), "le démontage ne rend pas tout")
+	await _verifier(jeu.machines.is_empty() and absf(jeu.matieres_autour(CHANTIER.x, CHANTIER.y).pierre - avant_kg - cout.pierre) < 1e-4, "le démontage ne rend pas tout")
 
 	await _prendre_la_mer(cout)
 
@@ -437,20 +544,20 @@ func _prendre_la_mer(cout: Dictionary) -> void:
 	var bateau_cout: Dictionary = Bateau.COUT
 	_dire("construire le bateau")
 	for quoi: String in bateau_cout:
-		await _ramasser(quoi, 1, bateau_cout[quoi])
+		await _ramasser(quoi, bateau_cout[quoi])
 	await _aller(jeu._cale.global_position + joueur.up_direction * 0.3, 2.2)
 	await _photo("07_cale")
 	await _taper(KEY_E)
 	await _verifier(jeu.bateau != null, "le bateau ne se construit pas")
 	for quoi: String in cout:
-		await _ramasser(quoi, 1, cout[quoi])
+		await _ramasser(quoi, cout[quoi])
 	await _pres_du_bateau()
 	await _taper(KEY_B)
 	await _cliquer()
 	await _verifier(jeu.bateau.machine != null, "la machine ne va pas dans le bateau")
 	var a_bord := func() -> Node3D: return jeu.bateau.machine
-	await _apporter_bois(a_bord, 1, 1)
-	await _apporter_eau(a_bord, 2)
+	await _apporter_bois(a_bord)
+	await _apporter_eau(a_bord, 2, true)
 	await _demarrer(a_bord)
 	await _photo("08_bateau")
 
@@ -526,38 +633,6 @@ func _pres_du_bateau() -> void:
 	await _attendre(1)
 
 
-## Le feu, l'eau qui bout, le couvercle qui se soulève.
-func _casserole() -> void:
-	_dire("faire bouillir la casserole")
-	var casserole: Node3D = scene.get_node("Atelier/Casserole")
-	var couvercle: Node3D = scene.get_node("Atelier/Couvercle")
-	couvercle.global_transform = casserole.global_transform.translated_local(Vector3(0.0, 0.111, 0.0))
-	await _attendre(60)
-	await _aller(casserole.global_position)
-	_regarder(jeu.point(0.0, 60.0, 33.0))
-	await _taper(KEY_E)
-	await _verifier(scene.get_node("Atelier/Feu").sim.allume, "le fourneau ne s'allume pas")
-	await _jusqu_a(func() -> bool: return casserole.sim_couvercle.hauteur_m > 0.0002 or not casserole.couvercle_pose, 180.0, "le couvercle ne bouge pas")
-	await _taper(KEY_E)
-
-
-## La brouette porte du lourd, et se vide au dépôt.
-func _brouette() -> void:
-	var b := jeu.brouette
-	var pierre: Dictionary = jeu.poses.filter(func(o: Dictionary) -> bool: return o.quoi == "pierre")[0]
-	await _prendre(pierre)
-	await _aller(b.noeud.global_position + joueur.up_direction * 0.5)
-	await _cliquer()
-	await _verifier(b.contenu.size() == 1, "la pierre ne va pas dans la brouette")
-	await _taper(KEY_E)
-	await _verifier(jeu.pousse_brouette, "la brouette ne se prend pas")
-	var avant: float = jeu.depots[0].stock.pierre
-	jeu.teleporter(jeu.depots[0].est + 6.0, jeu.depots[0].nord + 2.0, 30.9)
-	await _attendre(5)
-	await _taper(KEY_E)
-	await _verifier(not jeu.pousse_brouette and jeu.depots[0].stock.pierre > avant, "la brouette ne se vide pas au dépôt")
-
-
 ## Marche tout droit dans la mine, depuis l'entrée. Vrai si on arrive dans la salle.
 func _traverser() -> bool:
 	var m := jeu.mine
@@ -596,7 +671,7 @@ func _continuer_apres() -> void:
 	await _attendre(60)
 	await _taper(KEY_H)
 	await _attendre(30)
-	await _verifier(jeu.reperer(joueur.global_position).length() < 60.0 and jeu.en_cours, "impossible de rentrer à l'atelier")
+	await _verifier(jeu.reperer(joueur.global_position).length() < 60.0 and jeu.en_cours, "impossible de rentrer au départ")
 	await _photo("12_apres")
 	jeu.sauvegarder()
 	await _verifier(jeu.charger() and jeu.lumiere_allumee and jeu.bateau != null, "la fin n'est pas gardée")

@@ -238,7 +238,7 @@ func _dessiner() -> void:
 		stock = jeu.depot_payeur().get("stock", {})
 	elif jeu.en_cours and not jeu.bateau and jeu.role_vise() == "cale":
 		cout = Bateau.COUT
-		stock = jeu.depots[1].stock
+		stock = jeu.depots[0].stock
 	var x := 0.5 * taille.x - 30.0 * cout.size()
 	for quoi: String in cout:
 		var part := clampf(stock.get(quoi, 0.0) / maxf(0.01, cout[quoi]), 0.0, 1.0)

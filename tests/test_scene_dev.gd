@@ -103,7 +103,7 @@ func test_essai_a_part(p_arbre: SceneTree) -> bool:
 	var apres: Dictionary = outils.ou_suis_je()
 	var ok: bool = jeu.planete.relief.reglages.graine == 21 and absf(avant.est - apres.est) < 0.1 and absf(avant.nord - apres.nord) < 0.1
 	var gardee: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(fichier))
-	ok = gardee.monde.graine == 8.0 and gardee.personnage.nom == "Ada" and gardee.depots.atelier.bois == 1000.0 and ok
+	ok = gardee.monde.graine == 8.0 and gardee.personnage.nom == "Ada" and gardee.depots.plage.bois == 1000.0 and ok
 	ok = jeu.fichier != fichier and jeu.personnage.nom == "Ada" and scene.get_node("Menu").parties.lister().size() == 2 and ok
 	_fermer()
 	return ok
@@ -119,7 +119,7 @@ func test_copier_coller_un_endroit(p_arbre: SceneTree) -> bool:
 	var texte: String = outils.copier_endroit({"images_s": 60})
 	var avant: Dictionary = outils.ou_suis_je()
 	outils.refaire(jeu.Reglages.lire({"graine": 21}))
-	outils.aller_lieu("Atelier")
+	outils.aller_lieu("Départ")
 	outils.coller_endroit("voilà : " + texte)
 	var apres: Dictionary = outils.ou_suis_je()
 	var ecart_m := Vector3(avant.est - apres.est, avant.nord - apres.nord, avant.alt - apres.alt).length()
@@ -178,14 +178,14 @@ func test_aller_sur_les_planetes(p_arbre: SceneTree) -> bool:
 		var origine: RefCounted = jeu.planete.position_de(la)
 		var regard: Vector3 = -jeu.joueur.global_basis.z
 		var texte: String = outils.copier_endroit()
-		outils.aller_lieu("Atelier")
+		outils.aller_lieu("Départ")
 		ok = jeu.planete.ici == 0 and ok
 		ok = not outils.coller_endroit(texte).is_empty() and ok
 		var ecart_m: float = la.distance_to(jeu.planete.point_de(origine) - jeu.planete.point_de(jeu.planete.position_de(jeu.joueur.global_position)) + la)
 		var tourne: float = regard.angle_to(-jeu.joueur.global_basis.z)
 		print("  écart au retour : %.1f mm, %.4f rad" % [1000.0 * ecart_m, tourne])
 		ok = jeu.planete.ici == i and ecart_m < 0.05 and tourne < 0.002 and absf(jeu.joueur.hausse_rad() + 0.3) < 0.002 and ok
-		outils.aller_lieu("Atelier")
+		outils.aller_lieu("Départ")
 	ok = jeu.planete.ici == 0 and jeu.reperer(jeu.joueur.global_position).z > 1.0 and ok
 	_fermer()
 	return ok

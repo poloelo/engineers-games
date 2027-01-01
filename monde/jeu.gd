@@ -1,10 +1,12 @@
 extends Node3D
-## La partie : ce qu'on ramasse, les dépôts, la brouette, les machines posées, la mine, le bateau,
+## La partie : ce qu'on ramasse, le dépôt de la plage, les machines posées, la mine, le bateau,
 ## la lumière, et la sauvegarde.
-## Tout est placé en (est, nord, altitude) autour de l'atelier, en 64 bits, et suit le recentrage.
+## Tout est placé en (est, nord, altitude) autour du point de départ, en 64 bits, et suit le recentrage.
 ##
 ## Simplifications :
 ## - Ce qu'on pose reste où on le pose, sans rouler ni s'empiler.
+## - Une machine se bâtit avec ce qui traîne autour d'elle. Ce qui reste d'un morceau entamé est posé à côté.
+## - La rivière et la mer ne baissent pas quand on y puise. La mine, si.
 ## - Loin du joueur, une machine et ce qu'elle entraîne sont en pause, comme les objets.
 ## - Les vagues ramènent le nageur, mais ne poussent pas le bateau.
 ## - Le bateau est à l'ancre quand personne n'est à bord.
@@ -37,16 +39,16 @@ const SEAU_KG := 1.0
 const SEAU_EAU_KG := 10.0
 const PEPITE_MINE_KG := 4.0
 
-const ATELIER := Vector2(5.0, 1.0)
+const REVEIL := Vector2(0.5, 6.0)
 const DEPOT_RAYON_M := 9.0
 const CHANTIER_M := 45.0  # une machine se pose jusque-là d'un dépôt
+const AUTOUR_M := 15.0  # sans dépôt, elle prend ce qui traîne jusque-là
 const MOUILLAGE_M := 120.0  # du bateau au dépôt de la plage
 const MINE := Vector3(-22.0, 2.0, 0.3)  # est, nord, cap
 const POMPE_PORTEE_M := 9.0
 const MACHINES_MAX := 4
-const FORGE_M := 8.5  # de l'atelier
+const FORGE_M := 8.5  # du départ
 const FORGE_DOS := Vector2(0.5, -0.87)  # dos au soleil : il y fait sombre, on voit le métal rougir
-const BROUETTE_MAX_KG := 150.0
 const DISTANCE_ACTIVE_M := 1900.0
 
 const COURANT_M_S := 0.25  # vers la plage
@@ -71,8 +73,6 @@ var porte := {}  ## Ce que le joueur a en main : {quoi, kg}, et eau_kg pour un s
 var poses: Array[Dictionary] = []  ## {quoi, kg, est, nord, alt, noeud}
 var arbres: Array[Dictionary] = []
 var depots: Array[Dictionary] = []
-var brouette := {}
-var pousse_brouette := false
 var machines: Array[Machine] = []
 var mine: Mine
 var forge: Forge
@@ -88,7 +88,6 @@ var charge_kg := 0.0  ## Ce que le joueur porte ou tire en plus, hors de ce fich
 var annexes: Dictionary[String, Node] = {}  ## D'autres parties du jeu, gardées avec la partie : vider(), commencer(etat), etat().
 
 var _ancres: Dictionary[Node3D, Vector4] = {}  ## est, nord, altitude, cap
-var _origine_objets: Array[Dictionary] = []
 var _sauvee_s := 0.0
 var _cale: Node3D
 
@@ -96,7 +95,6 @@ var _cale: Node3D
 func _ready() -> void:
 	joueur.jeu = self
 	planete.recentre.connect(func(_d: Vector3) -> void: _replacer())
-	_origine_objets = _etat_objets()
 	commencer({})
 	en_cours = false
 
@@ -196,10 +194,7 @@ func pousser_nageur() -> Vector3:
 ## Ce que le joueur traîne le ralentit.
 func lenteur() -> float:
 	var kg: float = porte.get("kg", 0.0) + porte.get("eau_kg", 0.0) + charge_kg
-	var facteur := 1.0 / (1.0 + kg / 40.0)
-	if pousse_brouette:
-		facteur /= 1.0 + masse_brouette_kg() / 300.0
-	return facteur
+	return 1.0 / (1.0 + kg / 40.0)
 
 
 # --- Partie ---
@@ -215,35 +210,27 @@ func commencer(etat: Dictionary) -> void:
 	duree_s = etat.get("duree_s", 0.0)
 	lumiere_allumee = etat.get("lumiere_allumee", false)
 	_semer(etat)
-	for d: Array in [["atelier", ATELIER], ["plage", plage(-6.0, 6.0)]]:
-		_creer_depot(d[0], d[1], etat.get("depots", {}).get(d[0], {}))
+	_creer_depot("plage", plage(-6.0, 6.0), etat.get("depots", {}).get("plage", {}))
 	mine = Mine.new()
 	mine.galerie.eau_kg = etat.get("mine_eau_kg", mine.galerie.eau_kg)
 	_ancrer(mine, MINE.x, MINE.y, sol_m(MINE.x, MINE.y), MINE.z)
 	_creer_phare()
 	_creer_cale()
 	_creer_forge()
-	for ou: Vector2 in [Vector2(-3.0, 0.5), plage(-9.0, 12.0)]:
-		var bassin := Formes.corps("bassin")
-		Formes.rond(bassin, 0.8, 0.6, Formes.PIERRE, Formes.en(0.0, 0.3, 0.0))
-		Formes.rond(bassin, 0.7, 0.02, Formes.EAU, Formes.en(0.0, 0.61, 0.0), false)
-		_ancrer(bassin, ou.x, ou.y, sol_m(ou.x, ou.y))
 	if neuf:
 		_premieres_matieres()
 	for p: Dictionary in etat.get("poses", []):
 		_poser_au_sol(p, p.est, p.nord, p.alt)
 	porte = etat.get("porte", {})
-	_creer_brouette(etat.get("brouette", {"est": 3.0, "nord": 6.0, "cap": 0.5, "contenu": []}))
 	for m: Dictionary in etat.get("machines", []):
 		_creer_machine(Plan.lire(m.plan), m, m.est, m.nord, m.alt, m.cap)
 	if etat.get("bateau"):
 		_creer_bateau(etat.bateau)
-	_remettre_objets(etat.get("objets", _origine_objets))
 	Etagere.lire(etat.get("etagere"))
 	if etat.has("plan"):
 		bleu.plan = Plan.lire(etat.plan)
 		bleu.remettre_a_zero()
-	var j: Dictionary = etat.get("joueur", {"est": 0.5, "nord": 6.0, "alt": 30.0 + pieds_m() + 0.05, "cap": -archipel().plage_azimut})
+	var j: Dictionary = etat.get("joueur", {"est": REVEIL.x, "nord": REVEIL.y, "alt": 30.0 + pieds_m() + 0.05, "cap": -archipel().plage_azimut})
 	joueur.en_vol = false
 	teleporter(j.est, j.nord, j.alt, j.cap)
 	if j.has("loin"):
@@ -274,7 +261,6 @@ func _vider() -> void:
 	arbres.clear()
 	depots.clear()
 	machines.clear()
-	pousse_brouette = false
 	a_bord = false
 	pose_en_cours = false
 
@@ -285,10 +271,9 @@ func etat() -> Dictionary:
 	var e := {
 		"nom": nom, "personnage": personnage.duplicate(),
 		"monde": planete.relief.reglages.en_texte(), "duree_s": duree_s, "lumiere_allumee": lumiere_allumee, "mine_eau_kg": mine.galerie.eau_kg,
-		"porte": porte.duplicate(), "a_bord": a_bord, "objets": _etat_objets(),
+		"porte": porte.duplicate(), "a_bord": a_bord,
 		"joueur": {"est": j.x, "nord": j.y, "alt": j.z, "cap": joueur.cap_rad(repere(j.x, j.y, j.z).basis)},
 		"poses": [], "coupes": {}, "depots": {}, "machines": [], "bateau": null,
-		"brouette": {"est": brouette.est, "nord": brouette.nord, "cap": brouette.cap, "contenu": brouette.contenu.duplicate(true)},
 	}
 	if planete.ici != 0:
 		var loin := planete.position_de(joueur.global_position)
@@ -352,43 +337,6 @@ func _notification(quoi: int) -> void:
 		sauvegarder()
 
 
-func _etat_objets() -> Array[Dictionary]:
-	var liste: Array[Dictionary] = []
-	for objet in planete.objets:
-		if objet.has_meta("annexe"):
-			continue
-		var p: Position = planete._positions.get(objet, planete.position_de(objet.global_position))
-		var q := objet.global_basis.get_rotation_quaternion()
-		var e := {"p": [p.x_m, p.y_m, p.z_m], "q": [q.x, q.y, q.z, q.w]}
-		if "recipient" in objet:
-			e.eau_kg = objet.recipient.eau_kg
-			e.temperature_k = objet.recipient.temperature_k
-		liste.append(e)
-	return liste
-
-
-func _remettre_objets(etats: Array) -> void:
-	if joueur.objet_tenu:
-		joueur.poser()
-	for i in mini(etats.size(), planete.objets.size()):
-		var objet := planete.objets[i]
-		var e: Dictionary = etats[i]
-		if "recipient" in objet:
-			objet._liberer_couvercle()
-	for i in mini(etats.size(), planete.objets.size()):
-		var objet := planete.objets[i]
-		var e: Dictionary = etats[i]
-		planete._positions.erase(objet)
-		objet.process_mode = Node.PROCESS_MODE_INHERIT
-		var place := Transform3D(Basis(Quaternion(e.q[0], e.q[1], e.q[2], e.q[3]).normalized()), planete.point_de(Position.new(e.p[0], e.p[1], e.p[2])))
-		objet.global_transform = place
-		PhysicsServer3D.body_set_state(objet.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, place)
-		objet.linear_velocity = Vector3.ZERO
-		objet.angular_velocity = Vector3.ZERO
-		if e.has("eau_kg"):
-			objet.recipient.ajouter_eau(maxf(0.0, e.eau_kg - objet.recipient.eau_kg), e.temperature_k)
-
-
 func teleporter(est: float, nord: float, alt: float, cap := 0.0) -> void:
 	joueur.velocity = Vector3.ZERO
 	joueur.global_transform = repere(est, nord, alt, cap)
@@ -397,15 +345,13 @@ func teleporter(est: float, nord: float, alt: float, cap := 0.0) -> void:
 	planete.choisir_astre()
 
 
-## La touche de secours : retour à pied sec, à l'atelier. Ce qu'on portait reste sur place.
+## La touche de secours : retour à pied sec, au départ. Ce qu'on portait reste sur place.
 func rentrer() -> void:
 	if a_bord:
 		a_bord = false
-	if pousse_brouette:
-		lacher_brouette()
 	if porte:
 		_lacher_ici()
-	teleporter(0.5, 6.0, sol_m(0.5, 6.0) + pieds_m() + 0.05, PI)
+	teleporter(REVEIL.x, REVEIL.y, sol_m(REVEIL.x, REVEIL.y) + pieds_m() + 0.05, PI)
 
 
 # --- Semer le monde ---
@@ -434,7 +380,7 @@ func _semer(etat: Dictionary) -> void:
 			arbres.append(a)
 
 
-## Hors de l'atelier, de la mine, du chemin, de l'eau et de la vue vers le large.
+## Hors de la mine, du chemin, de l'eau et de la vue vers le large.
 func _libre(ou: Vector2) -> bool:
 	var devant_mine := (ou - Vector2(MINE.x, MINE.y)).rotated(-MINE.z)
 	if absf(devant_mine.x) < 6.0 and devant_mine.y > -6.0 and devant_mine.y < Mine.BOUT + 4.0:
@@ -449,7 +395,7 @@ func _libre(ou: Vector2) -> bool:
 func _premieres_matieres() -> void:
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = 5
-	for lot: Array in [["pierre", 24, Vector2.ZERO, 10.0, 45.0], ["pierre", 22, archipel().cale, 12.0, 45.0], ["cuivre", 8, Vector2.ZERO, 14.0, 50.0]]:
+	for lot: Array in [["pierre", 22, archipel().cale, 12.0, 45.0]]:
 		var nb := 0
 		while nb < lot[1]:
 			var ou: Vector2 = lot[2] + Vector2.from_angle(hasard.randf_range(0.0, TAU)) * hasard.randf_range(lot[3], lot[4])
@@ -465,7 +411,8 @@ func _premieres_matieres() -> void:
 		for i in 10:
 			var ou := Vector2(fond.x, fond.y) + Vector2.from_angle(i * 2.4) * (1.0 + 0.3 * i)
 			_poser_au_sol({"quoi": "cuivre", "kg": PEPITE_MINE_KG}, ou.x, ou.y, fond.z + 0.02)
-	for ou: Vector2 in [Vector2(-3.6, 2.2), Vector2(-3.1, 2.4), plage(-8.0, 10.5), plage(-8.6, 10.3)]:
+	# Deux seaux au pied de la rampe de la mine, deux à la cale : là où l'on puise.
+	for ou: Vector2 in [Vector2(MINE.x - 1.6, MINE.y - 0.4), Vector2(MINE.x - 1.9, MINE.y + 0.3), plage(-8.0, 10.5), plage(-8.6, 10.3)]:
 		_poser_au_sol({"quoi": "seau", "kg": SEAU_KG, "eau_kg": 0.0}, ou.x, ou.y, sol_m(ou.x, ou.y))
 
 
@@ -507,7 +454,7 @@ func _creer_forge() -> void:
 		var note := -20.0 * absf(sol_m(essai.x, essai.y) - sol_m(0.0, 0.0))
 		note += minf(2.0, absf(essai.angle_to(archipel().rivage)))
 		note += 1.5 * essai.normalized().dot(FORGE_DOS)
-		for gene: Array in [[ATELIER, 7.0], [Vector2(-3.0, 0.5), 5.0], [Vector2(3.0, 6.0), 4.0], [Vector2(MINE.x, MINE.y), 16.0]]:
+		for gene: Array in [[REVEIL, 5.0], [Vector2(MINE.x, MINE.y), 16.0]]:
 			note -= 3.0 * maxf(0.0, gene[1] - essai.distance_to(gene[0]))
 		if note > mieux:
 			mieux = note
@@ -518,7 +465,7 @@ func _creer_forge() -> void:
 		bleu.essayer(p))
 
 
-# --- Dépôts ---
+# --- Dépôt et matières ---
 
 func _creer_depot(nom: String, ou: Vector2, stock: Dictionary) -> void:
 	var noeud := Node3D.new()
@@ -583,6 +530,60 @@ func _payer(d: Dictionary, cout: Dictionary) -> void:
 	_montrer_stock(d)
 
 
+## Ce qui traîne autour d'un point et qu'on peut soulever, plus le sac : {quoi: kg}.
+func matieres_autour(est: float, nord: float) -> Dictionary:
+	var total := {"bois": 0.0, "pierre": 0.0, "cuivre": 0.0}
+	for lot in _lots_autour(est, nord):
+		for quoi: String in lot.kg:
+			total[quoi] += lot.kg[quoi]
+	return total
+
+
+## Chaque chose qui traîne : {kg: {quoi: kg}, prendre: ce qui l'enlève, rendre: où va ce qui n'a pas servi}.
+func _lots_autour(est: float, nord: float) -> Array[Dictionary]:
+	var lots: Array[Dictionary] = []
+	if "recolte" in annexes:
+		lots.append_array(annexes.recolte.lots_autour(point(est, nord, sol_m(est, nord)), AUTOUR_M))
+	for p in poses:
+		if p.quoi == "seau" or Vector2(p.est - est, p.nord - nord).length() > AUTOUR_M:
+			continue
+		# Au fond de la mine ou d'une grotte, ce n'est pas sur le chantier.
+		if p.alt < sol_m(p.est, p.nord) - 1.0 or mine.dedans(mine.global_transform.affine_inverse() * p.noeud.global_position):
+			continue
+		lots.append({"kg": {p.quoi: p.kg}, "rendre": etaler.bind(p.est, p.nord), "prendre": func() -> void:
+			poses.erase(p)
+			_oter(p.noeud)})
+	return lots
+
+
+## Prend ce qu'il faut autour du chantier, les petits morceaux d'abord. Rien ne se perd : le reste est posé à côté.
+func _prendre_autour(est: float, nord: float, cout: Dictionary) -> void:
+	var lots := _lots_autour(est, nord)
+	var total := func(l: Dictionary) -> float: return l.kg.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)
+	lots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return total.call(a) < total.call(b))
+	var reste := cout.duplicate()
+	for lot in lots:
+		if not lot.kg.keys().any(func(q: String) -> bool: return lot.kg[q] > 0.0 and reste.get(q, 0.0) > 1e-9):
+			continue
+		lot.prendre.call()
+		for quoi: String in lot.kg:
+			var kg := minf(lot.kg[quoi], reste.get(quoi, 0.0))
+			reste[quoi] = reste.get(quoi, 0.0) - kg
+			lot.rendre.call({quoi: lot.kg[quoi] - kg})
+
+
+## Pose des matières par terre, en tas de ce que pèse un morceau.
+func etaler(kg: Dictionary, est: float, nord: float) -> void:
+	var rang := 0
+	for quoi: String in kg:
+		var reste: float = kg[quoi]
+		while reste > 1e-6:
+			var ou := Vector2(est, nord) + Vector2.from_angle(rang * 2.4) * 0.45 * sqrt(rang)
+			_poser_au_sol({"quoi": quoi, "kg": minf(reste, UNITE_KG[quoi])}, ou.x, ou.y, sol_m(ou.x, ou.y))
+			reste -= UNITE_KG[quoi]
+			rang += 1
+
+
 # --- Objets portés ---
 
 func _poser_au_sol(o: Dictionary, est: float, nord: float, alt: float) -> void:
@@ -612,14 +613,13 @@ func _lacher_ici(vise := {}) -> void:
 		ici = reperer(joueur.global_position - joueur.global_basis.z * 0.9 + joueur.up_direction * 0.2)
 		var dessous := _toucher(point(ici.x, ici.y, ici.z), -joueur.up_direction * 3.0)
 		ici.z = reperer(dessous.position).z if dessous else sol_m(ici.x, ici.y)
-	if porte.quoi == "seau" and porte.eau_kg < SEAU_EAU_KG and planete.relief.rivieres.ecart_m(ici.x, ici.y) < 0.3:
-		porte.eau_kg = SEAU_EAU_KG  # puisé dans la rivière
+	if porte.quoi == "seau" and _puiser(ici):
 		evenement.emit("pose")
 		return
 	var d := depot_pres(ici.x, ici.y, DEPOT_RAYON_M)
 	if ici.z < -1.0:
 		# Au large, la mer le rapporte sur la plage : rien ne se perd.
-		d = depots[1]
+		d = depots[0]
 		if porte.quoi == "seau":
 			ici = Vector3(plage(-8.0, 10.5).x, plage(-8.0, 10.5).y, sol_m(plage(-8.0, 10.5).x, plage(-8.0, 10.5).y))
 	if d and porte.quoi != "seau":
@@ -628,6 +628,21 @@ func _lacher_ici(vise := {}) -> void:
 		_poser_au_sol(porte, ici.x, ici.y, ici.z)
 	porte = {}
 	evenement.emit("pose")
+
+
+## Plonge le seau ici, s'il y a de l'eau : rivière, mer, ou creux de la mine.
+## Simplification : l'eau de mer vaut l'eau douce.
+func _puiser(ici: Vector3) -> bool:
+	var manque: float = SEAU_EAU_KG - porte.eau_kg
+	if manque <= 0.0:
+		return false
+	if mine.immersion_m(mine.global_transform.affine_inverse() * point(ici.x, ici.y, ici.z)) > 0.05:
+		manque = minf(manque, mine.galerie.eau_kg)
+		mine.galerie.eau_kg -= manque
+	elif ici.z > -0.05 and planete.relief.rivieres.ecart_m(ici.x, ici.y) >= 0.3:
+		return false
+	porte.eau_kg += manque
+	return true
 
 
 func _toucher(debut: Vector3, trajet: Vector3) -> Dictionary:
@@ -669,11 +684,6 @@ func cliquer() -> bool:
 				porte = {"quoi": quoi, "kg": minf(UNITE_KG[quoi], d.stock[quoi])}
 				_ranger(d, quoi, -porte.kg)
 				evenement.emit("prise")
-		"brouette":
-			if brouette.contenu:
-				porte = brouette.contenu.pop_back()
-				_montrer_brouette()
-				evenement.emit("prise")
 		"bateau":
 			if bateau.cargaison:
 				porte = bateau.cargaison.pop_back()
@@ -686,12 +696,6 @@ func cliquer() -> bool:
 func _donner(corps: Node, role: String, v: Dictionary) -> void:
 	var pris := false
 	match role:
-		"brouette":
-			if masse_brouette_kg() + porte.kg + porte.get("eau_kg", 0.0) <= BROUETTE_MAX_KG:
-				brouette.contenu.append(porte)
-				porte = {}
-				_montrer_brouette()
-				pris = true
 		"machine":
 			var m: MachinePosee = (corps as Machine).posee
 			if porte.quoi == "bois" and m.bois_kg + porte.kg <= MachinePosee.RESERVE_MAX_KG:
@@ -703,10 +707,6 @@ func _donner(corps: Node, role: String, v: Dictionary) -> void:
 				m.eau_kg += eau
 				porte.eau_kg -= eau
 				pris = eau > 0.0
-		"bassin":
-			if porte.quoi == "seau":
-				porte.eau_kg = SEAU_EAU_KG
-				pris = true
 		"bateau":
 			bateau.cargaison.append(porte)
 			porte = {}
@@ -718,75 +718,16 @@ func _donner(corps: Node, role: String, v: Dictionary) -> void:
 				pris = true
 	if pris:
 		evenement.emit("pose")
-	elif role in ["", "objet"]:
+	elif role in ["", "objet"] or role == "mine" and porte.quoi == "seau":
 		_lacher_ici(v)
 	else:
 		evenement.emit("refus")
 
 
-# --- Brouette ---
-
-func _creer_brouette(b: Dictionary) -> void:
-	var noeud := Formes.corps("brouette", Formes.VISABLE)
-	Formes.boite(noeud, Vector3(0.7, 0.06, 0.9), Formes.BOIS, Formes.en(0.0, 0.4, 0.0))
-	for x: float in [-0.35, 0.35]:
-		Formes.boite(noeud, Vector3(0.05, 0.3, 0.9), Formes.BOIS, Formes.en(x, 0.55, 0.0))
-		Formes.boite(noeud, Vector3(0.05, 0.05, 0.8), Formes.BOIS, Formes.en(x, 0.5, 0.8))
-		Formes.boite(noeud, Vector3(0.05, 0.4, 0.05), Formes.BOIS, Formes.en(x, 0.2, 0.35), false)
-	Formes.rond(noeud, 0.22, 0.08, Formes.PIERRE, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0.0, 0.22, -0.55)))
-	var tas := Node3D.new()
-	noeud.add_child(tas)
-	brouette = {"noeud": noeud, "tas": tas, "contenu": b.contenu, "est": b.est, "nord": b.nord, "cap": b.cap}
-	_ancrer(noeud, b.est, b.nord, maxf(sol_m(b.est, b.nord), -0.3), b.cap)
-	_montrer_brouette()
-
-
-func _montrer_brouette() -> void:
-	for n in brouette.tas.get_children():
-		n.queue_free()
-	for i in mini(24, brouette.contenu.size()):
-		var o := Node3D.new()
-		o.position = Vector3(-0.22 + 0.22 * (i % 3), 0.44 + 0.17 * (i / 6), -0.2 if (i / 3) % 2 else 0.2)
-		brouette.tas.add_child(o)
-		Formes.objet(o, brouette.contenu[i].quoi)
-
-
-func masse_brouette_kg() -> float:
-	var total := 0.0
-	for o: Dictionary in brouette.contenu:
-		total += o.kg + o.get("eau_kg", 0.0)
-	return total
-
-
-## Lâchée près d'un dépôt, elle se vide dessus. Les seaux restent dedans.
-func lacher_brouette() -> void:
-	pousse_brouette = false
-	brouette.noeud.collision_layer = Formes.VISABLE
-	var d := depot_pres(brouette.est, brouette.nord, DEPOT_RAYON_M)
-	if d:
-		for o: Dictionary in brouette.contenu.duplicate():
-			if o.quoi != "seau":
-				_ranger(d, o.quoi, o.kg)
-				brouette.contenu.erase(o)
-		_montrer_brouette()
-	evenement.emit("pose")
-
-
-func _suivre_brouette() -> void:
-	var ici := reperer(joueur.global_position - joueur.global_basis.z * 1.3)
-	var alt := sol_m(ici.x, ici.y)
-	if alt < -0.6:
-		return  # elle ne va pas dans l'eau
-	brouette.est = ici.x
-	brouette.nord = ici.y
-	brouette.cap = joueur.cap_rad(repere(ici.x, ici.y, alt).basis)
-	_ancrer(brouette.noeud, ici.x, ici.y, alt, brouette.cap)
-
-
 # --- Machines ---
 
 func preparer_machine() -> void:
-	if porte or pousse_brouette or a_bord:
+	if porte or a_bord:
 		evenement.emit("refus")
 		return
 	pose_en_cours = not pose_en_cours
@@ -800,9 +741,10 @@ func plan_voulu() -> Plan:
 	return bleu.plan
 
 
-## Le dépôt qui paierait la machine ici, ou rien.
+## Ce qui paierait la machine ici : le dépôt de la plage, ou ce qui traîne autour.
 func depot_payeur() -> Dictionary:
-	return depot_pres(pose_ici.x, pose_ici.y, MOUILLAGE_M if pose_a_bord else CHANTIER_M)
+	var d := depot_pres(pose_ici.x, pose_ici.y, MOUILLAGE_M if pose_a_bord else CHANTIER_M)
+	return d if d or pose_a_bord else {"stock": matieres_autour(pose_ici.x, pose_ici.y)}
 
 
 func peut_poser() -> bool:
@@ -832,7 +774,11 @@ func _poser_machine() -> void:
 		return
 	pose_en_cours = false
 	var plan: Plan = Plan.lire(plan_voulu().en_texte())
-	_payer(depot_payeur(), MachinePosee.cout_kg(plan))
+	var d := depot_payeur()
+	if d.has("noeud"):
+		_payer(d, MachinePosee.cout_kg(plan))
+	else:
+		_prendre_autour(pose_ici.x, pose_ici.y, MachinePosee.cout_kg(plan))
 	if pose_a_bord:
 		bateau.poser_machine(Machine.new(plan))
 	else:
@@ -846,7 +792,7 @@ func _creer_machine(plan: Plan, e: Dictionary, est: float, nord: float, alt: flo
 	_ancrer(m, est, nord, alt, cap)
 
 
-## Tout revient, au kilo près. Il faut être près d'un dépôt.
+## Tout revient, au kilo près : au dépôt s'il est près, sinon par terre.
 func demonter() -> void:
 	var v := viser()
 	if not v or v.collider is not Machine:
@@ -854,11 +800,17 @@ func demonter() -> void:
 	var m: Machine = v.collider
 	var ou := reperer(m.global_position)
 	var d := depot_pres(ou.x, ou.y, MOUILLAGE_M)
-	if not d:
+	var a_bord_du_bateau := bateau and bateau.machine == m
+	if d:
+		_rendre(m, d)
+	elif a_bord_du_bateau:
 		evenement.emit("refus")
 		return
-	_rendre(m, d)
-	if bateau and bateau.machine == m:
+	else:
+		var kg := m.cout_kg.duplicate()
+		kg.bois += m.posee.etat().bois_kg
+		etaler(kg, ou.x, ou.y)
+	if a_bord_du_bateau:
 		bateau.machine = null
 		m.queue_free()
 	else:
@@ -913,10 +865,10 @@ func _au_mouillage() -> Vector2:
 
 
 func _construire_bateau() -> void:
-	if bateau or not assez(depots[1], Bateau.COUT):
+	if bateau or not assez(depots[0], Bateau.COUT):
 		evenement.emit("refus")
 		return
-	_payer(depots[1], Bateau.COUT)
+	_payer(depots[0], Bateau.COUT)
 	var ou := _au_mouillage()
 	_creer_bateau({"est": ou.x, "nord": ou.y, "cap": -archipel().plage_azimut})
 	evenement.emit("construit")
@@ -942,13 +894,13 @@ func _repecher() -> void:
 			var sec := plage(-8.0, 10.5)
 			_poser_au_sol(c, sec.x, sec.y, sol_m(sec.x, sec.y))
 		else:
-			depots[1].stock[c.quoi] += c.kg
+			depots[0].stock[c.quoi] += c.kg
 	bateau.cargaison.clear()
 	if bateau.machine:
-		_rendre(bateau.machine, depots[1])
+		_rendre(bateau.machine, depots[0])
 		bateau.machine.queue_free()
 		bateau.machine = null
-	_montrer_stock(depots[1])
+	_montrer_stock(depots[0])
 	if a_bord:
 		_descendre()
 	var ou := _au_mouillage()
@@ -975,11 +927,8 @@ func _descendre() -> void:
 
 # --- Touche E ---
 
-## Renvoie false si rien n'est à portée : le fourneau peut alors répondre.
+## Renvoie false si rien n'est à portée.
 func utiliser() -> bool:
-	if pousse_brouette:
-		lacher_brouette()
-		return true
 	var v := viser()
 	var corps: Node = v.collider if v else null
 	match corps.get_meta("role", "") if corps else "":
@@ -987,17 +936,8 @@ func utiliser() -> bool:
 			(corps as Machine).utiliser()
 			return true
 		"forge":
-			if joueur.objet_tenu:
-				joueur.poser()
 			pose_en_cours = false
 			forge.entrer(joueur)
-			return true
-		"brouette":
-			if porte:
-				return true
-			pousse_brouette = true
-			corps.collision_layer = 0
-			evenement.emit("prise")
 			return true
 		"cale":
 			_construire_bateau()
@@ -1054,8 +994,6 @@ func _physics_process(delta: float) -> void:
 		_placer_bateau()
 	if a_bord:
 		_suivre_bateau()
-	elif pousse_brouette:
-		_suivre_brouette()
 	if pose_en_cours:
 		_viser_pose()
 

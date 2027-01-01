@@ -1,7 +1,7 @@
 extends RefCounted
-## L'atelier posé sur la planète, avec Jolt. Ces tests ont besoin de pas de physique.
+## Le départ posé sur la planète, avec Jolt. Ces tests ont besoin de pas de physique.
 
-const Atelier := preload("res://monde/atelier.tscn")
+const Atelier := preload("res://monde/depart.tscn")
 const Planete := preload("res://monde/planete.gd")
 
 const SAUT_MAX_M := 0.0002  # deux fois l'arrondi d'un Vector3 à 1500 m
@@ -12,12 +12,26 @@ func _ouvrir(arbre: SceneTree) -> Node3D:
 	await arbre.process_frame
 	arbre.root.add_child(atelier)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	# Le couvercle sur la casserole : c'est l'assemblage le plus fragile.
-	var casserole := atelier.get_node("Casserole") as Node3D
-	var couvercle := atelier.get_node("Couvercle") as Node3D
-	couvercle.global_transform = casserole.global_transform.translated_local(Vector3(0.0, 0.111, 0.0))
+	# Un plateau mince sur une caisse : un corps qui ne tient que sur un autre est le plus fragile.
+	var planete: Planete = atelier.get_node("Planete")
+	for lot: Array in [["Caisse", Vector3(0.5, 0.4, 0.5), 0.21], ["Plateau", Vector3(0.3, 0.02, 0.3), 0.425]]:
+		var corps := RigidBody3D.new()
+		var forme := CollisionShape3D.new()
+		forme.shape = BoxShape3D.new()
+		forme.shape.size = lot[1]
+		corps.name = lot[0]
+		corps.add_child(forme)
+		atelier.add_child(corps)
+		corps.global_transform = planete.repere_depart() * Transform3D(Basis(), Vector3(0.9, lot[2], 0.0))
+		planete.objets.append(corps)
 	await _attendre(arbre, 90)
 	return atelier
+
+
+## Le plateau repose sur la caisse, à l'épaisseur des deux près.
+func _plateau_pose(atelier: Node3D) -> bool:
+	var ecart: Vector3 = atelier.get_node("Plateau").global_position - atelier.get_node("Caisse").global_position
+	return absf(ecart.length() - 0.21) < 0.005
 
 
 func _attendre(arbre: SceneTree, pas: int) -> void:
@@ -49,13 +63,13 @@ func _verifier(nom: String, saut_m: float) -> bool:
 func test_recentrage_sans_saut_d_objet(arbre: SceneTree) -> bool:
 	var atelier := await _ouvrir(arbre)
 	var planete: Planete = atelier.get_node("Planete")
-	var ok: bool = atelier.get_node("Casserole").couvercle_pose
+	var ok := _plateau_pose(atelier)
 	var avant := _places(planete)
 	planete.recentrer(Vector3(-1100.0, 700.0, 650.0))
 	ok = _verifier("saut au recentrage", _pire_saut_m(avant, _places(planete))) and ok
 	await _attendre(arbre, 60)
 	ok = _verifier("écart une seconde après", _pire_saut_m(avant, _places(planete))) and ok
-	ok = atelier.get_node("Casserole").couvercle_pose and ok
+	ok = _plateau_pose(atelier) and ok
 	atelier.free()
 	return ok
 
@@ -74,12 +88,12 @@ func test_objets_retrouves_apres_un_long_voyage(arbre: SceneTree) -> bool:
 			if joueur.global_position.length() > 4000.0:
 				print("  joueur à %.0f m de l'origine" % joueur.global_position.length())
 				return false
-		if sens > 0.0 and atelier.get_node("Casserole").process_mode != Node.PROCESS_MODE_DISABLED:
+		if sens > 0.0 and atelier.get_node("Caisse").process_mode != Node.PROCESS_MODE_DISABLED:
 			return false
 	await _attendre(arbre, 60)
 	avant.erase(joueur)
 	var ok := _verifier("écart au retour", _pire_saut_m(avant, _places(planete)))
-	ok = atelier.get_node("Casserole").process_mode != Node.PROCESS_MODE_DISABLED and ok
+	ok = atelier.get_node("Caisse").process_mode != Node.PROCESS_MODE_DISABLED and ok
 	atelier.free()
 	return ok
 

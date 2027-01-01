@@ -134,7 +134,8 @@ func test_mains_et_depot(p_arbre: SceneTree) -> bool:
 	await _attendre(60)
 	var haut_m: float = jeu.reperer(centre.call(leger)).z - jeu.sol_m(0.5, 9.0)
 	var ok := _dire("Un morceau de %.0f kg monte à hauteur des yeux (m)" % leger.mass, recolte.tenu == leger and haut_m > 1.2, haut_m)
-	var d := jeu.depots[0]
+	jeu._creer_depot("essai", Vector2(5.0, 1.0), {})
+	var d := jeu.depots[-1]
 	var avant: float = d.stock.pierre
 	var kg := leger.mass
 	var tas: Node3D = d.tas.pierre
@@ -205,5 +206,69 @@ func test_decor_coupable_et_sauvegarde(p_arbre: SceneTree) -> bool:
 	jeu.commencer({"monde": {"graine": 8}})
 	await _attendre(10)
 	ok = _dire("Nouvelle partie : rien de coupé", recolte._enleves.is_empty() and recolte.possedes.is_empty(), recolte.vivants.size()) and ok
+	_fermer()
+	return ok
+
+
+## Au départ, il ne reste que le neuf : la forge, la mine, les arbres, les outils et les blocs de roche.
+func test_depart_sans_vieux_objets(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var roles := {}
+	for n: Node3D in jeu._ancres:
+		var a: Vector4 = jeu._ancres[n]
+		if Vector2(a.x, a.y).length() < 60.0:
+			roles[n.get_meta("role", "")] = true
+	var ok := _dire("Ce qui entoure le départ", roles.keys().all(func(r: String) -> bool: return r in ["arbre", "mine", "forge", "", "objet"]), roles.keys())
+	var poses := jeu.poses.filter(func(p: Dictionary) -> bool: return Vector2(p.est, p.nord).length() < 60.0 and p.quoi != "seau" and not jeu.mine.dedans(jeu.mine.global_transform.affine_inverse() * p.noeud.global_position))
+	ok = _dire("Rien de semé par terre hors de la mine", poses.is_empty(), poses.size()) and ok
+	_fermer()
+	return ok
+
+
+## La machine se paie avec ce qui traîne autour : au kilo près, et démontée, tout est rendu.
+func test_chantier_paye_avec_ce_qui_traine(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var ou := Vector2(-12.0, -6.0)
+	var loin := Blocs.neuf(1)
+	# Un bloc ancré et un morceau trop lourd ne comptent pas.
+	recolte._ajouter(Bloc.creer(loin, 1, true, Color.WHITE), jeu.repere(ou.x, ou.y + 3.0, jeu.sol_m(ou.x, ou.y + 3.0)))
+	recolte._ajouter(Bloc.creer(loin.extraire(range(14)), 1, false, Color.WHITE), jeu.repere(ou.x + 3.0, ou.y, jeu.sol_m(ou.x + 3.0, ou.y)))
+	var ok := _dire("Lourd ou ancré ne compte pas (kg)", jeu.matieres_autour(ou.x, ou.y).pierre == 0.0, jeu.matieres_autour(ou.x, ou.y).pierre)
+	var leger := Bloc.creer(loin.extraire([3]), 1, false, Color.WHITE)
+	recolte._ajouter(leger, jeu.repere(ou.x - 2.0, ou.y, jeu.sol_m(ou.x - 2.0, ou.y) + 0.05))
+	recolte.sac = {"cuivre": 7.0, "pierre": 1.5}
+	jeu.etaler({"bois": 23.0}, ou.x, ou.y)
+	var avant := jeu.matieres_autour(ou.x, ou.y)
+	ok = _dire("Compté : morceau, sac et bûches (kg)", absf(avant.pierre - leger.mass - 1.5) < 1e-4 and absf(avant.bois - 23.0) < 1e-9 and avant.cuivre == 7.0, avant) and ok
+	var cout := {"bois": 11.0, "pierre": 4.0, "cuivre": 2.5}
+	jeu._prendre_autour(ou.x, ou.y, cout)
+	var apres := jeu.matieres_autour(ou.x, ou.y)
+	var pire := 0.0
+	for quoi: String in cout:
+		pire = maxf(pire, absf(avant[quoi] - cout[quoi] - apres[quoi]))
+	ok = _dire("Écart sur ce qui reste (kg)", pire < 1e-4, pire) and ok
+	_fermer()
+	return ok
+
+
+## Le seau se remplit dans la mine, et l'eau prise manque à la mine. Sur l'herbe, il se pose.
+func test_seau_dans_la_mine(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var m := jeu.mine
+	var avant: float = m.galerie.eau_kg
+	jeu.porte = {"quoi": "seau", "kg": 1.0, "eau_kg": 4.0}
+	jeu.joueur.global_position = m.global_transform * Vector3(0.0, 2.8, -5.6)
+	await _attendre(2)
+	_regarder(m.global_transform * Vector3(0.0, 1.0, -7.1))
+	await _attendre(1)
+	jeu.cliquer()
+	var pris: float = avant - m.galerie.eau_kg
+	var ok := _dire("Eau dans le seau (kg)", absf(jeu.porte.get("eau_kg", 0.0) - jeu.SEAU_EAU_KG) < 1e-9, jeu.porte)
+	ok = _dire("Eau en moins dans la mine, 6 kg à 1 kg d'infiltration près", absf(pris - 6.0) < 1.0, pris) and ok
+	jeu.teleporter(0.5, 2.0, jeu.sol_m(0.5, 2.0) + 0.87)
+	_regarder(jeu.point(0.5, 3.2, jeu.sol_m(0.5, 3.2)))
+	await _attendre(1)
+	jeu.cliquer()
+	ok = _dire("Sur l'herbe, il se pose", jeu.porte.is_empty(), jeu.porte) and ok
 	_fermer()
 	return ok

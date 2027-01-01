@@ -29,8 +29,7 @@ const PRISE := 1.3  # une autre planète doit attirer plus fort de tant pour pre
 
 @export var graine := 8
 @export var joueur: Joueur
-@export var fixes: Array[Node3D]  ## Posés au départ, ils ne bougent plus.
-@export var objets: Array[RigidBody3D]
+var objets: Array[RigidBody3D] = []
 
 var relief: Relief  ## Celui de la planète du départ.
 var origine := Position.new()  ## Depuis le centre de la planète du départ, où qu'on soit.
@@ -41,7 +40,7 @@ var ici := 0  ## La planète qui attire le joueur.
 var sol: Relief  ## Le relief de celle-là.
 
 var _base_depart := Basis()
-var _positions: Dictionary[Node3D, Position] = {}  ## En 64 bits : ce qui est fixe ou en pause.
+var _positions: Dictionary[Node3D, Position] = {}  ## En 64 bits : ce qui est en pause.
 var _sols: Dictionary[Vector4i, StaticBody3D] = {}
 var _taches: Dictionary[int, Morceau] = {}  ## Morceaux en cours de calcul, par numéro de tâche.
 var _demandes: Dictionary[Vector4i, bool] = {}
@@ -61,8 +60,6 @@ func _ready() -> void:
 	_regler_gravite()
 	for noeud in _tous():
 		_deplacer(noeud, place * noeud.transform)
-		if noeud in fixes:
-			_positions[noeud] = position_de(noeud.global_position)
 	_sol_tout_de_suite()
 
 
@@ -225,7 +222,7 @@ func sol_pret(corps: Node3D) -> bool:
 
 ## Déplace l'origine. Le décalage doit être en mètres entiers : la soustraction est alors exacte.
 func recentrer(decalage: Vector3) -> void:
-	# Toutes les places d'abord : déplacer la casserole entraîne déjà le couvercle posé dessus.
+	# Toutes les places d'abord : déplacer un corps peut entraîner celui qui est posé dessus.
 	var places: Dictionary[Node3D, Vector3] = {}
 	for noeud in _tous():
 		places[noeud] = noeud.global_position - decalage
@@ -251,7 +248,6 @@ func oublier(objet: RigidBody3D) -> void:
 
 func _tous() -> Array[Node3D]:
 	var tous: Array[Node3D] = [joueur]
-	tous.append_array(fixes)
 	tous.append_array(objets)
 	return tous
 

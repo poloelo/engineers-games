@@ -128,7 +128,7 @@ func etat() -> Dictionary:
 	return {"sac": sac.duplicate(), "possedes": possedes.keys(), "enleves": _enleves.duplicate(true), "vivants": liste}
 
 
-## Autour de l'atelier : de quoi essayer tout de suite.
+## Autour du départ : de quoi essayer tout de suite.
 func _premiers() -> void:
 	for nom: String in OUTILS:
 		_poser_outil(nom)
@@ -292,7 +292,7 @@ func _eveiller(v: Dictionary) -> RigidBody3D:
 # --- Les gestes ---
 
 func libre() -> bool:
-	return jeu.en_cours and not jeu.a_bord and not jeu.pose_en_cours and not jeu.pousse_brouette and not jeu.bleu.visible and not jeu.joueur.objet_tenu and not (jeu.forge and jeu.forge.ouverte)
+	return jeu.en_cours and not jeu.a_bord and not jeu.pose_en_cours and not jeu.bleu.visible and not (jeu.forge and jeu.forge.ouverte)
 
 
 func mains_prises() -> bool:
@@ -351,7 +351,7 @@ func appuyer() -> bool:
 	var role := jeu.role_vise()
 	if role == "outil" or (not en_main and role in ["bois", "bloc"]):
 		return utiliser()
-	if role in ["objet", "tas", "brouette", "bateau", "machine", "cale", "phare", "bassin"]:
+	if role in ["objet", "tas", "bateau", "machine", "cale", "phare"]:
 		return false
 	if en_main:
 		outils[en_main].lever()
@@ -432,7 +432,7 @@ func lacher() -> void:
 	jeu.charge_kg = 0.0
 
 
-## Donne ce qu'on tient à ce qu'on regarde : dépôt, brouette, machine, bateau.
+## Donne ce qu'on tient à ce qu'on regarde : dépôt, machine, bateau.
 func _deposer() -> bool:
 	var v := jeu.viser()
 	if v and v.collider == tenu:
@@ -442,17 +442,14 @@ func _deposer() -> bool:
 	if not v:
 		return false
 	var role: String = v.collider.get_meta("role", "")
-	if role not in ["tas", "brouette", "machine", "bateau"]:
+	if role not in ["tas", "machine", "bateau"]:
 		return false
 	var lots := []
-	if tenu is Bois:
-		lots = [{"quoi": "bois", "kg": tenu.masse_bois_kg()}]
-	else:
-		var m: Array[float] = tenu.sim.masses_kg()
-		for i in 2:
-			if m[i] > 0.0:
-				lots.append({"quoi": ["pierre", "cuivre"][i], "kg": m[i]})
-	if role == "brouette" and jeu.masse_brouette_kg() + tenu.mass > Jeu.BROUETTE_MAX_KG or role == "machine" and lots.size() > 1:
+	var kg := _matieres_kg(tenu)
+	for quoi: String in kg:
+		if kg[quoi] > 0.0:
+			lots.append({"quoi": quoi, "kg": kg[quoi]})
+	if role == "machine" and lots.size() > 1:
 		pris.emit("refus")
 		return true
 	for lot: Dictionary in lots:
@@ -466,6 +463,34 @@ func _deposer() -> bool:
 	_oublier(parti)
 	pris.emit("depot")
 	return true
+
+
+static func _matieres_kg(v: RigidBody3D) -> Dictionary:
+	if v is Bois:
+		return {"bois": v.masse_bois_kg()}
+	var m: Array[float] = v.sim.masses_kg()
+	return {"pierre": m[Roche.PIERRE], "cuivre": m[Roche.CUIVRE]}
+
+
+## Pour un chantier : le sac, et les morceaux détachés que deux bras soulèvent, ou qui ne se cassent plus. Voir jeu._lots_autour().
+func lots_autour(centre: Vector3, rayon_m: float) -> Array[Dictionary]:
+	var lots: Array[Dictionary] = []
+	if sac_kg() > 0.0:
+		lots.append({"kg": sac.duplicate(), "prendre": func() -> void: sac = {"cuivre": 0.0, "pierre": 0.0},
+				"rendre": func(kg: Dictionary) -> void:
+					for quoi: String in kg:
+						sac[quoi] += kg[quoi]})
+	for v in vivants:
+		var milieu := v.global_transform * v.center_of_mass
+		var entier: bool = v is Bloc and v.sim.presents.size() == 1  # la pioche n'en fera pas plus petit
+		if v.ancre or v.mass * 9.81 > FORCE_N and not entier or milieu.distance_to(centre) > rayon_m:
+			continue
+		var ici := jeu.reperer(milieu)
+		lots.append({"kg": _matieres_kg(v), "rendre": jeu.etaler.bind(ici.x, ici.y), "prendre": func() -> void:
+			if v == tenu:
+				lacher()
+			_oublier(v)})
+	return lots
 
 
 func _physics_process(duree: float) -> void:

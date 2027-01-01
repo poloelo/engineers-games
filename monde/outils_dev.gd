@@ -103,8 +103,6 @@ func revenir() -> bool:
 
 func _remettre(e: Dictionary) -> void:
 	jeu.a_bord = false
-	if jeu.pousse_brouette:
-		jeu.lacher_brouette()
 	jeu.joueur.voler(bool(e.vol))
 	if e.get("astre", 0):
 		var d: Array = e.direction
@@ -247,7 +245,7 @@ func aller_milieu(milieu: int, en_vol := false) -> bool:
 ## nom -> endroits, en (est, nord, altitude du sol ou NAN).
 func lieux() -> Dictionary:
 	var a := jeu.archipel()
-	var l := {"Atelier": [Vector2(0.5, 6.0)], "Forge": [_devant_forge()], "Mine": [Vector2(jeu.MINE.x, jeu.MINE.y + 3.0)], "Plage": [jeu.plage(4.0, 8.0)],
+	var l := {"Départ": [jeu.REVEIL], "Forge": [_devant_forge()], "Mine": [Vector2(jeu.MINE.x, jeu.MINE.y + 3.0)], "Plage": [jeu.plage(4.0, 8.0)],
 			"Sommet": [a.sommet], "Lumière": [a.phare + Vector2(6.0, 0.0)], "Deuxième île": [a.ile2],
 			"Lac": Array(a.lacs).map(func(v: Vector2) -> Vector2: return v + Vector2(1.9 * Archipel.LAC_M, 0.0)),
 			"Arbre géant": Array(jeu.planete.relief.geants).map(func(v: Vector2) -> Vector2: return v + Vector2(14.0, 0.0)),
@@ -261,7 +259,7 @@ func lieux() -> Dictionary:
 	return l
 
 
-## Du côté ouvert de l'abri, qui regarde l'atelier.
+## Du côté ouvert de l'abri, qui regarde le départ.
 func _devant_forge() -> Vector2:
 	var p := jeu.reperer(jeu.forge.global_position)
 	var ou := Vector2(p.x, p.y)
@@ -359,8 +357,6 @@ func coller_endroit(texte: String) -> Dictionary:
 # --- Se donner ---
 
 func donner(quoi: String) -> void:
-	if jeu.pousse_brouette:
-		jeu.lacher_brouette()
 	jeu.porte = {"quoi": quoi, "kg": jeu.UNITE_KG.get(quoi, jeu.SEAU_KG)}
 	if quoi == "seau":
 		jeu.porte.eau_kg = jeu.SEAU_EAU_KG

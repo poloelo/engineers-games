@@ -1,5 +1,5 @@
 extends StaticBody3D
-## La mine : une butte creuse près de l'atelier. On y entre par une rampe, le couloir plonge
+## La mine : une butte creuse près du départ. On y entre par une rampe, le couloir plonge
 ## dans un creux noyé sous un linteau, puis remonte vers la salle du cuivre.
 ## L'eau et la pompe sont dans sim/galerie.gd. L'avant est vers -Z.
 
@@ -85,6 +85,11 @@ func immersion_m(p: Vector3) -> float:
 	if absf(p.x) > 0.5 * Galerie.LARGE_M + 0.1 or -p.z < CREUX or -p.z > SALLE:
 		return -INF
 	return galerie.hauteur_m() - p.y
+
+
+## Ce point est-il sous la butte, couloir et salle compris ? Point dans le repère de la mine.
+func dedans(p: Vector3) -> bool:
+	return -p.z > RAMPE.y and -p.z < BOUT and absf(p.x) < 0.5 * LARGE_SALLE_M and p.y < PLAFOND_M
 
 
 ## Où tombent les pépites de la salle.
