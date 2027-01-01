@@ -51,6 +51,9 @@ void vertex() {
 void fragment() {
 	vec3 couleur = a_image ? texture(image, UV).rgb * pow(COLOR.rgb, vec3(0.6)) : pow(COLOR.rgb * teinte, vec3(2.2));
 	if (rondin) {
+		if (a_image) {
+			couleur = texture(image, UV2).rgb;
+		}
 		float cernes = 0.5 + 0.5 * sin(UV.y * 34.0 + 1.5 * sin(UV.y * 9.0));
 		vec3 aubier = mix(ecran(0.80, 0.58, 0.37), ecran(0.95, 0.79, 0.55), smoothstep(0.15, 0.75, UV.y)) * (0.90 + 0.12 * cernes);
 		couleur = mix(couleur, aubier, smoothstep(0.003, 0.006, UV.x));
