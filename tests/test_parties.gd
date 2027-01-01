@@ -53,19 +53,6 @@ func test_personnage_lu() -> bool:
 	return ok
 
 
-## Chaque forme proposée existe dans le modèle, sinon le choix ne montrerait rien.
-func test_modele_du_personnage() -> bool:
-	var scene: Node = (load("res://monde/modeles/personnage.glb") as PackedScene).instantiate()
-	var noms := scene.find_children("*", "MeshInstance3D", true, false).map(func(n: Node) -> String: return n.name)
-	scene.free()
-	for liste: Array in Aspect.FORMES.values():
-		for nom: String in liste:
-			if nom and nom not in noms:
-				print("  il manque ", nom)
-				return false
-	return true
-
-
 ## Un biome ou un curseur ajouté doit avoir son nom ici aussi.
 func test_rien_d_oublie_dans_les_listes() -> bool:
 	var ok := Outils.MILIEUX.size() == Archipel.NB and Outils.TEINTES.size() == Archipel.NB + 1

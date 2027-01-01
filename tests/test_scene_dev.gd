@@ -1,6 +1,7 @@
 extends RefCounted
 ## Le menu et le mode dev dans le vrai jeu, sans fenêtre, avec les touches.
 
+const Aspect := preload("res://monde/aspect.gd")
 const ModeDev := preload("res://monde/mode_dev.gd")
 const Preferences := preload("res://monde/preferences.gd")
 
@@ -61,6 +62,20 @@ func _taper(code: Key) -> void:
 		Input.parse_input_event(e)
 		Input.flush_buffered_events()
 		await _attendre(1)
+
+
+## Chaque forme proposée existe dans le modèle, sinon le choix ne montrerait rien.
+## Ici et pas dans test_parties.gd : lire un modèle demande le fil principal.
+func test_modele_du_personnage(_arbre: SceneTree) -> bool:
+	var scene: Node = (load("res://monde/modeles/personnage.glb") as PackedScene).instantiate()
+	var noms := scene.find_children("*", "MeshInstance3D", true, false).map(func(n: Node) -> String: return n.name)
+	scene.free()
+	for liste: Array in Aspect.FORMES.values():
+		for nom: String in liste:
+			if nom and nom not in noms:
+				print("  il manque ", nom)
+				return false
+	return true
 
 
 ## Mode dev coupé : F1, F3 et F4 ne font rien. Rallumé : ils répondent. Recoupé en vol : on redescend.
