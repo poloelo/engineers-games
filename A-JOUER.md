@@ -11,8 +11,10 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Touche | Effet |
 |---|---|
 | ZQSD, Maj | marcher, courir. Sur le bateau : Q et D tiennent la barre, Z et S poussent sur le fond avec une gaffe |
-| Clic gauche | ramasser, poser, donner à ce qu'on regarde, frapper un arbre (4 coups) |
-| E | se servir de ce qu'on regarde : fourneau, machine (allumer, puis lancer le volant), brouette, cale, bateau, tour |
+| Clic gauche, mains vides | ramasser, poser, donner à ce qu'on regarde |
+| 1, 2, molette | hache, pioche, mains |
+| Clic gauche, outil en main | tenir pour lever, lâcher pour frapper. Plus on lève, plus ça tape |
+| E | prendre un outil, saisir ou lâcher un rondin ou un morceau de roche, vider le sac sur un plateau ; se servir de ce qu'on regarde : fourneau, machine (allumer, puis lancer le volant), brouette, cale, bateau, tour |
 | Maj + E | éteindre la machine |
 | Tab | monde bleu : régler sa machine |
 | B puis clic | poser sa machine dehors ou dans le bateau |
@@ -68,6 +70,11 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 
 ## À essayer
 
+- Prendre la hache et la pioche posées devant l'atelier. Entailler un arbre d'un côté : il tombe de ce côté-là.
+- Abattre un arbre en haut d'une pente, puis le débiter là où il s'arrête.
+- Saisir un tronc trop lourd par un bout : il se traîne. Coupé plus court, il se porte.
+- Frapper un bloc dans ses fentes sombres, puis n'importe où : les fentes demandent bien moins de coups.
+- Les blocs tachés de vert cachent du cuivre. Les petits morceaux vont dans le sac (25 kg), les gros se portent.
 - Une machine trop petite devant la mine : l'eau remonte.
 - Un feu plus fort ou un plus gros cylindre dans le bateau : la traversée passe de 5,6 à 4 minutes.
 - Partir sans bois, puis tenir T : on dérive jusqu'à la plage.
@@ -79,10 +86,14 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 - La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe ni son treuil. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
 - Ce qui tourne lourd se paie en pierre, ce qui tient la pression en cuivre, le reste en bois.
 - Dehors, le bois et l'eau descendent seuls dans la machine. Sans eau, le foyer se ferme : elle n'éclate pas à sec.
-- Un arbre donne 4 bûches de 10 kg. Une charge ralentit, la brouette porte 150 kg.
+- Un arbre donne son propre poids de bois, moins les copeaux. Une charge ralentit, la brouette porte 150 kg.
+- La hache et la pioche sont données toutes faites. Les assembler, tête et manche, viendra après.
+- Deux bras soulèvent 49 kg. Au-delà, on traîne ou on fait rouler.
+- Le sol ne se creuse pas : on casse des blocs posés dessus. Neuf blocs sont placés près de l'atelier, d'autres remplacent des rochers de la prairie.
+- Un tronc en mouvement traverse le joueur sans lui faire mal. Immobile et lourd, il redevient solide : on peut monter dessus.
 - Il y a deux dépôts, un à l'atelier et un sur la plage. Ils ne partagent rien.
 - La mine est une butte posée sur le terrain, pour ne pas creuser l'île.
-- Il faut du cuivre de la mine ou d'une grotte pour le bateau : la surface n'en donne que 16 kg.
+- Un filon de surface donne environ 60 kg de cuivre : avec la pioche, la mine et les grottes ne sont plus obligatoires pour le bateau.
 - Le bateau jette l'ancre quand on descend. Rien ne se perd en mer : tout revient sur la plage.
 - « Nouvelle partie » garde le plan du monde bleu.
 - Une machine éteinte, froide et arrêtée n'est plus calculée. Elle reprend dès qu'on y touche.
@@ -92,9 +103,11 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 - La nuit du mode dev est approximative : les feuillages y restent trop clairs, car le jeu n'a pas encore de nuit.
 - Le personnage ne bouge pas les jambes. On ne le voit qu'au menu, par son ombre, et en mode dev.
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
+- Seuls les deux arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
+- Une seule main tient le manche, et le feuillage disparaît d'un coup quand les branches cassent.
+- Un rondin ne se fend pas dans la longueur, et on ne taille rien.
 - Les rivières n'entraînent ni le joueur ni les objets : leur courant ne se voit qu'à la surface. Créer un monde prend environ cinq secondes.
 - Dans de rares mondes, la rampe d'une tour est trop étroite pour monter (une tour sur douze mondes essayés).
-- Les arbres du décor ne se coupent pas, seulement ceux près de l'atelier et de la plage.
 - La fluidité sur une vraie carte graphique n'a pas été mesurée (1 à 2,5 millions de triangles, 600 à 1000 appels de dessin par image).
 - Allumée, la machine d'exemple met 3 min 20 à monter en pression (50 s avec T), et rien ne dit d'attendre.
 - La marche jusqu'à la plage est longue et vide, environ 7 minutes en courant.
@@ -108,6 +121,7 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 
 ## Questions
 
+0. Abattre et casser : est-ce amusant en soi ? Trop de coups, pas assez ? Le bruit est-il juste ?
 1. La marche vers la plage : garder, ou rapprocher la mine et l'atelier ?
 2. Devine-t-on seul qu'il faut une machine devant la mine ?
 3. Les attentes (chauffer, pomper, traverser) sont-elles agréables avec T, ou trop longues ?

@@ -159,6 +159,14 @@ func recentrer(decalage: Vector3) -> void:
 	recentre.emit(decalage)
 
 
+## Un objet va disparaître.
+func oublier(objet: RigidBody3D) -> void:
+	objets.erase(objet)
+	_positions.erase(objet)
+	_surveilles.erase(objet)
+	_besoins.erase(objet)
+
+
 func _tous() -> Array[Node3D]:
 	var tous: Array[Node3D] = [joueur]
 	tous.append_array(fixes)

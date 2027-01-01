@@ -12,12 +12,17 @@ const Mine := preload("res://monde/mine.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Preferences := preload("res://monde/preferences.gd")
 const Formes := preload("res://monde/formes.gd")
+const Recolte := preload("res://monde/recolte.gd")
+const Bois := preload("res://monde/bois.gd")
+const Arbres := preload("res://monde/arbres.gd")
 
+const PORTABLE_KG := 46.0
 const REGLAGES := ["départ", "feu fort", "gros cylindre"]
 
 var scene: Node
 var jeu: Jeu
 var menu: Node
+var recolte: Recolte
 var joueur: Joueur
 var reglage := 0
 var captures := ""
@@ -41,6 +46,7 @@ func _initialize() -> void:
 	menu.parties.dossier = "user://auto_parties_%d/" % reglage
 	_effacer()
 	root.add_child(scene)
+	recolte = scene.get_node("Recolte")
 	joueur = scene.get_node("Atelier/Joueur")
 	# Sans fenêtre, inutile de découper le paysage : les parties avec fenêtre le font.
 	scene.get_node("Planete").set_process(DisplayServer.get_name() != "headless")
@@ -200,16 +206,71 @@ func _deposer(depot: int) -> void:
 	await _verifier(jeu.porte.is_empty(), "impossible de poser")
 
 
+## Un arbre : la hache, la chute, le débit en morceaux qu'on peut porter, puis le dépôt.
 func _couper(d: Dictionary) -> void:
+	if "hache" not in recolte.possedes:
+		await _aller(recolte.outils_poses.hache.global_position + joueur.up_direction * 0.5)
+		recolte.utiliser()
+		await _verifier("hache" in recolte.possedes, "impossible de prendre la hache")
 	for a in jeu.arbres:
-		if a.noeud and Vector2(a.est - d.est, a.nord - d.nord).length() < 70.0:
-			var tronc: Vector3 = a.noeud.global_position + joueur.up_direction * 1.5
-			await _aller(tronc)
-			for i in Jeu.COUPS_ARBRE:
-				await _cliquer()
-			await _verifier(a.noeud == null, "l'arbre ne tombe pas")
-			return
+		if not a.noeud or Vector2(a.est - d.est, a.nord - d.nord).length() > 70.0:
+			continue
+		recolte.choisir("hache")
+		var avant := recolte.vivants.duplicate()
+		# Le tronc n'est pas droit : viser son axe à un mètre, pas l'aplomb du pied.
+		var axe := Arbres.tronc("prairie_arbre_b", a.noeud.get_child(1).scale.x).axe_en(1.0)
+		var vise := jeu.reperer(a.noeud.global_transform * Vector3(axe.x, 1.0, axe.y))
+		await _aller(jeu.point(vise.x, vise.y, vise.z), 1.6)
+		for i in 40:
+			_regarder(jeu.point(vise.x, vise.y, vise.z))
+			await _coup_de_hache()
+			if recolte.vivants.size() > avant.size() + 1:
+				break
+		var bois := func() -> Array: return recolte.vivants.filter(func(v: RigidBody3D) -> bool: return v is Bois and not v.ancre and v not in avant)
+		await _verifier(bois.call().size() == 1, "l'arbre ne tombe pas")
+		await _attendre(360)
+		# Débiter par un bout jusqu'à pouvoir tout soulever.
+		for essai in 300:
+			var lourds: Array = bois.call().filter(func(v: RigidBody3D) -> bool: return v.mass > PORTABLE_KG)
+			if lourds.is_empty():
+				break
+			var b: Bois = lourds[0]
+			var t: Object = b.sim
+			var y: float = t.bas_m + (t.haut_m - t.bas_m) * minf(0.5, 0.8 * PORTABLE_KG / b.mass)
+			var nb := recolte.vivants.size()
+			var ou := func() -> Vector3: return b.global_transform * Vector3(t.axe_en(y).x, y, t.axe_en(y).y)
+			await _aller(ou.call(), 1.0)
+			for i in 20:
+				_regarder(ou.call())
+				await _coup_de_hache()
+				if recolte.vivants.size() > nb:
+					break
+			await _verifier(recolte.vivants.size() > nb, "le tronc ne se débite pas")
+			await _attendre(60)
+		for b: Bois in bois.call():
+			await _aller(b.global_transform * b.center_of_mass, 1.0)
+			recolte.utiliser()
+			await _verifier(recolte.tenu != null, "impossible de saisir un rondin")
+			var tenu: RigidBody3D = recolte.tenu
+			var avant_kg: float = d.stock.bois
+			recolte.lacher()
+			# Il saute avec son rondin : c'est la marche qu'il ne fait pas.
+			await _aller(d.tas.bois.global_position, 1.8)
+			tenu.global_position += joueur.oeil().origin - joueur.oeil().basis.z * 1.4 - tenu.global_transform * tenu.center_of_mass
+			recolte.saisir(tenu, tenu.global_transform * tenu.center_of_mass)
+			await _attendre(1)
+			recolte.appuyer()
+			await _verifier(d.stock.bois > avant_kg + 1.0, "le rondin n'entre pas au dépôt")
+		recolte.choisir("")
+		return
 	await _bloque("plus d'arbres")
+
+
+func _coup_de_hache() -> void:
+	recolte.appuyer()
+	await _attendre(26)
+	recolte.relacher()
+	await _attendre(26)
 
 
 func _apporter_eau(cible: Callable, seaux: int) -> void:
