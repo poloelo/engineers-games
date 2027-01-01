@@ -356,13 +356,13 @@ func _aimanter(ids: Array, vers: Vector2) -> Vector2:
 	for autre: String in autres:
 		var a: Dictionary = plan.pieces[autre]
 		var place := vers
-		if type == "foyer" and a.type == "chaudiere":
+		if type == "foyer" and Pieces.est_chaudiere(a):
 			place = Vector2(a.x, a.y - a.rayon_m - 0.5 * Pieces.FOYER_M.y)
-		elif type == "chaudiere" and a.type == "foyer":
+		elif Pieces.est_chaudiere(piece) and a.type == "foyer":
 			place = Vector2(a.x, a.y + piece.rayon_m + 0.5 * Pieces.FOYER_M.y)
 		elif type == "tiroir" and a.type == "cylindre":
 			place = Pieces.attache(plan, autre, "lumiere") + Pieces.dessus(Pieces.direction(plan, autre)) * 0.02
-		elif type == "soupape" and a.type == "chaudiere":
+		elif type == "soupape" and Pieces.est_chaudiere(a):
 			place = Vector2(a.x, a.y + a.rayon_m)
 			if vers.distance_to(place) >= 2.0 * portee:
 				place = Pieces.attache(plan, autre, "vapeur")
@@ -398,7 +398,7 @@ func _accrocher(ids: Array) -> void:
 		elif port == "entree":
 			for autre: String in plan.pieces:
 				var a: Dictionary = plan.pieces[autre]
-				if a.type == "chaudiere" and Vector2(a.x, a.y + a.rayon_m).distance_to(Pieces.position(plan.pieces[id])) < Pieces.BRIDE_M:
+				if Pieces.est_chaudiere(a) and Vector2(a.x, a.y + a.rayon_m).distance_to(Pieces.position(plan.pieces[id])) < Pieces.BRIDE_M:
 					plan.relier(id, port, autre, "vapeur")
 
 
@@ -409,12 +409,12 @@ func _garder_colle(changer: Callable) -> void:
 		if lien.vers == "" or not lien.has("aire_m2") or not Pieces.est_bride(plan, lien):
 			continue
 		for sens: Array in [[lien.de, lien.port_de, lien.vers, lien.port_vers], [lien.vers, lien.port_vers, lien.de, lien.port_de]]:
-			if plan.pieces[sens[0]].type in ["tiroir", "soupape"] and plan.pieces[sens[2]].type in ["cylindre", "chaudiere"]:
+			if plan.pieces[sens[0]].type in ["tiroir", "soupape"] and plan.pieces[sens[2]].type in ["cylindre", "chaudiere", "forgee"]:
 				colles.append(sens)
 	var foyers: Array[Array] = []
 	for f: String in plan.pieces:
 		for c: String in plan.pieces:
-			if plan.pieces[f].type == "foyer" and plan.pieces[c].type == "chaudiere" and Pieces.chauffe(plan.pieces[f], plan.pieces[c]):
+			if plan.pieces[f].type == "foyer" and Pieces.est_chaudiere(plan.pieces[c]) and Pieces.chauffe(plan.pieces[f], plan.pieces[c]):
 				foyers.append([f, c, _sous(c) - Pieces.position(plan.pieces[f])])
 	changer.call()
 	for s: Array in colles:
@@ -722,7 +722,7 @@ func _taille_si_dedans(id: String, p: Vector2) -> float:
 			return bout if x > -0.03 and x < bout and absf(y) < 0.5 * piece.diametre_m else INF
 		"tiroir":
 			return 0.05 if x > -0.17 and x < 0.08 and absf(y) < 0.025 else INF
-		"chaudiere":
+		"chaudiere", "forgee":
 			return 0.3 if absf(ici.x) < 0.5 * Pieces.longueur_chaudiere_m(piece) and absf(ici.y) < piece.rayon_m else INF
 		"foyer":
 			return 0.25 if absf(ici.x) < 0.5 * Pieces.FOYER_M.x and absf(ici.y) < 0.5 * Pieces.FOYER_M.y else INF

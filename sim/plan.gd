@@ -36,6 +36,11 @@ func poser(type: String, x: float, y: float, reglages := {}) -> String:
 	var piece := {"type": type, "x": Pieces.arrondir(x), "y": Pieces.arrondir(y)}
 	for nom: String in Pieces.REGLAGES[type]:
 		piece[nom] = Pieces.borner(type, nom, reglages.get(nom, Pieces.REGLAGES[type][nom][0]))
+	if type == "forgee":
+		var forme := Pieces.forgee(reglages.get("forme"))
+		if forme.is_empty():
+			return ""
+		piece.merge(forme)
 	return _ajouter("pieces", piece)
 
 
@@ -167,6 +172,11 @@ static func lire(texte: String) -> RefCounted:
 			for nom: String in Pieces.REGLAGES[p.type]:
 				var valeur: float = p[nom] if _nombre(p.get(nom)) else Pieces.REGLAGES[p.type][nom][0]
 				piece[nom] = Pieces.borner(p.type, nom, valeur)
+			if p.type == "forgee":
+				var forme := Pieces.forgee(p.get("forme"))
+				if forme.is_empty():
+					continue
+				piece.merge(forme)
 			plan.pieces[id] = piece
 			plan._suivant = maxi(plan._suivant, id.to_int() + 1)
 	var lus: Variant = json.data.get("liens")

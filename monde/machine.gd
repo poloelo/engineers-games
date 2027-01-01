@@ -44,7 +44,7 @@ static func cadre_de(plan: Plan) -> Rect2:
 		if piece.type in Pieces.TROUS and piece.type != "trou_axe":
 			continue
 		var demi := Vector2.ONE * maxf(0.1, Pieces.rayon_m(piece))
-		if piece.type == "chaudiere":
+		if Pieces.est_chaudiere(piece):
 			demi = Vector2(0.5 * Pieces.longueur_chaudiere_m(piece), piece.rayon_m)
 		elif piece.type == "foyer":
 			demi = 0.5 * Pieces.FOYER_M
