@@ -7,10 +7,13 @@ const BOUFFEE_VIE_S := 1.1
 const JET_KG := 0.03
 const NB_BOUFFEES_MAX := 400
 const Textes := preload("res://vue/textes_bleu.gd")
+const SECOUSSE_M := 0.03  # quand une paroi lâche avec 5 kJ de vapeur derrière
 
 @export var bleu: MondeBleu
 
 var _bouffees: Array[Dictionary] = []
+var _secousse_m := 0.0
+var _entieres := {}  # les pièces forgées qui tenaient encore à l'image d'avant
 var _en_attente := {}  # masse sortie par chaque ouverture, pas encore dessinée
 var _chemin := {}  # lien -> de combien ses points ont avancé, en mètres
 var _coups := {}  # marteau -> ses coups déjà montrés
@@ -33,6 +36,8 @@ func _process(delta: float) -> void:
 		_souffler(dt_s)
 		for id: String in plan.liens:
 			_chemin[id] = _chemin.get(id, 0.0) + _vitesse_m_s(id, get_physics_process_delta_time() * bleu.ralenti * bleu.rythme) * dt_s
+	_secousse_m *= exp(-7.0 * delta)
+	position = _secousse_m * Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
 	queue_redraw()
 
 
@@ -81,6 +86,9 @@ func _souffler(delta: float) -> void:
 						"age": 0.5, "rayon": 0.02, "eau": false, "clarte": 3.0, "vitesse": Vector2(1.2 * cote, 0.5)})
 		_coups[id] = coups
 	for id: String in mecanisme.chaudieres:
+		if mecanisme.chaudieres[id].has("paroi") and mecanisme.chaudieres[id].paroi:
+			_souffler_forgee(id, mecanisme.chaudieres[id])
+			continue
 		_sortir(id, g.debit_kg[mecanisme.chaudieres[id].trou], Pieces.position(plan.pieces[id]) + Vector2(0.0, plan.pieces[id].rayon_m), Vector2.UP * -1.0)
 	for id: String in mecanisme.cylindres:
 		var piece: Dictionary = plan.pieces[id]
@@ -109,14 +117,34 @@ func _souffler(delta: float) -> void:
 	_bouffees = _bouffees.filter(func(b: Dictionary) -> bool: return b.age < BOUFFEE_VIE_S)
 
 
-func _sortir(nom: String, masse_kg: float, ou: Vector2, sens: Vector2, clarte := 1.0, eau := false) -> void:
+## La vapeur sort par la fente, sur toute sa longueur, aussi vite que la pression la pousse.
+func _souffler_forgee(id: String, c: Dictionary) -> void:
+	var paroi: Mecanisme.Paroi = c.paroi
+	var debit: float = mecanisme.gaz.debit_kg[c.trou]
+	var pression: float = maxf(0.0, c.chambre.pression_pa() - 101325.0)
+	var ici := Pieces.position(plan.pieces[id])
+	var demi := 0.5 * Pieces.longueur_chaudiere_m(plan.pieces[id])
+	if not paroi.eclatee:
+		_entieres[id] = true
+		_sortir(id, debit, ici + Vector2(0.0, paroi.piece.rayon_m + 0.02), Vector2.UP * -1.0)
+		return
+	if _entieres.erase(id):
+		_secousse_m = SECOUSSE_M * minf(1.5, sqrt(paroi.plus_haute_pa * paroi.volume_m3 / 5000.0))
+	var a := (float(paroi.fente.y) / Mecanisme.Paroi.NL * 2.0 - 1.0) * demi
+	var b := (float(paroi.fente.z + 1) / Mecanisme.Paroi.NL * 2.0 - 1.0) * demi
+	var vitesse := 1.0 + 3.0 * sqrt(pression / 1.0e6)
+	for i in 6:
+		_sortir("%s_%d" % [id, i], debit / 6.0, ici + Vector2(randf_range(a, b), paroi.piece.rayon_m + 0.02), Vector2(randf_range(-0.25, 0.25), 1.0), 1.6, false, vitesse)
+
+
+func _sortir(nom: String, masse_kg: float, ou: Vector2, sens: Vector2, clarte := 1.0, eau := false, vitesse := 1.0) -> void:
 	var masse: float = _en_attente.get(nom, 0.0) + maxf(0.0, masse_kg)
 	if masse > (JET_KG if eau else BOUFFEE_KG) and _bouffees.size() < NB_BOUFFEES_MAX:
 		# Volume de cette masse : vapeur à l'air libre à 0,6 kg/m³, ou eau.
 		var rayon := pow(masse / (1000.0 if eau else 0.6) * 3.0 / (4.0 * PI), 1.0 / 3.0)
 		_bouffees.append({
 			"position": ou, "age": 0.0, "rayon": minf(rayon, 0.2), "eau": eau, "clarte": clarte,
-			"vitesse": sens.normalized().rotated(randf_range(-0.3, 0.3)) * randf_range(0.5, 0.9),
+			"vitesse": sens.normalized().rotated(randf_range(-0.3, 0.3)) * randf_range(0.5, 0.9) * vitesse,
 		})
 		masse = 0.0
 	_en_attente[nom] = masse

@@ -2,6 +2,7 @@ extends "res://vue/dessin.gd"
 ## La bande de pièces, sur le côté, en pixels : des groupes titrés, un dessin et un nom par case.
 
 const Textes := preload("res://vue/textes_bleu.gd")
+const Etagere := preload("res://sim/etagere.gd")
 const MARGE := 0.05
 const NOM := 0.24  # part de la case, en bas, pour le nom
 
@@ -11,12 +12,20 @@ var _vu := []  # ce qui était dessiné
 var _icones := {}  # pour chaque case : un petit plan, son mécanisme et son cadre
 
 
+## Le dessin d'une case, fait la première fois qu'on la voit. Celui d'une pièce du joueur vient de sa forme.
 func _icone(cle: String) -> Dictionary:
 	if not _icones.has(cle):
 		var p := Plan.new()
-		p.poser(cle, 0.0, 0.0)
-		_icones[cle] = {"plan": p, "mecanisme": Mecanisme.new(p), "cadre": _cadre(cle)}
+		if cle.begins_with("forgee:"):
+			p.poser("forgee", 0.0, 0.0, {"forme": cle.trim_prefix("forgee:")})
+		else:
+			p.poser(cle, 0.0, 0.0)
+		_icones[cle] = {"plan": p, "mecanisme": Mecanisme.new(p), "cadre": _cadre("chaudiere" if cle.begins_with("forgee:") else cle)}
 	return _icones[cle]
+
+
+func _nom(case: String) -> String:
+	return Etagere.prendre(case.trim_prefix("forgee:")).nom if case.begins_with("forgee:") else Textes.PIECES[case].court
 
 
 func _process(_delta: float) -> void:
@@ -75,7 +84,7 @@ func _draw() -> void:
 			draw_rect(case.grow(-2.0), Color(MOUVEMENT, 0.12 + 0.1 * sin(Time.get_ticks_msec() * 0.006)))
 			draw_rect(case.grow(-2.0), MOUVEMENT, false, 2.0)
 		draw_rect(case, Color(TRAIT, 0.18), false, 1.0)
-		draw_string(police, Vector2(case.position.x, case.end.y - 0.08 * cote), Textes.PIECES[c.cle].court,
+		draw_string(police, Vector2(case.position.x, case.end.y - 0.08 * cote), _nom(c.cle),
 				HORIZONTAL_ALIGNMENT_CENTER, case.size.x, roundi(0.165 * cote), TRAIT if survolee else Color(TRAIT, 0.8))
 		case.size.y *= 1.0 - NOM
 		var icone := _icone(c.cle)

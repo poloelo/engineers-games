@@ -41,7 +41,7 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 		match piece.type:
 			"foyer":
 				_foyer(trouves, id, m.foyers[id])
-			"chaudiere":
+			"chaudiere", "forgee":
 				_chaudiere(trouves, id, m)
 			"cylindre":
 				_cylindre(trouves, id, piece, m.cylindres[id])

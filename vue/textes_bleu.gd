@@ -16,6 +16,15 @@ const PIECES := {
 			"fumee": ["Fumée", "Sans sortie de fumée, le feu respire mal et chauffe peu."],
 		},
 	},
+	"forgee": {
+		"nom": "Pièce forgée", "court": "Pièce forgée",
+		"quoi": "Un tube de cuivre fait à la forge.",  # sa vraie fiche est écrite par fiche.gd, d'après sa forme
+		"reglages": {},
+		"attaches": {
+			"vapeur": ["Vapeur", "La sortie, en haut, vers un tiroir ou une soupape."],
+			"eau": ["Eau", "L'entrée d'eau. Il faut une pompe pour pousser contre la pression."],
+		},
+	},
 	"chaudiere": {
 		"nom": "Chaudière", "court": "Chaudière",
 		"quoi": "Une cuve d'eau fermée. L'eau chauffée devient vapeur et la pression monte. Sur le cadran, l'aiguille montre la pression, le trait orange ce que la paroi peut tenir.",

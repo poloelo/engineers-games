@@ -117,7 +117,7 @@ func _batir(id: String, piece: Dictionary) -> void:
 				for x: float in [-0.13, 0.13]:
 					_boite(self, Vector3(0.05, ici.y, 0.25), Formes.PIERRE, Vector3(ici.x + x, 0.5 * ici.y - 0.04, 0.0))
 			_boite(self, Vector3(0.09, 0.9, 0.09), FONTE, ici + Vector3(0.5 * f.x + 0.05, 0.5, -0.1))
-		"chaudiere":
+		"chaudiere", "forgee":
 			Formes.rond(self, piece.rayon_m, Pieces.longueur_chaudiere_m(piece), Formes.CUIVRE, Transform3D(Basis(Vector3.BACK, PI / 2.0), ici), false)
 		"soupape":
 			_boite(self, Vector3(0.03, 0.08, 0.03), Formes.CUIVRE, ici + Vector3(0.0, 0.04, 0.0))

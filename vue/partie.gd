@@ -12,6 +12,9 @@ const Formes := preload("res://monde/formes.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Synthese := preload("res://vue/synthese.gd")
 const Personnage := preload("res://vue/personnage.gd")
+const Forge := preload("res://monde/forge.gd")
+const Herbes := preload("res://vue/herbes.gd")
+const VueForge := preload("res://vue/forge.gd")
 
 const LAMPE_M := 96.0
 const FIN_S := 14.0
@@ -108,6 +111,7 @@ func _process(delta: float) -> void:
 		_habiller(m)
 	if jeu.bateau and jeu.bateau.machine:
 		_habiller(jeu.bateau.machine)
+	_montrer_forge()
 	_montrer_fantome()
 	_montrer_courroie()
 	_montrer_lumiere()
@@ -120,6 +124,18 @@ func _habiller(m: Machine) -> void:
 	if not m.has_meta("habillee"):
 		m.set_meta("habillee", true)
 		m.add_child(Machine3D.new(m))
+
+
+func _montrer_forge() -> void:
+	var f: Forge = jeu.forge if is_instance_valid(jeu.forge) else null
+	if f and not f.has_meta("habillee"):
+		f.set_meta("habillee", true)
+		f.add_child(VueForge.new(f))
+		var ici: Vector4 = jeu._ancres[f]
+		Herbes.matiere().set_shader_parameter("forge", Vector3(ici.x, ici.y, 2.4))
+	# À la forge, c'est la souris qui vise : pas de viseur au milieu ni d'objet en main.
+	var ouverte := f != null and f.ouverte
+	(get_node("../Viseur") as CanvasLayer).visible = not ouverte
 
 
 func _entendre(nom: String) -> void:

@@ -904,6 +904,142 @@ def fleurs():
     return peindre(trimesh.Trimesh(np.array(s), np.array(f), process=False), np.array(c))
 
 
+# --- L'atelier de forge ---
+
+FER, BOIS_F = np.array([0.33, 0.35, 0.39]), np.array([0.50, 0.34, 0.20])
+
+
+def pave(g, c, demi, rond=0.02):
+    """Une boîte aux arêtes usées."""
+    q = [np.abs(a - m) - d + rond for a, m, d in zip((g.x, g.y, g.z), c, demi)]
+    dehors = np.sqrt(sum(np.maximum(a, 0) ** 2 for a in q))
+    return dehors + np.minimum(np.maximum(np.maximum(q[0], q[1]), q[2]), 0) - rond
+
+
+def poutre(a, b, large, haut, teinte=BOIS_F, graine=0):
+    """Un madrier de a à b, équarri à la main : ses coins ne sont pas tout à fait droits."""
+    a, b = np.array(a, float), np.array(b, float)
+    u = (b - a) / np.linalg.norm(b - a)
+    v = np.cross(u, (0, 1, 0) if abs(u[1]) < 0.9 else (0, 0, 1))
+    v /= np.linalg.norm(v)
+    w = np.cross(v, u)
+    h = np.random.default_rng(graine)
+    s = [p + v * x * large * h.uniform(0.43, 0.53) + w * y * haut * h.uniform(0.43, 0.53) for p in (a, b) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    m = trimesh.convex.convex_hull(np.array(s))
+    m.unmerge_vertices()
+    return peindre(m, teinte * h.uniform(0.82, 1.12))
+
+
+def forge_enclume():
+    """Un bloc de fer posé sur une souche cerclée. Dessus à 0,82 m."""
+    g = Grille((-0.5, -0.06, -0.42), (0.5, 0.9, 0.42), 120, 301)
+    a = np.arctan2(g.z, g.x)
+    r = np.hypot(g.x / 1.12, g.z)
+    souche = np.maximum(r - (0.34 + 0.05 * np.clip(0.3 - g.y, 0, 1) + 0.008 * np.sin(11 * a + 2 * np.sin(3 * a))), g.y - 0.64)
+    m = [maille(g, souche, 1100, lambda p, n: BOIS_F * (0.62 + 0.35 * np.clip(n[:, 1:2], 0, 1) + 0.25 * p[:, 1:2]))]
+    bloc = pave(g, (0, 0.72, 0), (0.44, 0.10, 0.35), 0.022) + 0.004 * g.bruit(0.16)
+    bloc = np.minimum(np.maximum(bloc, g.y - 0.82), 99)
+    m.append(aretes(maille(g, bloc, 1500, lambda p, n: FER * (0.72 + 0.5 * np.clip(n[:, 1:2], 0, 1)), False), 0.5))
+    cercle = np.maximum(np.abs(r - 0.365) - 0.02, np.abs(g.y - 0.5) - 0.035)
+    m.append(maille(g, cercle, 700, FER * 0.8, False))
+    return assembler(*m)
+
+
+def forge_foyer():
+    """Une cuve de pierres maçonnées, pleine de charbon. Bord à 0,80 m, braises à part."""
+    ms = []
+    h = np.random.default_rng(302)
+    for rang in range(3):
+        nb = 9
+        for i in range(nb):
+            k = (i + 0.5 * (rang % 2)) * 2 * np.pi / nb
+            g = Grille((-0.26, -0.22, -0.26), (0.26, 0.22, 0.26), 30, 310 + 20 * rang + i)
+            d = g.bloc((0, 0, 0), (0.205, 0.155, 0.15), 5, 0.05, 0.86)
+            m = maille(g, d, 130, np.array([0.55, 0.55, 0.56]) * h.uniform(0.78, 1.06), False)
+            t = trimesh.transformations.translation_matrix((0.50 * np.cos(k), 0.13 + 0.265 * rang, 0.50 * np.sin(k))) @ trimesh.transformations.rotation_matrix(np.pi / 2 - k, (0, 1, 0))
+            m.apply_transform(t)
+            ms.append(aretes(m, 0.35))
+    g = Grille((-0.45, 0.3, -0.45), (0.45, 0.8, 0.45), 60, 303)
+    lit = np.maximum(np.hypot(g.x, g.z) - 0.43, g.y - 0.58 - 0.05 * g.bruit(0.1))
+    ms.append(maille(g, lit, 900, np.array([0.13, 0.12, 0.13]), False))
+    return assembler(*ms)
+
+
+def forge_braises():
+    """Les morceaux de charbon du dessus : c'est le jeu qui les fait rougir."""
+    h = np.random.default_rng(304)
+    ms = []
+    for i in range(70):
+        r, k = 0.38 * np.sqrt(h.uniform()), h.uniform(0, 2 * np.pi)
+        t = h.uniform(0.035, 0.065)
+        pts = h.normal(size=(9, 3))
+        pts = pts / np.linalg.norm(pts, axis=1)[:, None] * t * h.uniform(0.75, 1.1, (9, 1))
+        m = trimesh.convex.convex_hull(pts + (r * np.cos(k), 0.63 + h.uniform(-0.015, 0.03) + 0.04 * (1 - r / 0.38), r * np.sin(k)))
+        m.unmerge_vertices()
+        ms.append(peindre(m, np.ones(3) * h.uniform(0.25, 1.0)))
+    return assembler(*ms)
+
+
+def forge_chevalet():
+    """Deux tréteaux et un axe de fer à 1,02 m : on y roule la plaque."""
+    ms = []
+    for i, x in enumerate((-0.43, 0.43)):
+        for j, z in enumerate((-0.30, 0.30)):
+            ms.append(poutre((x, -0.03, z), (x * 0.99, 1.02, 0.03 * np.sign(z)), 0.075, 0.075, graine=320 + 2 * i + j))
+        ms.append(poutre((x, 0.42, -0.21), (x, 0.42, 0.21), 0.06, 0.07, graine=330 + i))
+    ms.append(poutre((-0.43, 0.2, 0.0), (0.43, 0.2, 0.0), 0.06, 0.08, graine=335))
+    axe = trimesh.creation.cylinder(0.018, 1.04, 14, transform=trimesh.transformations.translation_matrix((0, 1.02, 0)) @ trimesh.transformations.rotation_matrix(np.pi / 2, (0, 1, 0)))
+    ms.append(aretes(peindre(axe, FER), 0.6))
+    return assembler(*ms)
+
+
+def forge_marteau():
+    """La masse. L'origine est au milieu de la face qui frappe, le manche part vers +Z."""
+    g = Grille((-0.1, -0.02, -0.1), (0.1, 0.24, 0.1), 72, 305)
+    r = np.hypot(g.x, g.z)
+    a = np.maximum(np.abs(g.x), np.abs(g.z)) * 0.55 + 0.45 * r  # un carré aux coins ronds
+    corps = a - np.interp(g.y, [0, 0.02, 0.05, 0.09, 0.14, 0.19, 0.215], [0.050, 0.062, 0.062, 0.050, 0.050, 0.058, 0.050])
+    d = np.maximum(corps, np.maximum(0.0 + 2.2 * r * r - g.y, g.y - 0.215))
+    tete = aretes(maille(g, d, 900, lambda p, n: FER * (0.85 + 0.45 * np.clip(-n[:, 1:2], 0, 1)), False), 0.5)
+    g = Grille((-0.05, 0.05, -0.08), (0.05, 0.18, 0.86), 150, 306)
+    manche = np.hypot(g.x / 0.75, g.y - 0.115) - np.interp(g.z, [-0.07, 0.1, 0.45, 0.78, 0.84], [0.022, 0.021, 0.017, 0.022, 0.026])
+    manche = np.maximum(manche, np.maximum(-0.065 - g.z, g.z - 0.85))
+    return assembler(tete, maille(g, manche, 500, lambda p, n: BOIS_F * (1.25 - 0.25 * np.clip(p[:, 2:3], 0, 1)), False))
+
+
+def forge_abri():
+    """Quatre poteaux, un toit qui descend vers l'arrière, trois murs de planches, et un sol de dalles."""
+    ms = []
+    for i, (x, z, y) in enumerate([(-2.05, 1.25, 2.75), (2.05, 1.25, 2.75), (-2.05, -1.25, 2.2), (2.05, -1.25, 2.2)]):
+        ms.append(poutre((x, -0.3, z), (x, y, z), 0.17, 0.17, graine=340 + i))
+        ms.append(poutre((x, y - 0.55, z), (x - 0.5 * np.sign(x), y - 0.04, z), 0.09, 0.09, graine=350 + i))
+    for i, (z, y) in enumerate([(1.25, 2.82), (-1.25, 2.27)]):
+        ms.append(poutre((-2.4, y, z), (2.4, y, z), 0.15, 0.17, graine=360 + i))
+    for i in range(17):
+        x = -2.4 + 0.3 * i
+        h = np.random.default_rng(370 + i)
+        ms.append(poutre((x, 2.99 + h.uniform(0, 0.02), 1.72 + h.uniform(-0.06, 0.06)), (x, 2.25 + h.uniform(0, 0.02), -1.72 + h.uniform(-0.1, 0.1)), 0.31, 0.045, BOIS_F * 0.92, 380 + i))
+    # Le fond et les côtés sont fermés : il y fait sombre, on voit le métal rougir.
+    for i in range(15):
+        x = -2.1 + 0.3 * i
+        h = np.random.default_rng(440 + i)
+        ms.append(poutre((x, -0.3, -1.36), (x + h.uniform(-0.01, 0.01), 2.36, -1.36), 0.315, 0.05, BOIS_F * h.uniform(0.62, 0.78), 440 + i))
+    for cote in (-1, 1):
+        for i in range(7):
+            z = -1.2 + 0.3 * i
+            ms.append(poutre((2.14 * cote, -0.3, z), (2.14 * cote, 2.24 + 0.21 * (z + 1.35), z), 0.05, 0.315, BOIS_F * 0.7, 460 + i + 10 * cote))
+    for i in range(6):
+        ms.append(poutre((-1.95 + 0.13 * i, 0.0, -1.05), (-1.95 + 0.13 * i, 0.5 + 0.1 * (i % 3), -1.12), 0.1, 0.1, BOIS_F * 0.8, 400 + i))
+    h = np.random.default_rng(410)
+    for i in range(7):
+        for j in range(5):
+            g = Grille((-0.42, -0.1, -0.42), (0.42, 0.1, 0.42), 30, 420 + 7 * j + i)
+            m = maille(g, g.bloc((0, 0, 0), (0.33, 0.06, 0.31), 7, 0.06, 0.8), 90, np.array([0.60, 0.59, 0.56]) * h.uniform(0.82, 1.05), False)
+            m.apply_translation((-1.95 + 0.65 * i + h.uniform(-0.03, 0.03), -0.045, -1.25 + 0.63 * j + h.uniform(-0.03, 0.03)))
+            ms.append(aretes(m, 0.35))
+    return assembler(*ms)
+
+
 NOMS = {
     "champi_a": champi_a, "champi_b": champi_b, "champi_petit": champi_petit, "champi_bas": champi_bas, "champi_voile": champi_voile,
     "sel_cube": lambda: sel_cubes(2.4, 7, 111), "sel_pilier": sel_pilier, "source_cone": source_cone, "source_tour": source_tour,
@@ -921,6 +1057,8 @@ NOMS = {
     "ciel_ballon": ballon, "ciel_jardin": jardin,
     "feu_orgues": orgues, "feu_aiguille": lambda: lames(7, 12, 19), "feu_arbre_mort": arbre_mort,
     "glace_serac": serac, "grotte_cristal": cristal, "mine_entree": mine_entree, "plage_palmier": palmier,
+    "forge_enclume": forge_enclume, "forge_foyer": forge_foyer, "forge_braises": forge_braises, "forge_chevalet": forge_chevalet,
+    "forge_marteau": forge_marteau, "forge_abri": forge_abri,
 }
 
 
