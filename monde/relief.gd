@@ -4,6 +4,9 @@ extends RefCounted
 ## Après création, rien ne change : plusieurs fils peuvent l'appeler en même temps.
 
 const Archipel := preload("res://monde/archipel.gd")
+const Biomes := preload("res://monde/biomes.gd")
+const Reglages := preload("res://monde/reglages.gd")
+const Grottes := preload("res://monde/grottes.gd")
 
 const RAYON_M := 159155.0  # 1000 km de tour
 const RAYON_PLAT_M := 6.0  # sol plat sous l'atelier
@@ -20,23 +23,88 @@ const COTE_TABLE := 64
 
 var altitude_depart_m := 0.0  ## Celle du relief naturel à cet endroit, gardée à plat autour.
 
-var archipel := Archipel.new()
+var reglages: Reglages
+var archipel: Archipel
+var biomes: Biomes
+var grottes := Grottes.new()
+var geants: Array[Vector2] = []  ## Les arbres géants : est, nord.
 
 var _table := PackedFloat32Array()
 
 
-func _init(graine := 8) -> void:
+func _init(graine := 8, p_reglages: Reglages = null) -> void:
+	reglages = p_reglages if p_reglages else Reglages.new(graine)
 	# Pas de bruit de Godot ici : il arrondit ses coordonnées à 16 mm, ce qui fait des marches
 	# dans les pentes, même quand il ne sert qu'aux continents.
 	var hasard := RandomNumberGenerator.new()
-	hasard.seed = graine
+	hasard.seed = reglages.graine
 	_table.resize(COTE_TABLE * COTE_TABLE * COTE_TABLE)
 	for i in _table.size():
 		_table[i] = hasard.randf_range(-1.0, 1.0)
 	altitude_depart_m = Archipel.PLAINE_M
-	archipel.tracer_chemin(func(est: float, nord: float) -> float:
+	archipel = Archipel.new(reglages)
+	biomes = Biomes.new(_bruit, archipel, reglages)
+	var altitude_en := func(est: float, nord: float) -> float:
 		var d := direction(est, nord)
-		return _altitude_archipel_m(d[0] * RAYON_M, d[1] * RAYON_M, d[2] * RAYON_M, est, nord))
+		return _altitude_archipel_m(d[0] * RAYON_M, d[1] * RAYON_M, d[2] * RAYON_M, est, nord)
+	archipel.trouver_cale(altitude_en)
+	archipel.tracer_chemins(altitude_en)
+	grottes.chercher(archipel, reglages.graine, altitude_en)
+	for region in archipel.regions:
+		if region.milieu == Archipel.FORET:
+			_planter_geant(region.ou, 330.0, 620.0, altitude_en)
+	for terre in archipel.terres:
+		if terre.milieu == Archipel.FORET:
+			for i in 5:
+				_planter_geant(terre.ou + Archipel.vers(i * TAU / 5.0) * 0.5 * terre.rayon, 0.0, 300.0, altitude_en)
+
+
+## Sur l'endroit le plus plat trouvé autour, hors de l'eau et des chemins.
+func _planter_geant(autour: Vector2, mini_m: float, maxi_m: float, altitude_en: Callable) -> void:
+	var mieux := INF
+	var place := Vector2.ZERO
+	for i in 40:
+		var ou := autour + Vector2.from_angle(i * 2.4 + reglages.graine) * lerpf(mini_m, maxi_m, i / 40.0)
+		var d := direction(ou.x, ou.y)
+		var h: float = altitude_en.call(ou.x, ou.y)
+		if h < 8.0 or h > 300.0 or archipel.ecart_chemin_m(ou) < 16.0 or milieux_en(d[0], d[1], d[2], h)[Archipel.FORET] < 0.7:
+			continue
+		var ecart := 0.0
+		for k in 6:
+			var q := ou + Vector2.from_angle(k * TAU / 6.0) * 9.0
+			ecart = maxf(ecart, absf(altitude_en.call(q.x, q.y) - h))
+		if ecart < mieux:
+			mieux = ecart
+			place = ou
+	if mieux < 6.0:
+		geants.append(place)
+
+
+## Est et nord d'une direction, dans le plan du départ. Infini de l'autre côté de la planète.
+static func plan(d: PackedFloat64Array) -> Vector2:
+	if d[1] * DEPART_Y + d[2] * DEPART_Z <= 0.0:
+		return Vector2(INF, INF)
+	return Vector2(d[0] * RAYON_M, (d[1] * DEPART_Z - d[2] * DEPART_Y) * RAYON_M)
+
+
+## Les plantes se groupent en taches d'une cinquantaine de mètres.
+func bosquet(d: PackedFloat64Array, decalage := 0.0) -> bool:
+	return _bruit(d[1] * RAYON_M, d[2] * RAYON_M, d[0] * RAYON_M, 1.0 / 58.0) + decalage > 0.08
+
+
+## De la lave ici ? 0 : non, 1 : en plein milieu d'une coulée ou dans le cratère.
+func lave(d: PackedFloat64Array, altitude: float) -> float:
+	var large := 0.030 * reglages.hostile
+	var force := smoothstep(large + 0.008, large, biomes.lit_de_lave(d[0] * RAYON_M, d[1] * RAYON_M, d[2] * RAYON_M)) if large > 0.0 and altitude > 7.0 else 0.0
+	var ou := plan(d)
+	if is_finite(ou.x):
+		if biomes.calme(ou.x, ou.y) < 0.98 or archipel.montagne_m(ou.x, ou.y, 0.0) > 60.0:
+			force = 0.0
+		force *= smoothstep(5.0, 11.0, archipel.ecart_chemin_m(ou))
+		for terre in archipel.terres:
+			if terre.milieu == Archipel.FEU and ou.distance_to(terre.ou) < 1.3 * Archipel.CRATERE_M:
+				return 1.0 if altitude < Archipel.LAC_DE_LAVE_M + 2.0 else 0.0
+	return force
 
 
 ## Direction du point (est, nord) du plan de départ. L'inverse exact du calcul de altitude_m().
@@ -61,6 +129,8 @@ func altitude_m(x: float, y: float, z: float) -> float:
 		altitude = lerpf(altitude, _altitude_naturelle_m(x, y, z), smoothstep(Archipel.RAYON_M, Archipel.RACCORD_M, ecart_m))
 	if ecart_m < RAYON_RACCORD_M:
 		altitude = lerpf(altitude_depart_m, altitude, smoothstep(RAYON_PLAT_M, RAYON_RACCORD_M, ecart_m))
+	elif ecart_m < 1.3 * Archipel.ILE_M:
+		altitude = grottes.tailler_m(est, nord, altitude)
 	return altitude
 
 
@@ -71,12 +141,48 @@ func _altitude_archipel_m(px: float, py: float, pz: float, est: float, nord: flo
 	var forme := archipel.forme_m(est, nord, grain, large)
 	if forme < -60.0:
 		return forme + 0.3 * grain
+	var parts := biomes.parts_dessinees(px, py, pz, est, nord)
 	# Presque rien sur la plaine et la plage, beaucoup sur les pentes de la montagne.
 	var rude := smoothstep(100.0, 500.0, forme)
 	var plat := smoothstep(1.0, 20.0, forme)
 	var altitude := forme + (0.05 * plat + 0.45 * rude) * grain
 	altitude += (0.6 * plat + 2.5 * rude) * _bruit(px, py, pz, 1.0 / 17.0) + 0.12 * _bruit(py, pz, px, 1.0 / 6.0)
+	# L'île 2 garde sa grande plaque lisse : c'est sa silhouette qu'on vise depuis le sommet.
+	var sur_ile2 := Vector2(est, nord).distance_to(archipel.ile2) < 2.0 * Archipel.ILE2_RAYON_M
+	# Des arêtes et des couloirs sur la montagne.
+	if not sur_ile2:
+		altitude += rude * (190.0 * (0.33 - absf(_bruit(pz, px, py, 1.0 / 310.0))) + 50.0 * (0.33 - absf(_bruit(py, px, pz, 1.0 / 105.0)))) * smoothstep(60.0, 260.0, Vector2(est, nord).distance_to(archipel.sommet))
+	var place := smoothstep(4.0, 24.0, forme) * biomes.calme(est, nord)
+	if est * est + nord * nord < 9.0e6:
+		place *= 1.0 - smoothstep(60.0, 320.0, archipel.montagne_m(est, nord, 0.0))
+	elif parts[Archipel.FEU] > 0.0:
+		place *= 1.0 - 0.75 * smoothstep(120.0, 420.0, forme)
+	if sur_ile2:
+		place *= 0.25
+	if place > 0.0:
+		altitude += place * reglages.relief * biomes.relief_m(px, py, pz, parts, est, nord, est * est + nord * nord > 2.5e7)
 	return archipel.tailler_m(est, nord, altitude)
+
+
+## Les parts des milieux : voir monde/archipel.gd. La suite de la liste vient de monde/biomes.gd.
+func milieux_en(x: float, y: float, z: float, altitude: float) -> PackedFloat32Array:
+	var est := x * RAYON_M
+	var nord := (y * DEPART_Z - z * DEPART_Y) * RAYON_M
+	var ecart_m := INF
+	if y * DEPART_Y + z * DEPART_Z > 0.0:
+		ecart_m = sqrt(est * est + nord * nord)
+	var px := x * RAYON_M
+	var py := y * RAYON_M
+	var pz := z * RAYON_M
+	if ecart_m >= Archipel.RACCORD_M:
+		return biomes.parts_naturelles(px, py, pz, y, altitude)
+	var ici_parts := biomes.parts_dessinees(px, py, pz, est, nord)
+	if ecart_m > Archipel.RAYON_M:
+		var loin := biomes.parts_naturelles(px, py, pz, y, altitude)
+		var melange := smoothstep(Archipel.RAYON_M, Archipel.RACCORD_M, ecart_m)
+		for i in ici_parts.size():
+			ici_parts[i] = lerpf(ici_parts[i], loin[i], melange)
+	return ici_parts
 
 
 func _altitude_naturelle_m(x: float, y: float, z: float) -> float:
@@ -104,6 +210,9 @@ func _altitude_naturelle_m(x: float, y: float, z: float) -> float:
 		montagne += 0.18 * montagne * crete * crete
 		montagne += 0.07 * montagne * _bruit(px, py, pz, 1.0 / 800.0)
 		altitude += 1100.0 * smoothstep(0.06, 0.28, terre) * montagne
+	if terre > 0.0 and altitude > 4.0:
+		altitude += (reglages.relief * smoothstep(4.0, 30.0, altitude) * (1.0 - 0.8 * smoothstep(300.0, 700.0, altitude))
+				* biomes.relief_m(px, py, pz, biomes.parts_naturelles(px, py, pz, y, altitude), INF, INF, true))
 	return altitude
 
 

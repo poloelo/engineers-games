@@ -1,13 +1,28 @@
 shader_type spatial;
-render_mode diffuse_burley;
-// Mer provisoire : quatre bandes selon la profondeur, pour lire les fonds. UV.x : altitude du fond.
+// La mer en bandes, du bleu profond au turquoise, et son écume. UV.x : altitude du fond.
+// Décor : pas de houle simulée.
+
+#include "res://vue/peinture.gdshaderinc"
+
+void vertex() {
+	v_plan = plan_de((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, 0.0);
+}
 
 void fragment() {
-	float fond_m = -UV.x;
-	vec3 couleur = mix(vec3(0.08, 0.58, 0.57), vec3(0.04, 0.35, 0.48), smoothstep(3.5, 9.0, fond_m));
-	couleur = mix(couleur, vec3(0.02, 0.16, 0.32), smoothstep(18.0, 35.0, fond_m));
-	couleur = mix(couleur, vec3(0.003, 0.11, 0.41), smoothstep(80.0, 130.0, fond_m));
+	float ride = textureLod(bruit, v_plan / 37.0 + vec2(0.010, 0.006) * TIME, 0.0).r - 0.5;
+	float fond_m = -UV.x * (1.0 + 0.5 * ride);
+	vec3 couleur = mix(ecran(0.42, 0.85, 0.80), ecran(0.24, 0.64, 0.73), smoothstep(1.8, 4.5, fond_m));
+	couleur = mix(couleur, ecran(0.15, 0.46, 0.63), smoothstep(8.0, 20.0, fond_m));
+	couleur = mix(couleur, ecran(0.05, 0.34, 0.62), smoothstep(45.0, 110.0, fond_m));
+	float loin = length(VERTEX);
+	// Des vagues larges et calmes, qui se perdent au loin.
+	float vague = texture(bruit, v_plan / vec2(61.0, 23.0) + vec2(0.02, 0.012) * TIME).r;
+	couleur *= 1.0 + 0.30 * (smoothstep(0.52, 0.60, vague) - 0.3) * exp(-loin / 900.0);
+	// Une ligne d'écume au bord, et une deuxième qui avance et recule.
+	float bord = -UV.x + 0.5 * ride + 0.18 * sin(0.7 * TIME + 5.0 * ride);
+	float ecume = smoothstep(0.42, 0.28, bord) + 0.6 * smoothstep(0.13, 0.05, abs(bord - 1.15 - 0.25 * sin(0.5 * TIME)));
+	couleur = mix(couleur, vec3(0.92, 0.97, 0.97), clamp(ecume, 0.0, 1.0) * smoothstep(2500.0, 800.0, loin));
 	ALBEDO = couleur;
-	ROUGHNESS = 0.6;
-	SPECULAR = 0.2;
+	ROUGHNESS = 0.45;
+	SPECULAR = 0.25;
 }

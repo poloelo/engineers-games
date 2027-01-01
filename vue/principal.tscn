@@ -20,6 +20,8 @@
 [ext_resource type="Script" path="res://monde/jeu.gd" id="jeu"]
 [ext_resource type="Script" path="res://vue/partie.gd" id="partie"]
 [ext_resource type="Script" path="res://vue/menu.gd" id="menu"]
+[ext_resource type="Script" path="res://monde/decor.gd" id="decor"]
+[ext_resource type="Script" path="res://vue/decor.gd" id="vue_decor"]
 
 [sub_resource type="FastNoiseLite" id="bruit_ciel"]
 frequency = 0.012
@@ -42,7 +44,15 @@ process_mode = 2
 [sub_resource type="Environment" id="env"]
 background_mode = 2
 sky = SubResource("ciel")
-tonemap_mode = 2
+ambient_light_source = 2
+ambient_light_color = Color(0.56, 0.68, 0.92, 1)
+ambient_light_energy = 0.52
+reflected_light_source = 1
+tonemap_mode = 0
+fog_enabled = true
+fog_light_color = Color(0.64, 0.79, 0.93, 1)
+fog_sky_affect = 0.0
+fog_density = 0.00016
 
 [sub_resource type="StandardMaterial3D" id="mat_eau"]
 transparency = 1
@@ -181,7 +191,13 @@ scale_max = 1.5
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.8660254, -0.3535534, 0.3535534, 0, 0.7071068, 0.7071068, -0.5, -0.6123724, 0.6123724, 0, 4, 0)
 shadow_enabled = true
-directional_shadow_max_distance = 10.0
+light_color = Color(1, 0.95, 0.84, 1)
+light_energy = 0.94
+directional_shadow_split_1 = 0.03
+directional_shadow_split_2 = 0.12
+directional_shadow_split_3 = 0.38
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 420.0
 
 [node name="Ambiance" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
@@ -193,6 +209,16 @@ planete = NodePath("../Atelier/Planete")
 camera = NodePath("../Atelier/Joueur/Camera")
 soleil = NodePath("../Soleil")
 ambiance = NodePath("../Ambiance")
+
+[node name="Decor" type="Node3D" parent="." node_paths=PackedStringArray("planete")]
+process_mode = 3
+script = ExtResource("decor")
+planete = NodePath("../Atelier/Planete")
+
+[node name="VueDecor" type="Node3D" parent="." node_paths=PackedStringArray("decor")]
+process_mode = 3
+script = ExtResource("vue_decor")
+decor = NodePath("../Decor")
 
 [node name="Eau" type="MeshInstance3D" parent="." node_paths=PackedStringArray("casserole")]
 material_override = SubResource("mat_eau")

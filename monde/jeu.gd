@@ -24,6 +24,7 @@ const Machine := preload("res://monde/machine.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
 const Bateau := preload("res://monde/bateau.gd")
 const Coque := preload("res://sim/coque.gd")
+const Reglages := preload("res://monde/reglages.gd")
 const Plan := preload("res://sim/plan.gd")
 
 const PORTEE_M := 3.2
@@ -38,9 +39,6 @@ const CHANTIER_M := 45.0  # une machine se pose jusque-là d'un dépôt
 const MOUILLAGE_M := 120.0  # du bateau au dépôt de la plage
 const MINE := Vector3(-22.0, 2.0, 0.3)  # est, nord, cap
 const POMPE_PORTEE_M := 9.0
-const RIVAGE := Vector2(0.23925, -0.97096)  # vers la plage
-const COTE_M := 2632.0
-const CALE := Vector2(633.0, -2520.0)
 const MACHINES_MAX := 4
 const COUPS_ARBRE := 4
 const BUCHES := 4
@@ -60,7 +58,7 @@ const SAUVEGARDE_S := 60.0
 @export var joueur: Joueur
 @export var bleu: MondeBleu
 
-var fichier := "user://partie.json"
+var fichier := "user://monde.json"  # les parties d'avant les mondes au hasard sont dans partie.json : leur île n'existe plus
 var en_cours := false
 
 var porte := {}  ## Ce que le joueur a en main : {quoi, kg}, et eau_kg pour un seau.
@@ -95,6 +93,16 @@ func _ready() -> void:
 
 
 # --- Se repérer ---
+
+## Un point près de la cale : x le long du rivage, y vers l'intérieur des terres.
+func plage(x: float, y: float) -> Vector2:
+	var a := archipel()
+	return a.cale + a.rivage.orthogonal() * x - a.rivage * y
+
+
+func archipel() -> Archipel:
+	return planete.relief.archipel
+
 
 func point(est: float, nord: float, alt: float) -> Vector3:
 	var d := Relief.direction(est, nord)
@@ -158,9 +166,9 @@ func courant(est: float, nord: float, nageur := false) -> Vector2:
 	if sol_m(est, nord) > -1.2:
 		return Vector2.ZERO
 	var force := COURANT_M_S + (VAGUES_M_S if nageur else 0.0)
-	if ici.distance_to(Archipel.PHARE) < ABRI_M:
-		return (Archipel.PHARE - ici).normalized() * force if nageur else Vector2.ZERO
-	return (RIVAGE * (COTE_M - 150.0) - ici).normalized() * force
+	if ici.distance_to(archipel().phare) < ABRI_M:
+		return (archipel().phare - ici).normalized() * force if nageur else Vector2.ZERO
+	return (archipel().rivage * (archipel().cote_m - 150.0) - ici).normalized() * force
 
 
 func pousser_nageur() -> Vector3:
@@ -182,21 +190,23 @@ func lenteur() -> float:
 
 # --- Partie ---
 
-## etat vide : nouvelle partie. Sinon, ce que etat() a rendu.
+## etat sans joueur : nouvelle partie, dans le monde décrit par etat.monde. Sinon, ce que etat() a rendu.
 func commencer(etat: Dictionary) -> void:
 	_vider()
-	var neuf := etat.is_empty()
+	var neuf := not etat.has("joueur")
+	if etat.has("monde"):
+		planete.refaire(Reglages.lire(etat.monde))
 	duree_s = etat.get("duree_s", 0.0)
 	lumiere_allumee = etat.get("lumiere_allumee", false)
 	_semer(etat)
-	for d: Array in [["atelier", ATELIER], ["plage", CALE + Vector2(-6.0, 6.0)]]:
+	for d: Array in [["atelier", ATELIER], ["plage", plage(-6.0, 6.0)]]:
 		_creer_depot(d[0], d[1], etat.get("depots", {}).get(d[0], {}))
 	mine = Mine.new()
 	mine.galerie.eau_kg = etat.get("mine_eau_kg", mine.galerie.eau_kg)
 	_ancrer(mine, MINE.x, MINE.y, sol_m(MINE.x, MINE.y), MINE.z)
 	_creer_phare()
 	_creer_cale()
-	for ou: Vector2 in [Vector2(-3.0, 0.5), CALE + Vector2(-9.0, 12.0)]:
+	for ou: Vector2 in [Vector2(-3.0, 0.5), plage(-9.0, 12.0)]:
 		var bassin := Formes.corps("bassin")
 		Formes.rond(bassin, 0.8, 0.6, Formes.PIERRE, Formes.en(0.0, 0.3, 0.0))
 		Formes.rond(bassin, 0.7, 0.02, Formes.EAU, Formes.en(0.0, 0.61, 0.0), false)
@@ -215,7 +225,7 @@ func commencer(etat: Dictionary) -> void:
 	if etat.has("plan"):
 		bleu.plan = Plan.lire(etat.plan)
 		bleu.remettre_a_zero()
-	var j: Dictionary = etat.get("joueur", {"est": 0.5, "nord": 6.0, "alt": 30.0 + pieds_m() + 0.05, "cap": PI + 0.24})
+	var j: Dictionary = etat.get("joueur", {"est": 0.5, "nord": 6.0, "alt": 30.0 + pieds_m() + 0.05, "cap": -archipel().plage_azimut})
 	teleporter(j.est, j.nord, j.alt, j.cap)
 	joueur.regarder_droit()
 	a_bord = etat.get("a_bord", false) and bateau != null
@@ -242,7 +252,7 @@ func _vider() -> void:
 func etat() -> Dictionary:
 	var j := reperer(joueur.global_position)
 	var e := {
-		"duree_s": duree_s, "lumiere_allumee": lumiere_allumee, "mine_eau_kg": mine.galerie.eau_kg,
+		"monde": planete.relief.reglages.en_texte(), "duree_s": duree_s, "lumiere_allumee": lumiere_allumee, "mine_eau_kg": mine.galerie.eau_kg,
 		"porte": porte.duplicate(), "a_bord": a_bord, "objets": _etat_objets(),
 		"joueur": {"est": j.x, "nord": j.y, "alt": j.z, "cap": joueur.cap_rad(repere(j.x, j.y, j.z).basis)},
 		"poses": [], "coupes": {}, "depots": {}, "machines": [], "bateau": null,
@@ -288,7 +298,7 @@ func partie_gardee() -> bool:
 
 func charger() -> bool:
 	var lu: Variant = JSON.parse_string(FileAccess.get_file_as_string(fichier)) if partie_gardee() else null
-	if lu is not Dictionary or not lu.has("joueur"):
+	if lu is not Dictionary or not lu.has("joueur") or not lu.has("monde"):
 		return false
 	commencer(lu)
 	return true
@@ -358,7 +368,7 @@ func _semer(etat: Dictionary) -> void:
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = 4
 	var coupes: Dictionary = etat.get("coupes", {})
-	for lieu: Array in [[Vector2.ZERO, 28], [CALE, 34]]:
+	for lieu: Array in [[Vector2.ZERO, 28], [archipel().cale, 34]]:
 		var nb := 0
 		while nb < lieu[1]:
 			var ou: Vector2 = lieu[0] + Vector2.from_angle(hasard.randf_range(0.0, TAU)) * hasard.randf_range(16.0, 58.0)
@@ -383,9 +393,9 @@ func _libre(ou: Vector2) -> bool:
 	var devant_mine := (ou - Vector2(MINE.x, MINE.y)).rotated(-MINE.z)
 	if absf(devant_mine.x) < 6.0 and devant_mine.y > -6.0 and devant_mine.y < Mine.BOUT + 4.0:
 		return false
-	if ou.y < 0.0 and ou.length() < 100.0 and absf(ou.angle_to(RIVAGE)) < 0.16:
+	if ou.length() < 100.0 and absf(ou.angle_to(archipel().rivage)) < 0.16:
 		return false
-	if ou.distance_to(CALE) < 14.0:
+	if ou.distance_to(archipel().cale) < 14.0:
 		return false
 	return sol_m(ou.x, ou.y) > 1.2
 
@@ -393,7 +403,7 @@ func _libre(ou: Vector2) -> bool:
 func _premieres_matieres() -> void:
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = 5
-	for lot: Array in [["pierre", 24, Vector2.ZERO, 10.0, 45.0], ["pierre", 22, CALE, 12.0, 45.0], ["cuivre", 8, Vector2.ZERO, 14.0, 50.0]]:
+	for lot: Array in [["pierre", 24, Vector2.ZERO, 10.0, 45.0], ["pierre", 22, archipel().cale, 12.0, 45.0], ["cuivre", 8, Vector2.ZERO, 14.0, 50.0]]:
 		var nb := 0
 		while nb < lot[1]:
 			var ou: Vector2 = lot[2] + Vector2.from_angle(hasard.randf_range(0.0, TAU)) * hasard.randf_range(lot[3], lot[4])
@@ -403,12 +413,18 @@ func _premieres_matieres() -> void:
 	for i in 30:
 		var p := reperer(mine.global_transform * mine.place_pepite(i))
 		_poser_au_sol({"quoi": "cuivre", "kg": PEPITE_MINE_KG}, p.x, p.y, p.z)
-	for ou: Vector2 in [Vector2(-3.6, 2.2), Vector2(-3.1, 2.4), CALE + Vector2(-8.0, 10.5), CALE + Vector2(-8.6, 10.3)]:
+	# Un filon au fond de chaque grotte.
+	for g in planete.relief.grottes.liste:
+		var fond: Vector3 = g.points[-7]
+		for i in 10:
+			var ou := Vector2(fond.x, fond.y) + Vector2.from_angle(i * 2.4) * (1.0 + 0.3 * i)
+			_poser_au_sol({"quoi": "cuivre", "kg": PEPITE_MINE_KG}, ou.x, ou.y, fond.z + 0.02)
+	for ou: Vector2 in [Vector2(-3.6, 2.2), Vector2(-3.1, 2.4), plage(-8.0, 10.5), plage(-8.6, 10.3)]:
 		_poser_au_sol({"quoi": "seau", "kg": SEAU_KG, "eau_kg": 0.0}, ou.x, ou.y, sol_m(ou.x, ou.y))
 
 
 func _creer_phare() -> void:
-	var p := Archipel.PHARE
+	var p := archipel().phare
 	var tour := Formes.corps("phare")
 	Formes.rond(tour, 2.6, 82.0, Formes.PIERRE, Formes.en(0.0, 40.0, 0.0), true, 1.4)
 	Formes.rond(tour, 2.4, 0.5, Formes.PIERRE, Formes.en(0.0, 80.0, 0.0), false)
@@ -432,7 +448,7 @@ func _creer_cale() -> void:
 	f.size = Vector3(1.5, 0.9, 4.0)
 	Formes.solide(volume, f, Formes.en(0.0, 0.45, 0.0))
 	_cale.add_child(volume)
-	_ancrer(_cale, CALE.x, CALE.y, sol_m(CALE.x, CALE.y), PI)
+	_ancrer(_cale, plage(0.0, 0.0).x, plage(0.0, 0.0).y, sol_m(plage(0.0, 0.0).x, plage(0.0, 0.0).y), -archipel().plage_azimut)
 
 
 # --- Dépôts ---
@@ -534,7 +550,7 @@ func _lacher_ici(vise := {}) -> void:
 		# Au large, la mer le rapporte sur la plage : rien ne se perd.
 		d = depots[1]
 		if porte.quoi == "seau":
-			ici = Vector3(CALE.x - 8.0, CALE.y + 10.5, sol_m(CALE.x - 8.0, CALE.y + 10.5))
+			ici = Vector3(plage(-8.0, 10.5).x, plage(-8.0, 10.5).y, sol_m(plage(-8.0, 10.5).x, plage(-8.0, 10.5).y))
 	if d and porte.quoi != "seau":
 		_ranger(d, porte.quoi, porte.kg)
 	else:
@@ -834,9 +850,9 @@ func _creer_bateau(e := {}) -> void:
 
 ## Là où il flotte, juste devant la cale.
 func _au_mouillage() -> Vector2:
-	var ou := CALE
+	var ou := archipel().cale
 	while sol_m(ou.x, ou.y) > -0.9:
-		ou += RIVAGE * 0.5
+		ou += archipel().rivage * 0.5
 	return ou
 
 
@@ -846,7 +862,7 @@ func _construire_bateau() -> void:
 		return
 	_payer(depots[1], Bateau.COUT)
 	var ou := _au_mouillage()
-	_creer_bateau({"est": ou.x, "nord": ou.y, "cap": PI + 0.2417})
+	_creer_bateau({"est": ou.x, "nord": ou.y, "cap": -archipel().plage_azimut})
 	evenement.emit("construit")
 
 
@@ -867,7 +883,8 @@ func _naviguer(duree: float, gaffe: float) -> void:
 func _repecher() -> void:
 	for c in bateau.cargaison:
 		if c.quoi == "seau":
-			_poser_au_sol(c, CALE.x - 8.0, CALE.y + 10.5, sol_m(CALE.x - 8.0, CALE.y + 10.5))
+			var sec := plage(-8.0, 10.5)
+			_poser_au_sol(c, sec.x, sec.y, sol_m(sec.x, sec.y))
 		else:
 			depots[1].stock[c.quoi] += c.kg
 	bateau.cargaison.clear()

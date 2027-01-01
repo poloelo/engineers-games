@@ -295,6 +295,8 @@ func _demarrer(cible: Callable) -> void:
 func _jouer() -> void:
 	await _attendre(5)
 	menu.nouvelle.pressed.emit()
+	menu.graine.text = str([8, 21, 1234][reglage])  # un monde différent par partie
+	menu.creer.pressed.emit()
 	await _attendre(30)
 	await _verifier(jeu.en_cours and not paused, "la partie ne commence pas")
 	_dire("réveil")
@@ -429,7 +431,7 @@ func _naviguer() -> void:
 	var photo := true
 	_touche(KEY_T)
 	for i in 60 * 900:
-		var vers := Archipel.PHARE - Vector2(b.est, b.nord)
+		var vers := jeu.archipel().phare - Vector2(b.est, b.nord)
 		var ecart := b.avant().angle_to(vers)
 		_touche(KEY_D, ecart < -0.03)
 		_touche(KEY_A, ecart > 0.03)
@@ -442,7 +444,7 @@ func _naviguer() -> void:
 			for k: Key in [KEY_D, KEY_A, KEY_T]:
 				_touche(k, false)
 			return
-	await _bloque("le bateau n'arrive pas : il reste %.0f m" % (Archipel.PHARE - Vector2(b.est, b.nord)).length())
+	await _bloque("le bateau n'arrive pas : il reste %.0f m" % (jeu.archipel().phare - Vector2(b.est, b.nord)).length())
 
 
 func _pres_du_bateau() -> void:
@@ -507,7 +509,7 @@ func _traverser() -> bool:
 func _recharger() -> void:
 	var avant := jeu.etat()
 	jeu.sauvegarder()
-	jeu.commencer({})
+	jeu.commencer({"monde": {"graine": 99}})  # un autre monde entre-temps
 	await _attendre(5)
 	await _verifier(jeu.charger(), "la sauvegarde ne se relit pas")
 	await _attendre(5)

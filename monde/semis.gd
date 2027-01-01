@@ -1,0 +1,304 @@
+extends RefCounted
+## Ce qui est posé sur le sol de la planète, selon le milieu : arbres, roches, arches, jardins suspendus.
+## Une cellule est un carré du cube. Son contenu ne dépend que de la graine et de sa place.
+## semer() peut tourner dans un autre fil.
+
+const Relief := preload("res://monde/relief.gd")
+const Biomes := preload("res://monde/biomes.gd")
+const Archipel := preload("res://monde/archipel.gd")
+const Cube := preload("res://monde/cube.gd")
+const Morceau := preload("res://monde/morceau.gd")
+const Position := preload("res://monde/position.gd")
+const Grottes := preload("res://monde/grottes.gd")
+
+const NIVEAU := 11  # cellules d'environ 120 m
+const TAILLES := 4  # tailles différentes par modèle, pour partager les formes de collision
+const PRAIRIE := Archipel.NB
+const PLAGE := Archipel.NB + 1
+
+## Par milieu : [modèle, nombre par cellule, taille min, taille max, à plat (1) ou pentu, enfoncé (m), en bosquets].
+## Les grandes roches du désert laissent entre elles de quoi passer vite, mais pas tout droit.
+const SEMIS := {
+	PRAIRIE: [["prairie_arbre_a", 7.0, 0.8, 1.4, 0.85, 0.1, true], ["prairie_arbre_b", 4.0, 0.8, 1.3, 0.85, 0.1, true],
+			["prairie_buisson", 12.0, 0.6, 1.3, 0.8, 0.1, true], ["rocher_a", 0.7, 0.6, 1.5, 0.7, 0.5, false],
+			["rocher_b", 2.5, 0.5, 1.2, 0.7, 0.2, false], ["rocher_c", 0.5, 0.8, 1.4, 0.85, 0.3, false]],
+	Archipel.FORET: [["foret_arbre_a", 62.0, 0.65, 1.35, 0.72, 0.4, false], ["foret_arbre_b", 42.0, 0.7, 1.3, 0.75, 0.3, false],
+			["foret_fougere", 190.0, 0.7, 1.7, 0.6, 0.03, false], ["rocher_a", 3.0, 0.6, 1.8, 0.6, 0.7, false],
+			["rocher_c", 1.5, 0.8, 1.5, 0.8, 0.4, false]],
+	Archipel.ROUGE: [["desert_bloc_a", 1.1, 0.7, 1.4, 0.9, 0.8, false], ["desert_bloc_b", 0.45, 0.8, 1.5, 0.9, 1.2, false],
+			["desert_bloc_c", 2.6, 0.5, 1.3, 0.85, 0.5, false], ["desert_champignon", 0.28, 0.6, 1.3, 0.93, 0.5, false],
+			["desert_aiguille", 0.10, 0.7, 1.4, 0.93, 1.0, false], ["desert_arche", 0.12, 0.8, 1.6, 0.95, 0.8, false],
+			["desert_plante", 9.0, 0.5, 1.2, 0.9, 0.05, true], ["rocher_b", 3.5, 0.4, 1.2, 0.8, 0.2, false]],
+	Archipel.CIEL: [["ciel_ballon", 0.9, 0.45, 1.6, 0.9, 0.1, false], ["prairie_arbre_b", 5.0, 0.7, 1.2, 0.85, 0.1, true],
+			["prairie_buisson", 16.0, 0.6, 1.4, 0.8, 0.1, true], ["rocher_a", 1.3, 0.6, 1.5, 0.7, 0.5, false],
+			["foret_fougere", 26.0, 0.7, 1.6, 0.8, 0.03, true]],
+	Archipel.FEU: [["feu_aiguille", 3.4, 0.35, 1.5, 0.75, 0.6, false], ["feu_orgues", 0.5, 0.5, 1.3, 0.85, 1.0, false],
+			["feu_arbre_mort", 8.0, 0.7, 1.4, 0.85, 0.1, true], ["rocher_b", 8.0, 0.4, 1.6, 0.7, 0.2, false],
+			["rocher_a", 1.2, 0.6, 1.4, 0.7, 0.5, false]],
+	Archipel.GLACE: [["glace_serac", 2.0, 0.35, 1.7, 0.8, 1.0, false], ["rocher_a", 0.5, 0.6, 1.6, 0.8, 0.6, false],
+			["glace_serac", 3.0, 0.12, 0.3, 0.8, 0.2, false]],
+	PLAGE: [["plage_palmier", 7.0, 0.8, 1.25, 0.9, 0.1, true], ["rocher_c", 0.8, 0.8, 1.6, 0.9, 0.3, false],
+			["rocher_b", 2.0, 0.6, 1.5, 0.85, 0.2, false]],
+}
+
+## Teinte des roches claires selon le milieu, en couleurs d'écran.
+const ROCHES := {
+	PRAIRIE: Color(0.76, 0.71, 0.60), Archipel.FORET: Color(0.50, 0.56, 0.49), Archipel.ROUGE: Color(0.84, 0.47, 0.32),
+	Archipel.CIEL: Color(0.82, 0.77, 0.72), Archipel.FEU: Color(0.27, 0.25, 0.29), Archipel.GLACE: Color(0.60, 0.70, 0.78),
+	PLAGE: Color(0.80, 0.67, 0.52),
+}
+const A_TEINDRE := ["rocher_a", "rocher_b", "rocher_c", "desert_bloc_a", "desert_bloc_b", "desert_bloc_c", "desert_arche",
+		"desert_champignon", "desert_aiguille", "feu_orgues", "feu_aiguille"]
+
+## Un jardin suspendu pèse environ 45 t : un panier de racines creux, 450 m2 à 100 kg/m2.
+## Quatre plantes-ballons de 27 m de large, pleines d'hydrogène, en soulèvent 13 t chacune : 12 800 m3 x 1,05 kg.
+const JARDIN_RAYON_M := 11.0
+const BALLONS := 4
+const BALLON_ECHELLE := 2.4
+
+
+class Cellule:
+	var id: Vector4i
+	var centre := Position.new()
+	## [modèle, place, teinte, part de mousse]
+	var pieces: Array[Array] = []
+	## Les ponts de racines : deux bouts, dans le repère de la cellule.
+	var ponts: Array[PackedVector3Array] = []
+	var grottes: Array[Dictionary] = []
+
+
+var _relief: Relief
+
+
+func _init(relief: Relief) -> void:
+	_relief = relief
+
+
+func semer(id: Vector4i) -> Cellule:
+	var c := Cellule.new()
+	c.id = id
+	var milieu := _direction(id, 0.5, 0.5)
+	var h0 := _relief.altitude_m(milieu[0], milieu[1], milieu[2])
+	var r0 := Relief.RAYON_M + h0
+	c.centre = Position.new(roundf(milieu[0] * r0), roundf(milieu[1] * r0), roundf(milieu[2] * r0))
+	var hasard := RandomNumberGenerator.new()
+	hasard.seed = hash([id, _relief.reglages.graine])
+	# Quels milieux y a-t-il ici ? Cinq points suffisent pour ne rien tirer pour rien.
+	var presents := {}
+	var sec := false
+	for q: Vector2 in [Vector2(0.5, 0.5), Vector2(0.05, 0.05), Vector2(0.95, 0.05), Vector2(0.05, 0.95), Vector2(0.95, 0.95)]:
+		var d := _direction(id, q.x, q.y)
+		var h := _relief.altitude_m(d[0], d[1], d[2])
+		sec = sec or h > 0.5
+		for m in _parts(d, h):
+			presents[m] = true
+	if sec:
+		for m: int in presents:
+			for semis: Array in SEMIS[m]:
+				var nb: float = semis[1] * _relief.reglages.densite
+				for i in int(nb + hasard.randf()):
+					_poser(c, m, semis, hasard)
+	_lieux(c, hasard)
+	return c
+
+
+func _poser(c: Cellule, milieu: int, semis: Array, hasard: RandomNumberGenerator) -> void:
+	var d := _direction(c.id, hasard.randf(), hasard.randf())
+	var tirage := hasard.randf()
+	var tour := hasard.randf_range(0.0, TAU)
+	var taille: float = lerpf(semis[2], semis[3], roundf(hasard.randf() * (TAILLES - 1)) / (TAILLES - 1))
+	var nuance := hasard.randf_range(0.88, 1.1)
+	if semis[6] and not _relief.bosquet(d, 0.35 * (tirage - 0.5)):
+		return
+	var h := _relief.altitude_m(d[0], d[1], d[2])
+	if h < 1.3 or tirage > _parts(d, h).get(milieu, 0.0):
+		return
+	if milieu != Archipel.GLACE and h > 640.0 and semis[0] not in A_TEINDRE:
+		return  # au-dessus, plus rien ne pousse
+	var plan := Relief.plan(d)
+	if is_finite(plan.x):
+		var large: float = (4.0 if semis[2] < 3.0 else 9.0) + taille
+		if _relief.archipel.ecart_chemin_m(plan) < (large if semis[0] != "desert_arche" else 0.0):
+			return
+		if plan.length() < 62.0 or plan.distance_to(_relief.archipel.cale) < 64.0:
+			return
+		if absf(plan.angle_to(_relief.archipel.rivage)) < 0.05 and plan.length() < 2700.0 and milieu == PLAGE:
+			return
+		for g in _relief.grottes.entrees_pres(plan.x, plan.y, 8.0):
+			return
+	if milieu == Archipel.FEU and _relief.lave(d, h) > 0.0:
+		return
+	var base := _base(d)
+	var normale := _normale(d, h, base, 1.5 if taille < 3.0 else 3.0)
+	if normale.dot(base.y) < semis[4]:
+		return
+	var roche: bool = semis[0] in A_TEINDRE
+	if roche:
+		# Une roche suit la pente, un arbre pousse droit.
+		base = Basis(Quaternion(base.y, base.y.slerp(normale, 0.7).normalized())) * base
+	base = base * Basis(Vector3.UP, tour)
+	var teinte := Color(nuance, nuance, nuance)
+	var mousse := 0.0
+	if roche:
+		teinte = ROCHES[milieu] * nuance
+		mousse = {PRAIRIE: 0.8, Archipel.FORET: 1.0, Archipel.CIEL: 0.9, Archipel.GLACE: 1.0}.get(milieu, 0.0)
+	c.pieces.append([semis[0], Transform3D(base * taille, _point(c, d, h - semis[5] * taille)), teinte, mousse, milieu])
+
+
+## Arches sur les sentiers, arbre géant, jardins suspendus, entrées de grotte : ce qu'on remarque de loin.
+func _lieux(c: Cellule, hasard: RandomNumberGenerator) -> void:
+	var centre := Relief.plan(_direction(c.id, 0.5, 0.5))
+	if not is_finite(centre.x) or centre.length() > Archipel.RAYON_M:
+		return
+	for ou in _relief.geants:
+		if _dedans(c, ou):
+			var d := Relief.direction(ou.x, ou.y)
+			var h := _relief.altitude_m(d[0], d[1], d[2])
+			var base := _base(d) * Basis(Vector3.UP, hasard.randf_range(0.0, TAU))
+			c.pieces.append(["foret_arbre_geant", Transform3D(base, _point(c, d, h - 1.0)), Color.WHITE, 0.0, Archipel.FORET])
+			c.pieces.append(["geant_rampe", Transform3D(base, _point(c, d, h - 0.2)), Color.WHITE, 0.0, Archipel.FORET])
+	for g in _relief.grottes.liste:
+		if _dedans(c, g.ou):
+			c.grottes.append(g)
+			var d := Relief.direction(g.ou.x, g.ou.y)
+			# L'extérieur du modèle est vers +Z, et le nord vers -Z.
+			var base := _base(d) * Basis(Vector3.UP, atan2(-g.sens.x, g.sens.y))
+			c.pieces.append(["mine_entree", Transform3D(base, _point(c, d, g.sol_m + 0.02)), Color.WHITE, 0.0, _milieu_dominant(d, g.sol_m)])
+			_cristaux(c, g, hasard)
+	var maille := Biomes.MAILLE_CIEL_M
+	var ici := Vector2i((centre / maille).floor())
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			var t := _relief.biomes.tour(ici + Vector2i(i, j), maille)
+			if t.w > 34.0 and _dedans(c, Vector2(t.x, t.y)):
+				_jardin(c, t)
+
+
+func _jardin(c: Cellule, t: Vector4) -> void:
+	var hasard := RandomNumberGenerator.new()
+	hasard.seed = hash([t, _relief.reglages.graine])
+	if hasard.randf() > 0.62 * _relief.reglages.etrange:
+		return
+	var tour := Vector2(t.x, t.y)
+	var d0 := Relief.direction(tour.x, tour.y)
+	var h0 := _relief.altitude_m(d0[0], d0[1], d0[2])
+	if _relief.milieux_en(d0[0], d0[1], d0[2], h0)[Archipel.CIEL] < 0.8:
+		return
+	var azimut := hasard.randf_range(0.0, TAU)
+	var depart := tour + Archipel.vers(azimut) * 0.8 * t.z
+	var bord := 0.8 * t.z
+	var altitude := h0
+	# Un jardin, parfois deux à la suite, le deuxième plus haut.
+	for k in 1 + int(hasard.randf() < 0.45):
+		var ou := tour + Archipel.vers(azimut) * (bord + 21.0 + JARDIN_RAYON_M)
+		var d := Relief.direction(ou.x, ou.y)
+		if _relief.altitude_m(d[0], d[1], d[2]) > altitude - 16.0:
+			return  # la roche est trop près dessous
+		var haut := altitude + hasard.randf_range(1.0, 5.0)
+		var arrivee := tour + Archipel.vers(azimut) * (bord + 23.0)
+		c.ponts.append(PackedVector3Array([_au(c, depart, altitude + 0.1), _au(c, depart.lerp(arrivee, 0.5), 0.5 * (altitude + haut) - 1.0), _au(c, arrivee, haut + 0.1)]))
+		var base := _base(d) * Basis(Vector3.UP, hasard.randf_range(0.0, TAU))
+		c.pieces.append(["ciel_jardin", Transform3D(base, _point(c, d, haut)), Color.WHITE, 0.0, Archipel.CIEL])
+		for i in BALLONS:
+			var a := TAU * (i + 0.5) / BALLONS
+			var penche := Basis(base.x * sin(a) - base.z * cos(a), 0.34)
+			c.pieces.append(["ciel_ballon", Transform3D(penche.orthonormalized() * base * BALLON_ECHELLE, _point(c, d, haut - 0.3) + base * Vector3(cos(a), 0.0, sin(a)) * 9.0),
+					Color.WHITE, 0.0, Archipel.CIEL])
+		for i in 3:
+			var a := hasard.randf_range(0.0, TAU)
+			c.pieces.append([["prairie_buisson", "foret_fougere", "prairie_arbre_b"][i], Transform3D(base * 0.8, _point(c, d, haut - 0.05) + base * Vector3(cos(a), 0.0, sin(a)) * 5.0), Color.WHITE, 0.0, Archipel.CIEL])
+		depart = tour + Archipel.vers(azimut) * (bord + 21.0 + 1.7 * JARDIN_RAYON_M)
+		bord += 21.0 + 1.7 * JARDIN_RAYON_M
+		altitude = haut
+
+
+func _cristaux(c: Cellule, g: Dictionary, hasard: RandomNumberGenerator) -> void:
+	var points: PackedVector3Array = g.points
+	for i in range(9, points.size() - 2, 7):
+		var p := points[i]
+		var avant := points[i + 1] - points[i - 1]
+		var cote := Vector2(avant.x, avant.y).orthogonal().normalized() * (1.0 if hasard.randf() < 0.5 else -1.0)
+		var large: float = Grottes.LARGE_M if i < points.size() - 14 else 0.55 * g.salle_m
+		var ou := Vector2(p.x, p.y) + cote * (large - 0.35)
+		var d := Relief.direction(ou.x, ou.y)
+		var taille := 0.5 if i < points.size() - 14 else 1.5
+		c.pieces.append(["grotte_cristal", Transform3D(_base(d) * Basis(Vector3.UP, hasard.randf_range(0.0, TAU)) * taille, _point(c, d, p.z)), Color.WHITE, 0.0, PRAIRIE])
+
+
+# --- Se repérer ---
+
+func _dedans(c: Cellule, ou: Vector2) -> bool:
+	var d := Relief.direction(ou.x, ou.y)
+	return Cube.trouver(d[0], d[1], d[2], NIVEAU) == c.id
+
+
+func _au(c: Cellule, ou: Vector2, altitude: float) -> Vector3:
+	return _point(c, Relief.direction(ou.x, ou.y), altitude)
+
+
+static func _point(c: Cellule, d: PackedFloat64Array, altitude: float) -> Vector3:
+	var r := Relief.RAYON_M + altitude
+	return Vector3(d[0] * r - c.centre.x_m, d[1] * r - c.centre.y_m, d[2] * r - c.centre.z_m)
+
+
+## Le haut vers +Y, le nord vers -Z, comme le repère de l'atelier.
+static func _base(d: PackedFloat64Array) -> Basis:
+	return base_en(Vector3(d[0], d[1], d[2]))
+
+
+static func base_en(haut: Vector3) -> Basis:
+	var depart := Vector3(Relief.DEPART_X, Relief.DEPART_Y, Relief.DEPART_Z).normalized()
+	if haut.dot(depart) < -0.999:
+		return Basis(Quaternion(Vector3.UP, haut))
+	return Basis(Quaternion(depart, haut)) * Basis(Quaternion(Vector3.UP, depart))
+
+
+func _normale(d: PackedFloat64Array, h: float, base: Basis, pas: float) -> Vector3:
+	var dx := _hauteur_a_cote(d, base.x, pas) - h
+	var dz := _hauteur_a_cote(d, base.z, pas) - h
+	return (base.y * pas - base.x * dx - base.z * dz).normalized()
+
+
+func _hauteur_a_cote(d: PackedFloat64Array, sens: Vector3, pas: float) -> float:
+	var x := d[0] + sens.x * pas / Relief.RAYON_M
+	var y := d[1] + sens.y * pas / Relief.RAYON_M
+	var z := d[2] + sens.z * pas / Relief.RAYON_M
+	var l := sqrt(x * x + y * y + z * z)
+	return _relief.altitude_m(x / l, y / l, z / l)
+
+
+## Les milieux d'un point, avec la prairie et la plage. Seulement ceux qui comptent.
+func _parts(d: PackedFloat64Array, h: float) -> Dictionary:
+	var liste := _relief.milieux_en(d[0], d[1], d[2], h)
+	var plage := 1.0 - smoothstep(5.0, 9.0, h)
+	var total := {}
+	var reste := 1.0
+	for i in liste.size():
+		reste -= liste[i]
+		var part := liste[i] * (1.0 if i == Archipel.GLACE else 1.0 - plage)
+		if part > 0.03:
+			total[i] = part
+	if reste * (1.0 - plage) > 0.03:
+		total[PRAIRIE] = reste * (1.0 - plage)
+	if plage > 0.03:
+		total[PLAGE] = plage
+	return total
+
+
+func _milieu_dominant(d: PackedFloat64Array, h: float) -> int:
+	var parts := _parts(d, h)
+	return parts.keys().reduce(func(a: int, b: int) -> int: return a if parts[a] >= parts[b] else b)
+
+
+## Direction du point (u, v), de 0 à 1, dans la cellule.
+static func _direction(id: Vector4i, u: float, v: float) -> PackedFloat64Array:
+	var n: Vector3i = Cube.FACES[id.x][0]
+	var a: Vector3i = Cube.FACES[id.x][1]
+	var b: Vector3i = Cube.FACES[id.x][2]
+	var cu := Cube.coordonnee(id.z + u, 1 << id.y)
+	var cv := Cube.coordonnee(id.w + v, 1 << id.y)
+	var x := n.x + cu * a.x + cv * b.x
+	var y := n.y + cu * a.y + cv * b.y
+	var z := n.z + cu * a.z + cv * b.z
+	var l := sqrt(x * x + y * y + z * z)
+	return PackedFloat64Array([x / l, y / l, z / l])

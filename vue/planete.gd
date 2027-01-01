@@ -9,19 +9,22 @@ const Morceau := preload("res://monde/morceau.gd")
 const Position := preload("res://monde/position.gd")
 const Relief := preload("res://monde/relief.gd")
 const Archipel := preload("res://monde/archipel.gd")
+const Herbes := preload("res://vue/herbes.gd")
+const Textures := preload("res://vue/textures.gd")
 
 const FINESSE := 2.5  # on découpe un morceau plus proche que tant de fois sa taille
 const FINESSE_FUSION := 2.8  # un peu plus loin, pour ne pas hésiter
 const FINESSE_REPERE := 4.0  # fois plus fin sur ce qui se voit de loin : pitons, deuxième île
 const FINESSE_SOMMET := 2.0
 const FINESSE_LARGE := 0.5  # fois moins sur la mer profonde
-const CHEMIN_PIXELS := 1024
-const TRACE_M := 11.0  # plus large que le chemin : la terre pâle déborde dans la pente, sinon le bord le cache
+const CHEMIN_PIXELS := 2048
+const TRACE_M := 7.0  # plus large que le chemin : la terre pâle déborde dans la pente, sinon le bord le cache
 const TEMPS_ENVOI_USEC := 2000  # par image, pour créer les surfaces prêtes
 const RELIEF_MAX_M := 3000.0
 const FOND_CACHE_M := -10.0  # la mer est opaque : plus bas que ça, le fond ne se dessine pas
 const PAS_OEIL_M := 1.0  # on ne revoit le découpage que quand l'œil a bougé d'autant
 const PAS_OEIL_HAUTEUR := 0.01  # ou de cette part de sa hauteur, en vol
+const BRUME := 0.00016  # par mètre : à 4 km, la moitié de la couleur vient de l'air
 const HAUTEUR_AIR_M := 12000.0  # le ciel devient noir en quelques fois cette hauteur
 
 enum Etat { VIDE, EN_CALCUL, PRET }
@@ -37,6 +40,7 @@ class Noeud:
 	var portee_m := 0.0  # plus loin que l'horizon de tant : le morceau est caché par la planète
 	var abandonne := false
 	var surfaces: Array = []
+	var herbe := PackedFloat32Array()
 
 	func _init(id: Vector4i) -> void:
 		morceau = Morceau.new(id)
@@ -63,22 +67,50 @@ var _horizon_m := 0.0
 func _ready() -> void:
 	_mat_sol.shader = preload("res://vue/planete.gdshader")
 	_mat_mer.shader = preload("res://vue/mer.gdshader")
-	_peindre_chemin()
-	for p in Archipel.PITONS:
-		_ajouter_repere(p.x, p.y, 1.3 * p.w)
-	_ajouter_repere(Archipel.ILE2.x, Archipel.ILE2.y, Archipel.ILE2_RAYON_M)
-	_ajouter_repere(Archipel.SOMMET.x, Archipel.SOMMET.y, 600.0, FINESSE_SOMMET)
+	Textures.brancher(_mat_sol)
+	Textures.brancher(Herbes.matiere())
+	_preparer()
 	for face in 6:
 		_racines.append(Noeud.new(Vector4i(face, 0, 0, 0)))
 	soleil.global_basis = planete.repere_depart().basis * soleil.global_basis
 	planete.recentre.connect(_on_recentre)
+	planete.change.connect(_recommencer)
 	_suivre_origine()
 
 
 func _exit_tree() -> void:
+	_attendre()
+
+
+func _attendre() -> void:
 	for tache in _taches:
 		WorkerThreadPool.wait_for_task_completion(tache)
 	_taches.clear()
+
+
+## Ce qui dépend du relief : l'image des chemins, et ce qui se voit de loin.
+func _preparer() -> void:
+	_peindre_chemins()
+	_reperes.clear()
+	var archipel := planete.relief.archipel
+	for p in archipel.pitons:
+		_ajouter_repere(p.x, p.y, 1.3 * p.w)
+	_ajouter_repere(archipel.ile2.x, archipel.ile2.y, Archipel.ILE2_RAYON_M)
+	_ajouter_repere(archipel.sommet.x, archipel.sommet.y, 600.0, FINESSE_SOMMET)
+
+
+func _recommencer() -> void:
+	_attendre()
+	for racine in _racines:
+		_oublier_enfants(racine)
+		if racine.affiche:
+			racine.affiche.queue_free()
+	_racines.clear()
+	for face in 6:
+		_racines.append(Noeud.new(Vector4i(face, 0, 0, 0)))
+	_oeil_vu = null
+	_taches_max = OS.get_processor_count()
+	_preparer()
 
 
 func _process(_delta: float) -> void:
@@ -187,7 +219,9 @@ func _calculer(noeud: Noeud) -> void:
 	var haut_m := maxf(0.0, m.plus_haut_m) + m.taille_m / Morceau.COTES
 	noeud.portee_m = _vue_m(RELIEF_MAX_M if noeud.finesse > 1.0 else minf(haut_m, RELIEF_MAX_M)) + m.taille_m
 	if m.plus_haut_m > FOND_CACHE_M or m.mer.is_empty():
-		noeud.surfaces.append([_surface(m.sommets, m.normales, m.altitudes), _mat_sol])
+		noeud.surfaces.append([_surface(m.sommets, m.normales, m.altitudes, m), _mat_sol])
+		if m.id.y == Morceau.NIVEAU_FIN:
+			noeud.herbe = Herbes.semer(m)
 	if not m.mer.is_empty():
 		noeud.surfaces.append([_surface(m.mer, m.normales_mer, m.altitudes), _mat_mer])
 
@@ -207,44 +241,51 @@ func _ajouter_repere(est: float, nord: float, rayon_m: float, finesse := FINESSE
 	_reperes.append({position = Position.new(d[0] * Relief.RAYON_M, d[1] * Relief.RAYON_M, d[2] * Relief.RAYON_M), rayon_m = rayon_m, finesse = finesse})
 
 
-## Le chemin est trop étroit pour les sommets vus de loin : on le peint dans une image.
-func _peindre_chemin() -> void:
-	var chemin := planete.relief.archipel.chemin
-	var cadre := Rect2(chemin[0].x, chemin[0].y, 0.0, 0.0)
-	for p in chemin:
-		cadre = cadre.expand(Vector2(p.x, p.y))
+## Les chemins sont trop étroits pour les sommets vus de loin : on les peint dans une image.
+func _peindre_chemins() -> void:
+	var cadre := Rect2()
+	for trace in planete.relief.archipel.traces:
+		for p in trace:
+			cadre = cadre.expand(Vector2(p.x, p.y))
 	var cote_m := maxf(cadre.size.x, cadre.size.y) + 60.0
 	var coin := cadre.get_center() - Vector2.ONE * 0.5 * cote_m
 	var pixel_m := cote_m / CHEMIN_PIXELS
-	var image := Image.create(CHEMIN_PIXELS, CHEMIN_PIXELS, true, Image.FORMAT_R8)
-	for i in chemin.size() - 1:
-		var a := Vector2(chemin[i].x, chemin[i].y)
-		var b := Vector2(chemin[i + 1].x, chemin[i + 1].y)
-		var debut := Vector2i(((a.min(b) - coin) / pixel_m).floor()) - Vector2i.ONE * 8
-		var fin := Vector2i(((a.max(b) - coin) / pixel_m).ceil()) + Vector2i.ONE * 8
-		for y in range(debut.y, fin.y + 1):
-			for x in range(debut.x, fin.x + 1):
-				var q := coin + (Vector2(x, y) + Vector2(0.5, 0.5)) * pixel_m
-				var ecart := q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b))
-				var force := 1.0 - smoothstep(Archipel.CHEMIN_LARGE_M - 1.0, TRACE_M, ecart)
-				if force > image.get_pixel(x, y).r:
-					image.set_pixel(x, y, Color(force, 0.0, 0.0))
+	var octets := PackedByteArray()
+	octets.resize(CHEMIN_PIXELS * CHEMIN_PIXELS)
+	var rayon := ceili(TRACE_M / pixel_m)
+	for trace in planete.relief.archipel.traces:
+		for i in trace.size() - 1:
+			var a := (Vector2(trace[i].x, trace[i].y) - coin) / pixel_m
+			var b := (Vector2(trace[i + 1].x, trace[i + 1].y) - coin) / pixel_m
+			var debut := Vector2i(a.min(b).floor()) - Vector2i.ONE * rayon
+			var fin := Vector2i(a.max(b).ceil()) + Vector2i.ONE * rayon
+			for y in range(maxi(0, debut.y), mini(CHEMIN_PIXELS, fin.y + 1)):
+				for x in range(maxi(0, debut.x), mini(CHEMIN_PIXELS, fin.x + 1)):
+					var q := Vector2(x + 0.5, y + 0.5)
+					var ecart := q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) * pixel_m
+					var force := int(255.0 * (1.0 - smoothstep(1.2, TRACE_M, ecart)))
+					if force > octets[y * CHEMIN_PIXELS + x]:
+						octets[y * CHEMIN_PIXELS + x] = force
+	var image := Image.create_from_data(CHEMIN_PIXELS, CHEMIN_PIXELS, false, Image.FORMAT_R8, octets)
 	image.generate_mipmaps()
-	_mat_sol.set_shader_parameter("chemin", ImageTexture.create_from_image(image))
-	_mat_sol.set_shader_parameter("chemin_coin", coin)
-	_mat_sol.set_shader_parameter("chemin_cote_m", cote_m)
-	var base := planete.repere_depart().basis
-	_mat_sol.set_shader_parameter("est", base.x)
-	_mat_sol.set_shader_parameter("nord", -base.z)
+	var texture := ImageTexture.create_from_image(image)
+	for mat: ShaderMaterial in [_mat_sol, Herbes.matiere()]:
+		mat.set_shader_parameter("chemin", texture)
+		mat.set_shader_parameter("chemin_coin", coin)
+		mat.set_shader_parameter("chemin_cote_m", cote_m)
 
 
-func _surface(sommets: PackedVector3Array, normales: PackedVector3Array, altitudes: PackedVector2Array) -> Array:
+## sol : le morceau, pour le sol. Rien pour la mer.
+func _surface(sommets: PackedVector3Array, normales: PackedVector3Array, altitudes: PackedVector2Array, sol: Morceau = null) -> Array:
 	var tableaux := []
 	tableaux.resize(Mesh.ARRAY_MAX)
 	tableaux[Mesh.ARRAY_VERTEX] = sommets
 	tableaux[Mesh.ARRAY_NORMAL] = normales
 	tableaux[Mesh.ARRAY_TEX_UV] = altitudes
-	tableaux[Mesh.ARRAY_INDEX] = Morceau.indices
+	tableaux[Mesh.ARRAY_INDEX] = sol.triangles() if sol else Morceau.indices
+	if sol:
+		tableaux[Mesh.ARRAY_COLOR] = sol.milieux
+		tableaux[Mesh.ARRAY_TEX_UV2] = sol.laves
 	return tableaux
 
 
@@ -265,6 +306,9 @@ func _recevoir() -> void:
 		noeud.surfaces.clear()
 		noeud.affiche = MeshInstance3D.new()
 		noeud.affiche.mesh = mesh
+		if not noeud.herbe.is_empty():
+			noeud.affiche.add_child(Herbes.afficher(noeud.herbe))
+			noeud.herbe = PackedFloat32Array()
 		noeud.affiche.hide()
 		noeud.affiche.position = planete.point_de(noeud.morceau.centre)
 		add_child(noeud.affiche)
@@ -282,8 +326,12 @@ func _on_recentre(_decalage: Vector3) -> void:
 
 
 func _suivre_origine() -> void:
-	_mat_sol.set_shader_parameter("centre", planete.point_de(Position.new()))
-	_mat_sol.set_shader_parameter("depart", planete.repere_depart().origin)
+	# Lus par tous les shaders du monde : voir vue/peinture.gdshaderinc.
+	var depart := planete.repere_depart()
+	RenderingServer.global_shader_parameter_set("monde_centre", planete.point_de(Position.new()))
+	RenderingServer.global_shader_parameter_set("monde_depart", depart.origin)
+	RenderingServer.global_shader_parameter_set("monde_est", depart.basis.x)
+	RenderingServer.global_shader_parameter_set("monde_nord", -depart.basis.z)
 
 
 func _replacer(noeud: Noeud) -> void:
@@ -306,4 +354,6 @@ func _regler_vue() -> void:
 	cote = (cote - haut * cote.dot(haut)).normalized() if absf(cote.dot(haut)) < 0.99 else haut.cross(planete.repere_depart().basis.z).normalized()
 	ciel.set_shader_parameter("haut", haut)
 	ciel.set_shader_parameter("cote", cote)
-	ciel.set_shader_parameter("air", exp(-altitude_m / HAUTEUR_AIR_M))
+	var air := exp(-altitude_m / HAUTEUR_AIR_M)
+	ciel.set_shader_parameter("air", air)
+	ambiance.environment.fog_density = BRUME * air * air

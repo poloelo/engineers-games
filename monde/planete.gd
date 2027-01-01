@@ -9,12 +9,14 @@ extends Node3D
 ## comprise. Il reprend exactement où il en était. Sinon il lui faudrait son propre repère.
 
 signal recentre(decalage: Vector3)
+signal change  ## Un autre monde vient de remplacer celui-ci.
 
 const Joueur := preload("res://monde/joueur.gd")
 const Cube := preload("res://monde/cube.gd")
 const Morceau := preload("res://monde/morceau.gd")
 const Position := preload("res://monde/position.gd")
 const Relief := preload("res://monde/relief.gd")
+const Reglages := preload("res://monde/reglages.gd")
 
 const DISTANCE_RECENTRAGE_M := 1500.0
 const DISTANCE_ACTIVE_M := 2000.0  # avec le recentrage, tout reste à moins de 4 km de l'origine
@@ -53,14 +55,39 @@ func _ready() -> void:
 		_deplacer(noeud, place * noeud.transform)
 		if noeud in fixes:
 			_positions[noeud] = position_de(noeud.global_position)
-	# Le sol du départ est prêt avant la première chute.
+	_sol_tout_de_suite()
+
+
+## Remplace tout le relief. Les objets gardent leur place : c'est à monde/jeu.gd de les remettre.
+func refaire(reglages: Reglages) -> void:
+	if relief and reglages.en_texte() == relief.reglages.en_texte():
+		return
+	_attendre()
+	for id: Vector4i in _sols.keys():
+		_sols[id].free()
+	_sols.clear()
+	_surveilles.clear()
+	_besoins.clear()
+	_demandes.clear()
+	relief = Relief.new(reglages.graine, reglages)
+	change.emit()
+
+
+## Le sol sous le joueur est prêt avant la première chute.
+func _sol_tout_de_suite() -> void:
 	for id in _morceaux_autour(joueur):
+		if id in _sols:
+			continue
 		var morceau := Morceau.new(id)
 		morceau.calculer(relief)
 		_ajouter_sol(morceau, morceau.faces_collision())
 
 
 func _exit_tree() -> void:
+	_attendre()
+
+
+func _attendre() -> void:
 	for tache in _taches:
 		WorkerThreadPool.wait_for_task_completion(tache)
 	_taches.clear()

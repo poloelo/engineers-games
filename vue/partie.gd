@@ -154,7 +154,7 @@ func _montrer_courroie() -> void:
 ## Trois boules de plus en plus larges et pâles. Allumée, elle est bien plus forte,
 ## et une colonne de lumière répond depuis la deuxième île.
 func _montrer_lumiere() -> void:
-	var p := Archipel.PHARE
+	var p := jeu.archipel().phare
 	var lampe := jeu.point(p.x, p.y, LAMPE_M)
 	var fort := jeu.lumiere_allumee
 	var bat := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.0015)
@@ -166,7 +166,7 @@ func _montrer_lumiere() -> void:
 		_halos[i].material_override.albedo_color = couleur
 	_colonne.visible = fort
 	if fort:
-		var ile := Archipel.ILE2
+		var ile := jeu.archipel().ile2
 		_colonne.global_transform = jeu.repere(ile.x, ile.y, 2200.0)
 		_colonne.material_override.albedo_color = Color(1.0, 0.3, 0.75, 0.45)
 

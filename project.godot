@@ -21,3 +21,22 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 [rendering]
 
 anti_aliasing/quality/msaa_3d=1
+
+[shader_globals]
+
+monde_centre={
+"type": "vec3",
+"value": Vector3(0, -159185, 0)
+}
+monde_depart={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+monde_est={
+"type": "vec3",
+"value": Vector3(1, 0, 0)
+}
+monde_nord={
+"type": "vec3",
+"value": Vector3(0, 0, -1)
+}

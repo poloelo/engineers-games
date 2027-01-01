@@ -5,6 +5,8 @@ extends RefCounted
 const Cube := preload("res://monde/cube.gd")
 const Relief := preload("res://monde/relief.gd")
 const Position := preload("res://monde/position.gd")
+const Grottes := preload("res://monde/grottes.gd")
+const Archipel := preload("res://monde/archipel.gd")
 
 const COTES := 32  # carreaux par côté
 const POINTS := COTES + 1
@@ -22,9 +24,13 @@ var centre := Position.new()  ## Point du sol au milieu du morceau.
 var plus_haut_m := -INF
 var sommets := PackedVector3Array()  ## Relatifs au centre. Le sol, puis la jupe.
 var normales := PackedVector3Array()
-var altitudes := PackedVector2Array()  ## Altitude en x, au format des coordonnées de texture.
+var altitudes := PackedVector2Array()  ## Altitude en x, part de glace en y, au format des coordonnées de texture.
+var milieux := PackedColorArray()  ## Parts de forêt, de désert rouge, de ciel et de feu.
+var laves := PackedVector2Array()  ## Part de lave en x.
 var mer := PackedVector3Array()  ## Le même carré au niveau zéro. Vide si tout est hors de l'eau.
 var normales_mer := PackedVector3Array()
+
+var _perces: Dictionary[int, bool] = {}  ## Carreaux ouverts par l'entrée d'une grotte.
 
 
 func _init(p_id: Vector4i) -> void:
@@ -87,6 +93,8 @@ func calculer(relief: Relief) -> void:
 	sommets.resize(total)
 	normales.resize(total)
 	altitudes.resize(total)
+	milieux.resize(total)
+	laves.resize(total)
 	var baigne := plus_bas < 0.0
 	if baigne:
 		mer.resize(total)
@@ -97,7 +105,16 @@ func calculer(relief: Relief) -> void:
 			var s := j * POINTS + i
 			sommets[s] = points[k]
 			normales[s] = (points[k + 1] - points[k - 1]).cross(points[k + large] - points[k - large]).normalized()
-			altitudes[s] = Vector2(h[k], 0.0)
+			if h[k] > -3.0:
+				var d := hauts[k]
+				var parts := relief.milieux_en(d.x, d.y, d.z, h[k])
+				altitudes[s] = Vector2(h[k], parts[Archipel.GLACE])
+				milieux[s] = Color(parts[Archipel.FORET], parts[Archipel.ROUGE], parts[Archipel.CIEL], parts[Archipel.FEU])
+				if parts[Archipel.FEU] > 0.5:
+					laves[s] = Vector2(relief.lave(PackedFloat64Array([d.x, d.y, d.z]), h[k]), 0.0)
+			else:
+				altitudes[s] = Vector2(h[k], 0.0)
+				milieux[s] = Color(0.0, 0.0, 0.0, 0.0)
 			if baigne:
 				# Le même point, ramené au niveau zéro.
 				var haut := hauts[k]
@@ -106,6 +123,10 @@ func calculer(relief: Relief) -> void:
 	_ajouter_jupe(sommets, normales, hauts[large * milieu + milieu])
 	for c in 4 * POINTS:
 		altitudes[POINTS * POINTS + c] = altitudes[_bord(c)]
+		milieux[POINTS * POINTS + c] = milieux[_bord(c)]
+		laves[POINTS * POINTS + c] = laves[_bord(c)]
+	if id.y >= NIVEAU_FIN - 2:
+		_percer(relief, hauts, h, large)
 	if baigne:
 		_ajouter_jupe(mer, normales_mer, hauts[large * milieu + milieu])
 
@@ -113,10 +134,49 @@ func calculer(relief: Relief) -> void:
 ## Triangles pour Jolt, sans la jupe.
 func faces_collision() -> PackedVector3Array:
 	var faces := PackedVector3Array()
-	faces.resize(indices_sol.size())
-	for i in indices_sol.size():
-		faces[i] = sommets[indices_sol[i]]
+	var liste := _sans_trous(indices_sol)
+	faces.resize(liste.size())
+	for i in liste.size():
+		faces[i] = sommets[liste[i]]
 	return faces
+
+
+## Tous les triangles à dessiner, sans ceux qui bouchent une entrée de grotte.
+func triangles() -> PackedInt32Array:
+	return _sans_trous(indices)
+
+
+func _sans_trous(liste: PackedInt32Array) -> PackedInt32Array:
+	if _perces.is_empty():
+		return liste
+	var reste := PackedInt32Array()
+	for i in range(0, liste.size(), 3):
+		if i / 3 not in _perces:
+			reste.append_array(liste.slice(i, i + 3))
+	return reste
+
+
+## Un triangle dont un seul point tombe dans le passage est retiré : le cadre de roche cache les bords.
+func _percer(relief: Relief, hauts: PackedVector3Array, h: PackedFloat64Array, large: int) -> void:
+	var milieu := hauts[large * (1 + COTES / 2) + 1 + COTES / 2]
+	var centre_plan := Relief.plan(PackedFloat64Array([milieu.x, milieu.y, milieu.z]))
+	if not is_finite(centre_plan.x):
+		return
+	for g in relief.grottes.entrees_pres(centre_plan.x, centre_plan.y, 0.75 * taille_m):
+		for t in indices_sol.size() / 3:
+			var q: Array[Vector3] = []
+			for k in 3:
+				var s := indices_sol[3 * t + k]
+				var l := (s / POINTS + 1) * large + s % POINTS + 1
+				var ou := Relief.plan(PackedFloat64Array([hauts[l].x, hauts[l].y, hauts[l].z]))
+				q.append(Vector3(ou.x, ou.y, h[l]))
+			if Vector2(q[0].x, q[0].y).distance_to(g.ou) > 12.0 + taille_m / COTES:
+				continue
+			for a in 5:
+				for b in 5 - a:
+					var p := q[0] * (a / 4.0) + q[1] * (b / 4.0) + q[2] * ((4 - a - b) / 4.0)
+					if Grottes.perce(g, p.x, p.y, p.z):
+						_perces[t] = true
 
 
 ## La jupe descend du bord vers le centre de la planète. Elle ferme les fentes entre deux

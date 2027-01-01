@@ -33,8 +33,8 @@ func _ile2_visible_deg(oeil: Vector2) -> float:
 	var h := _sol_m(oeil.x, oeil.y) + OEIL_M
 	var mieux := 0.0
 	for k in range(-12, 13):  # plusieurs directions, d'un bord de l'île à l'autre
-		var cote := (Archipel.ILE2 - oeil).orthogonal().normalized()
-		var but := Archipel.ILE2 + cote * k * 100.0
+		var cote := (_relief.archipel.ile2 - oeil).orthogonal().normalized()
+		var but := _relief.archipel.ile2 + cote * k * 100.0
 		var total := but.distance_to(oeil) + 1500.0
 		var sens := (but - oeil).normalized()
 		var devant := -INF
@@ -43,7 +43,7 @@ func _ile2_visible_deg(oeil: Vector2) -> float:
 		while d < total:
 			var p := oeil + sens * d
 			var angle := _vers(h, d, maxf(0.0, _sol_m(p.x, p.y)))
-			if p.distance_to(Archipel.ILE2) < Archipel.ILE2_RAYON_M:
+			if p.distance_to(_relief.archipel.ile2) < Archipel.ILE2_RAYON_M:
 				ile = maxf(ile, angle)
 			else:
 				devant = maxf(devant, angle)
@@ -58,7 +58,7 @@ func test_horizon_calcule_a_la_main() -> bool:
 	var horizon := sqrt(2.0 * Relief.RAYON_M * 2.0) + sqrt(2.0 * Relief.RAYON_M * Archipel.ILE2_HAUT_M)
 	# De 1000 m : 17 841 + 9772 = 27,6 km, plus que 22 km.
 	var du_sommet := sqrt(2.0 * Relief.RAYON_M * 1000.0) + sqrt(2.0 * Relief.RAYON_M * Archipel.ILE2_HAUT_M)
-	return (_entre("distance de l'île 2", Archipel.ILE2.length(), 21900.0, 22100.0)
+	return (_entre("distance de l'île 2", _relief.archipel.ile2.length(), 21900.0, 22100.0)
 			and _entre("portée de la plage", horizon, 10560.0, 10580.0)
 			and _entre("portée du sommet", du_sommet, 27600.0, 27630.0))
 
@@ -74,23 +74,23 @@ func test_ile2_invisible_de_la_plage() -> bool:
 
 
 func test_ile2_visible_du_sommet() -> bool:
-	return _entre("île 2 vue du sommet (°)", _ile2_visible_deg(Archipel.SOMMET), 0.4, 0.8)
+	return _entre("île 2 vue du sommet (°)", _ile2_visible_deg(_relief.archipel.sommet), 0.4, 0.8)
 
 
 func test_hauteurs_de_l_ile() -> bool:
 	var ok := _entre("plaine", _sol_m(0.0, 0.0), 29.0, 31.0)
-	ok = _entre("montagne", _sol_m(Archipel.SOMMET.x, Archipel.SOMMET.y), 950.0, 1050.0) and ok
+	ok = _entre("montagne", _sol_m(_relief.archipel.sommet.x, _relief.archipel.sommet.y), 950.0, 1050.0) and ok
 	var plus_haut := 0.0
 	var lagon := 0.0
 	for i in 40:
 		var angle := TAU * i / 40.0
-		var p := Archipel.ILE2 + Vector2.from_angle(angle) * 800.0
+		var p := _relief.archipel.ile2 + Vector2.from_angle(angle) * 800.0
 		plus_haut = maxf(plus_haut, _sol_m(p.x, p.y))
-		var q := Vector2(sin(Archipel.LAGON_AZIMUT), cos(Archipel.LAGON_AZIMUT)) * (3150.0 + 10.0 * i)
+		var q := Vector2(sin(_relief.archipel.lagon_azimut), cos(_relief.archipel.lagon_azimut)) * (3150.0 + 10.0 * i)
 		lagon = minf(lagon, _sol_m(q.x, q.y))
 	ok = _entre("deuxième île", plus_haut, 270.0, 330.0) and ok
 	ok = _entre("fond du lagon", lagon, -6.0, -2.0) and ok
-	for piton in Archipel.PITONS:
+	for piton in _relief.archipel.pitons:
 		ok = _entre("piton", _sol_m(piton.x, piton.y), 0.8 * piton.z, 1.25 * piton.z) and ok
 		ok = _entre("mer autour du piton", _sol_m(piton.x + 2.0 * piton.w, piton.y), -200.0, -5.0) and ok
 	return ok
