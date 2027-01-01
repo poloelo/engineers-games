@@ -8,10 +8,12 @@ const Relief := preload("res://monde/relief.gd")
 const Reglages := preload("res://monde/reglages.gd")
 
 ## Dans l'ordre des milieux de monde/archipel.gd. La prairie est ce qui reste : elle vient en dernier.
-const MILIEUX := ["Forêt géante", "Désert rouge", "Jardins suspendus", "Terres de feu", "Glacier"]
+const MILIEUX := ["Forêt géante", "Désert rouge", "Jardins suspendus", "Terres de feu", "Glacier",
+		"Champignons géants", "Désert de sel", "Sources chaudes", "Marais", "Corail sec"]
 const PRAIRIE := "Prairie"
 ## Teinte de chaque milieu sur la carte, prairie comprise.
-const TEINTES := ["2f5a3a", "c9714c", "6fb7a6", "4a4048", "dce9f4", "8fae57"]
+const TEINTES := ["2f5a3a", "c9714c", "6fb7a6", "4a4048", "dce9f4",
+		"7a5c8f", "f0d3d6", "efc78f", "5f6a35", "e89c8c", "8fae57"]
 
 const VOL_ARRIVEE_M := 60.0
 const PART_MIN := 0.8  # au cœur d'un milieu, pas sur son bord
@@ -95,7 +97,7 @@ func part_de(milieu: int, ou: Vector2) -> float:
 	var d := Relief.direction(ou.x, ou.y)
 	var relief := jeu.planete.relief
 	var h := relief.altitude_m(d[0], d[1], d[2])
-	if h < 2.0:
+	if h < 0.1:
 		return 0.0
 	var parts := relief.milieux_en(d[0], d[1], d[2], h)
 	if milieu < parts.size():
@@ -121,12 +123,21 @@ func lieux() -> Dictionary:
 			"Lac": Array(a.lacs).map(func(v: Vector2) -> Vector2: return v + Vector2(1.9 * Archipel.LAC_M, 0.0)),
 			"Arbre géant": Array(jeu.planete.relief.geants).map(func(v: Vector2) -> Vector2: return v + Vector2(14.0, 0.0)),
 			"Grotte": jeu.planete.relief.grottes.liste.map(func(g: Dictionary) -> Vector2: return g.ou - g.sens * 6.0),
+			"Rivière": jeu.planete.relief.rivieres.liste.map(_au_bord),
 			"Volcan": a.terres.filter(func(t: Dictionary) -> bool: return t.milieu == Archipel.FEU).map(
 					func(t: Dictionary) -> Vector2: return t.ou + Vector2(1.35 * Archipel.CRATERE_M, 0.0))}
 	for nom: String in l.keys():
 		if l[nom].is_empty():
 			l.erase(nom)
 	return l
+
+
+## Sur la berge, à mi-cours.
+static func _au_bord(r: RefCounted) -> Vector2:
+	var i: int = r.points.size() / 2
+	var p := Vector2(r.points[i].x, r.points[i].y)
+	var q := Vector2(r.points[i + 1].x, r.points[i + 1].y)
+	return p + (q - p).normalized().orthogonal() * (r.larges[i] + 4.0)
 
 
 ## Chaque appel va au suivant, s'il y en a plusieurs.
@@ -253,6 +264,8 @@ static func peindre_carte(relief: Relief, centre: Vector2, demi_m: float, cote: 
 					c += Color(TEINTES[mini(k, TEINTES.size() - 2)]) * parts[k]
 					reste -= parts[k]
 				c += Color(TEINTES[-1]) * maxf(0.0, reste)
+				if relief.rivieres.ecart_m(est, nord) < 0.4 * pas:
+					c = Color("399fb8")
 				c *= 1.0 + clampf(0.0 if is_nan(avant) else 1.1 * (h - avant) / pas, -0.45, 0.35)
 			avant = h
 		octets[3 * i] = int(clampf(c.r, 0.0, 1.0) * 255.0)
