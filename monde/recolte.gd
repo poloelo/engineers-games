@@ -102,7 +102,8 @@ func commencer(e: Dictionary) -> void:
 		return
 	_enleves = {}
 	for cle: String in e.enleves:
-		_enleves[cle] = e.enleves[cle].map(func(i: float) -> int: return int(i))
+		# Les parties d'avant les autres planètes ne disaient pas laquelle : c'était la première.
+		_enleves[cle if ":" in cle else "0:" + cle] = e.enleves[cle].map(func(i: float) -> int: return int(i))
 	if _enleves:
 		decor.recommencer()
 	sac = e.sac.duplicate()
@@ -218,8 +219,9 @@ func _suivre(_d: Vector3) -> void:
 
 # --- Le décor ---
 
-static func _cle(id: Vector4i) -> String:
-	return "%d,%d,%d,%d" % [id.x, id.y, id.z, id.w]
+## Les mêmes cellules existent sur chaque planète.
+func _cle(id: Vector4i) -> String:
+	return "%d:%d,%d,%d,%d" % [jeu.planete.ici, id.x, id.y, id.z, id.w]
 
 
 ## Retire ce qui a déjà été coupé, et met des blocs cassables à la place des rochers de la prairie.
@@ -270,7 +272,7 @@ func _eveiller(v: Dictionary) -> RigidBody3D:
 			var c: Semis.Cellule = trouve[0]
 			var piece: Array = c.pieces[trouve[1]]
 			var place: Transform3D = piece[1]
-			place.origin += jeu.planete.point_de(c.centre)
+			place.origin += jeu.planete.point_local(c.centre)
 			var b: RigidBody3D
 			if piece[0] in Arbres.COUPABLES:
 				var taille := place.basis.x.length()

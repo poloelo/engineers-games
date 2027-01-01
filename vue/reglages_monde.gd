@@ -5,7 +5,11 @@ extends VBoxContainer
 const Reglages := preload("res://monde/reglages.gd")
 const Habillage := preload("res://vue/habillage.gd")
 
-const NOMS := {"relief": "Relief", "densite": "Densité", "milieux": "Taille des biomes", "etrange": "Étrangeté", "hostile": "Danger"}
+const NOMS := {"relief": "Relief", "densite": "Densité", "milieux": "Taille des biomes", "etrange": "Étrangeté", "hostile": "Danger",
+		"feu_taille": "Feu : taille", "feu_gravite": "Feu : gravité", "feu_relief": "Feu : relief",
+		"toxique_taille": "Toxique : taille", "toxique_gravite": "Toxique : gravité", "toxique_relief": "Toxique : relief",
+		"toxique_brume": "Toxique : brume", "glace_taille": "Glace : taille", "glace_gravite": "Glace : gravité",
+		"glace_relief": "Glace : relief"}
 
 var graine := LineEdit.new()
 var curseurs: Dictionary[String, HSlider] = {}
