@@ -218,8 +218,9 @@ func _suivre(_d: Vector3) -> void:
 
 # --- Le décor ---
 
-static func _cle(id: Vector4i) -> String:
-	return "%d,%d,%d,%d" % [id.x, id.y, id.z, id.w]
+## Les autres planètes ont les mêmes numéros de cellule : le leur vient devant.
+func _cle(id: Vector4i) -> String:
+	return ("%d:" % jeu.planete.ici if jeu.planete.ici else "") + "%d,%d,%d,%d" % [id.x, id.y, id.z, id.w]
 
 
 ## Retire ce qui a déjà été coupé, et met des blocs cassables à la place des rochers de la prairie.
@@ -270,7 +271,7 @@ func _eveiller(v: Dictionary) -> RigidBody3D:
 			var c: Semis.Cellule = trouve[0]
 			var piece: Array = c.pieces[trouve[1]]
 			var place: Transform3D = piece[1]
-			place.origin += jeu.planete.point_de(c.centre)
+			place.origin += jeu.planete.point_local(c.centre)
 			var b: RigidBody3D
 			if piece[0] in Arbres.COUPABLES:
 				var taille := place.basis.x.length()

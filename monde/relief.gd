@@ -21,7 +21,11 @@ const DEPART_Z := 0.8191520442889918
 const NIVEAU_COTE := 0.02  # valeur du bruit des continents au bord de l'eau
 const ARRONDI_CRETE := 0.02
 const COTE_TABLE := 64
+const MER_GLACE := 3  # Mer.GLACE de monde/astres.gd
 
+var fiche: RefCounted  ## monde/astres.gd, ou rien pour la planète du départ.
+var rayon_m := RAYON_M
+var niveau_fin := 13  ## Les plus petits morceaux de sol font environ 30 m.
 var altitude_depart_m := 0.0  ## Celle du relief naturel à cet endroit, gardée à plat autour.
 
 var reglages: Reglages
@@ -29,13 +33,17 @@ var archipel: Archipel
 var biomes: Biomes
 var grottes := Grottes.new()
 var rivieres := Rivieres.new()
+## Volcans et cratères des autres planètes : direction x, y, z, rayon, hauteur, niveau du fond.
+var bouches: Array[PackedFloat64Array] = []
 var geants: Array[Vector2] = []  ## Les arbres géants : est, nord.
 
 var _table := PackedFloat32Array()
 
 
-func _init(graine := 8, p_reglages: Reglages = null) -> void:
+## fiche : celle d'une autre planète, voir monde/astres.gd. Rien : celle du départ.
+func _init(graine := 8, p_reglages: Reglages = null, p_fiche: RefCounted = null) -> void:
 	reglages = p_reglages if p_reglages else Reglages.new(graine)
+	fiche = p_fiche
 	# Pas de bruit de Godot ici : il arrondit ses coordonnées à 16 mm, ce qui fait des marches
 	# dans les pentes, même quand il ne sert qu'aux continents.
 	var hasard := RandomNumberGenerator.new()
@@ -43,6 +51,13 @@ func _init(graine := 8, p_reglages: Reglages = null) -> void:
 	_table.resize(COTE_TABLE * COTE_TABLE * COTE_TABLE)
 	for i in _table.size():
 		_table[i] = hasard.randf_range(-1.0, 1.0)
+	if fiche:
+		rayon_m = fiche.rayon_m
+		# Toujours un sommet par mètre environ, quelle que soit la taille.
+		niveau_fin = 13 + roundi(log(rayon_m / RAYON_M) / log(2.0))
+		biomes = Biomes.new(_bruit, null, reglages)
+		_creuser_bouches(hasard)
+		return
 	altitude_depart_m = Archipel.PLAINE_M
 	archipel = Archipel.new(reglages)
 	biomes = Biomes.new(_bruit, archipel, reglages)
@@ -94,14 +109,22 @@ static func plan(d: PackedFloat64Array) -> Vector2:
 
 ## Les plantes se groupent en taches d'une cinquantaine de mètres.
 func bosquet(d: PackedFloat64Array, decalage := 0.0) -> bool:
-	return _bruit(d[1] * RAYON_M, d[2] * RAYON_M, d[0] * RAYON_M, 1.0 / 58.0) + decalage > 0.08
+	return _bruit(d[1] * rayon_m, d[2] * rayon_m, d[0] * rayon_m, 1.0 / 58.0) + decalage > 0.08
+
+
+## Comme plan(), mais rien sur une autre planète : pas d'atelier, pas de chemins, pas de rivières.
+func place(d: PackedFloat64Array) -> Vector2:
+	return Vector2(INF, INF) if fiche else plan(d)
 
 
 ## De la lave ici ? 0 : non, 1 : en plein milieu d'une coulée ou dans le cratère.
 func lave(d: PackedFloat64Array, altitude: float) -> float:
 	var large := 0.030 * reglages.hostile
-	var force := smoothstep(large + 0.008, large, biomes.lit_de_lave(d[0] * RAYON_M, d[1] * RAYON_M, d[2] * RAYON_M)) if large > 0.0 and altitude > 7.0 else 0.0
-	var ou := plan(d)
+	var force := smoothstep(large + 0.008, large, biomes.lit_de_lave(d[0] * rayon_m, d[1] * rayon_m, d[2] * rayon_m)) if large > 0.0 and altitude > 7.0 else 0.0
+	var ou := place(d)
+	for b in bouches:
+		if b[5] > 0.0 and b[0] * d[0] + b[1] * d[1] + b[2] * d[2] > 1.0 - 0.5 * pow(0.3 * b[3] / rayon_m, 2.0):
+			return 1.0 if altitude < b[5] + 1.0 else 0.0
 	if is_finite(ou.x):
 		if biomes.calme(ou.x, ou.y) < 0.98 or archipel.montagne_m(ou.x, ou.y, 0.0) > 60.0:
 			force = 0.0
@@ -114,10 +137,10 @@ func lave(d: PackedFloat64Array, altitude: float) -> float:
 
 ## L'eau d'une source en gradins, à cet endroit. part : celle du milieu.
 func bassin(d: PackedFloat64Array, altitude: float) -> float:
-	var ou := plan(d)
+	var ou := place(d)
 	if altitude < 7.0 or (is_finite(ou.x) and (archipel.ecart_chemin_m(ou) < 12.0 or archipel.montagne_m(ou.x, ou.y, 0.0) > 60.0)):
 		return 0.0
-	return biomes.bassin(d[0] * RAYON_M, d[1] * RAYON_M, d[2] * RAYON_M)
+	return biomes.bassin(d[0] * rayon_m, d[1] * rayon_m, d[2] * rayon_m)
 
 
 ## Direction du point (est, nord) du plan de départ. L'inverse exact du calcul de altitude_m().
@@ -130,6 +153,8 @@ static func direction(est: float, nord: float) -> PackedFloat64Array:
 ## (x, y, z) : direction de longueur 1. L'océan est au niveau zéro, le fond est négatif.
 ## trouvees : reçoit les parts des milieux si on les a calculées en chemin, pour milieux_en().
 func altitude_m(x: float, y: float, z: float, trouvees: Array = []) -> float:
+	if fiche:
+		return _altitude_autre_m(x, y, z, trouvees)
 	# Plan posé au départ : est vers +X, nord vers le pôle +Y.
 	var est := x * RAYON_M
 	var nord := (y * DEPART_Z - z * DEPART_Y) * RAYON_M
@@ -185,6 +210,10 @@ func _altitude_archipel_m(px: float, py: float, pz: float, est: float, nord: flo
 
 ## Les parts des milieux : voir monde/archipel.gd. La suite de la liste vient de monde/biomes.gd.
 func milieux_en(x: float, y: float, z: float, altitude: float, trouvees: Array = []) -> PackedFloat32Array:
+	if fiche:
+		if trouvees.is_empty():
+			_altitude_autre_m(x, y, z, trouvees)
+		return trouvees[0]
 	var est := x * RAYON_M
 	var nord := (y * DEPART_Z - z * DEPART_Y) * RAYON_M
 	var ecart_m := INF
@@ -217,6 +246,87 @@ func milieux_en(x: float, y: float, z: float, altitude: float, trouvees: Array =
 		for i in ici_parts.size():
 			ici_parts[i] = lerpf(ici_parts[i], loin[i], melange)
 	return ici_parts
+
+
+## Une autre planète : ses continents, ses montagnes, ses volcans ou ses cratères, puis ses milieux.
+func _altitude_autre_m(x: float, y: float, z: float, trouvees: Array) -> float:
+	# Autant de continents que sur la planète du départ, quelle que soit la taille.
+	var cx := x * RAYON_M
+	var cy := y * RAYON_M
+	var cz := z * RAYON_M
+	var px := x * rayon_m
+	var py := y * rayon_m
+	var pz := z * rayon_m
+	var terre: float = (0.55 * _bruit(0.8 * cx + 0.6 * cy, 0.8 * cy - 0.6 * cx, cz, 1.0 / 95000.0)
+			+ 0.27 * _bruit(cx, 0.8 * cy + 0.6 * cz, 0.8 * cz - 0.6 * cy, 1.0 / 43000.0)
+			+ 0.13 * _bruit(0.6 * cx + 0.8 * cz, cy, 0.6 * cz - 0.8 * cx, 1.0 / 19000.0)
+			+ 0.06 * _bruit(cy, cz, cx, 1.0 / 8000.0)) - fiche.cote
+	var altitude: float = terre * (fiche.continents_m if terre > 0.0 else 3000.0)
+	var sec := smoothstep(-0.02, 0.04, terre)
+	altitude += sec * (34.0 * _bruit(px, py, pz, 1.0 / 1300.0) + 14.0 * _bruit(py, pz, px, 1.0 / 420.0))
+	if terre > 0.02:
+		var crete := _crete(_bruit(px, py, pz, 1.0 / 9000.0))
+		var montagne := crete * crete
+		crete = _crete(_bruit(py, pz, px, 1.0 / 3600.0))
+		montagne *= 1.0 + 0.5 * crete * crete
+		crete = _crete(_bruit(pz, px, py, 1.0 / 1500.0))
+		montagne *= 1.0 + 0.2 * crete * crete
+		altitude += fiche.montagnes_m * reglages.relief * smoothstep(0.02, 0.26, terre) * maxf(0.0, montagne - 0.55)
+	# Le fond d'un cratère de lave est plat et nu : pas de relief par-dessus.
+	var calme := 1.0
+	var roche := 0.0
+	for b in bouches:
+		var proche := b[0] * x + b[1] * y + b[2] * z
+		var limite := b[3] / rayon_m
+		if proche < 1.0 - 0.5 * limite * limite:
+			continue
+		var r := sqrt(maxf(0.0, 2.0 * (1.0 - proche))) / limite
+		r += 0.035 * _bruit(px, py, pz, 1.0 / 900.0) * smoothstep(0.0, 0.3, r) * smoothstep(1.0, 0.8, r)
+		roche = maxf(roche, 1.0 - smoothstep(0.55, 1.0, r))
+		if b[5] > 0.0:
+			# Un volcan : les flancs se redressent vers le bord, puis le cratère et son lac.
+			var flanc := b[4] * pow(1.0 - smoothstep(0.16, 1.0, r), 1.7)
+			altitude = maxf(altitude, 0.0) + flanc if altitude > 0.0 else altitude + flanc
+			altitude = lerpf(b[5] - 6.0, altitude, smoothstep(0.10, 0.19, r))
+			calme = minf(calme, lerpf(0.12, 1.0, smoothstep(0.2, 0.8, r)) * smoothstep(0.12, 0.2, r))
+		else:
+			# Un choc : un fond plat, un rebord, et la matière retombée autour.
+			altitude += b[4] * (smoothstep(1.0, 0.62, r) * smoothstep(0.44, 0.60, r) - 1.3 * smoothstep(0.58, 0.40, r))
+	if fiche.mer == MER_GLACE:
+		# La mer a gelé jusqu'au fond : une banquise, et ses rides.
+		var bord := altitude - 3.0
+		altitude = 3.0 + 0.5 * (bord + sqrt(bord * bord + 36.0))
+	var parts: PackedFloat32Array = biomes.parts_de(fiche.milieux, px, py, pz, altitude, 0.9 * roche)
+	trouvees.append(parts)
+	if altitude > 1.0:
+		altitude += calme * smoothstep(1.0, 24.0, altitude) * reglages.relief * biomes.relief_m(px, py, pz, parts, INF, INF, true)
+	var marais := parts[Archipel.MARAIS]
+	if marais > 0.0:
+		altitude = lerpf(altitude, 0.4 + biomes.marais_m(px, py, pz), marais)
+	if fiche.mer == MER_GLACE and altitude < 8.0:
+		var creux := altitude - 2.0
+		altitude = 2.0 + 0.5 * (creux + sqrt(creux * creux + 16.0)) - 0.5 * (sqrt(52.0) - 6.0) * smoothstep(2.0, 8.0, altitude)  # jamais sous la banquise
+	return altitude
+
+
+## Tire la place des volcans ou des cratères.
+func _creuser_bouches(hasard: RandomNumberGenerator) -> void:
+	var feu: bool = fiche.volcans > 0
+	for i in maxi(fiche.volcans, fiche.crateres):
+		var y := hasard.randf_range(-0.95, 0.95)
+		var a := hasard.randf_range(0.0, TAU)
+		var q := sqrt(1.0 - y * y)
+		var large := (hasard.randf_range(3200.0, 8500.0) if feu else 700.0 * pow(9.0, hasard.randf())) * sqrt(rayon_m / (86000.0 if feu else 27000.0))
+		var haut := (0.24 if feu else 0.13) * large * reglages.relief * (1.0 if feu else 0.5)
+		var d := PackedFloat64Array([q * cos(a), y, q * sin(a), large, haut, 0.0])
+		if feu:
+			var libre := true
+			for b in bouches:
+				libre = libre and acos(clampf(b[0] * d[0] + b[1] * d[1] + b[2] * d[2], -1.0, 1.0)) * rayon_m > 1.1 * (b[3] + large)
+			if not libre:
+				continue
+			d[5] = maxf(40.0, 0.72 * haut)
+		bouches.append(d)
 
 
 func _altitude_naturelle_m(x: float, y: float, z: float) -> float:

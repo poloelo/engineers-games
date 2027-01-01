@@ -28,6 +28,8 @@ const TOURS := Archipel.NB  # part des tours de pierre, qui sortent aussi de la 
 const CREUX := Archipel.NB + 1  # combien le marais abaisse le sol
 const TOTAL := Archipel.NB + 2
 
+const RIEN := -2  # ni une terre, ni un milieu : la mer
+
 const DEPART_CALME_M := Vector2(125.0, 420.0)  # le relief des milieux naît entre ces distances de l'atelier
 
 ## Les tours : une par maille, avec une rampe qui monte autour.
@@ -56,7 +58,7 @@ func parts_dessinees(px: float, py: float, pz: float, est: float, nord: float) -
 	parts.resize(TOTAL)
 	var r2 := est * est + nord * nord
 	var zones: Array[Archipel.Zone]
-	var fond := -1
+	var fond := RIEN
 	if r2 < 4200.0 * 4200.0:
 		zones = _archipel.zones
 	else:
@@ -67,7 +69,7 @@ func parts_dessinees(px: float, py: float, pz: float, est: float, nord: float) -
 				fond = terre.milieu
 				zones = terre.zones
 				break
-		if fond < 0:
+		if fond == RIEN:
 			if Vector2(est, nord).distance_to(_archipel.ile2) < 1.5 * Archipel.ILE2_RAYON_M:
 				var flou: float = 0.30 * _bruit.call(px, py, pz, 1.0 / 480.0) + 0.12 * _bruit.call(py, pz, px, 1.0 / 150.0)
 				parts[CIEL] = smoothstep(-0.1, 0.2, flou + 0.1)
@@ -83,18 +85,21 @@ func parts_dessinees(px: float, py: float, pz: float, est: float, nord: float) -
 	avance.resize(NB)
 	avance.fill(-1e4)
 	var base := 0.0
-	if fond < 0:
+	if fond == RIEN:
 		# La plaine du départ et la plage restent dégagées.
 		var laisse := smoothstep(330.0, 640.0, sqrt(r2) + 90.0 * moyen)
 		laisse *= 1.0 - Archipel.secteur(atan2(est, nord) + 0.5 * moyen, _archipel.plage_azimut, 0.36, 0.2)
 		base = 1500.0 * (1.0 - laisse)
-	else:
+	elif fond != Archipel.PRAIRIE:
 		avance[fond] = 0.0
 		base = -1e4
 	var tete := maxf(base, 0.0)
 	for z in zones:
 		var s := z.dedans_m(x, y) + (ilot if z.milieu & 1 else -ilot)
-		if s > avance[z.milieu]:
+		if z.milieu == Archipel.PRAIRIE:
+			base = maxf(base, s)
+			tete = maxf(tete, s)
+		elif s > avance[z.milieu]:
 			avance[z.milieu] = s
 			tete = maxf(tete, s)
 	var large := lerpf(14.0, 120.0, smoothstep(-0.05, 0.45, _bruit.call(pz, px, py, 1.0 / 560.0) as float))
@@ -120,27 +125,57 @@ func parts_dessinees(px: float, py: float, pz: float, est: float, nord: float) -
 func parts_naturelles(px: float, py: float, pz: float, latitude: float, altitude_m: float) -> PackedFloat32Array:
 	var parts := PackedFloat32Array()
 	parts.resize(TOTAL)
-	var chaud: float = 1.15 - 1.5 * absf(latitude) + 0.45 * _bruit.call(px, py, pz, 1.0 / 31000.0) - altitude_m / 1400.0
+	var chaud: float = 1.38 - 1.5 * absf(latitude) + 0.45 * _bruit.call(px, py, pz, 1.0 / 31000.0) - altitude_m / 1400.0
 	var humide: float = _bruit.call(pz, px, py, 1.0 / 17000.0) + 0.35 * _bruit.call(py, pz, px, 1.0 / 5200.0)
 	var feu: float = _bruit.call(py, px, pz, 1.0 / 23000.0) + 0.2 * (_reglages.hostile - 1.0)
 	var reste := 1.0
 	parts[GLACE] = smoothstep(0.08, -0.05, chaud)
 	reste -= parts[GLACE]
-	parts[FEU] = reste * smoothstep(0.42, 0.5, feu)
+	parts[FEU] = reste * smoothstep(0.48, 0.56, feu)
 	reste -= parts[FEU]
-	parts[ROUGE] = reste * smoothstep(-0.02, -0.12, humide)
+	parts[ROUGE] = reste * smoothstep(-0.12, -0.22, humide)
 	reste -= parts[ROUGE]
-	parts[CIEL] = reste * smoothstep(0.30, 0.38, humide) * smoothstep(0.35, 0.5, chaud)
+	parts[CIEL] = reste * smoothstep(0.0, 0.08, humide - 0.70 + 0.15 * _reglages.etrange) * smoothstep(0.35, 0.5, chaud)
 	reste -= parts[CIEL]
 	parts[FORET] = reste * smoothstep(0.10, 0.18, humide)
-	# À l'intérieur des grands milieux, des bandes et des taches d'un autre.
+	# À l'intérieur des grands milieux classiques, de rares taches d'un milieu bizarre.
 	var veine: float = _bruit.call(px, pz, py, 1.0 / 2300.0) + 0.3 * _bruit.call(pz, py, px, 1.0 / 560.0)
-	var bande := smoothstep(0.24, 0.27, veine)
+	var rare := 0.54 - 0.13 * _reglages.etrange if _reglages.etrange > 0.0 else INF
+	var bande := smoothstep(rare, rare + 0.03, veine)
 	_ceder(parts, ROUGE, SEL, bande)
 	_ceder(parts, FORET, CHAMPI, bande)
 	_ceder(parts, CIEL, CORAIL, bande)
-	_ceder(parts, FEU, SOURCES, smoothstep(0.5, 0.46, feu))
-	_ceder(parts, FORET, CIEL, smoothstep(-0.30, -0.33, veine))
+	_ceder(parts, FEU, SOURCES, smoothstep(0.53, 0.50, feu) * signf(_reglages.etrange))
+	_ceder(parts, FORET, CIEL, smoothstep(-rare - 0.04, -rare - 0.07, veine))
+	return parts
+
+
+## roche : près d'un volcan ou d'un cratère, le premier milieu de la liste l'emporte.
+## Une autre planète : ses milieux se disputent le sol, chacun avec son avance. Le marais ne prend que les basses terres.
+func parts_de(avances: Dictionary, px: float, py: float, pz: float, altitude: float, roche := 0.0) -> PackedFloat32Array:
+	var parts := PackedFloat32Array()
+	parts.resize(TOTAL)
+	var echelle := 1.0 / (5200.0 * _reglages.milieux)
+	var tx: float = px + 700.0 * _bruit.call(py, pz, px, 1.0 / 1500.0) + 150.0 * _bruit.call(pz, px, py, 1.0 / 330.0)
+	var ty: float = py + 700.0 * _bruit.call(pz, px, py, 1.0 / 1500.0) + 150.0 * _bruit.call(px, py, pz, 1.0 / 330.0)
+	var notes := {}
+	var mieux := -INF
+	for i: int in avances:
+		var note: float = avances[i] + 0.75 * _bruit.call(tx + 9000.0 * i, ty, pz - 7000.0 * i, echelle)
+		if notes.is_empty():
+			note += roche
+		if i == MARAIS:
+			note -= 1.2 * (smoothstep(8.0, 46.0, altitude) + smoothstep(-25.0, -70.0, altitude))
+		notes[i] = note
+		mieux = maxf(mieux, note)
+	var large: float = 0.05 + 0.05 * _bruit.call(pz, py, px, 1.0 / 800.0) + 0.02
+	var total := 0.0
+	for i: int in notes:
+		var p := maxf(0.0, 1.0 - (mieux - notes[i]) / large)
+		parts[i] = p * p
+		total += p * p
+	for i: int in notes:
+		parts[i] /= total
 	return parts
 
 
@@ -184,7 +219,7 @@ func chaines_m(px: float, py: float, pz: float, parts: PackedFloat32Array, grand
 	haut = 12.0 + 0.5 * (haut - 12.0 + sqrt((haut - 12.0) * (haut - 12.0) + 400.0))  # au moins 12 m, sans cassure
 	var h := haut * echelle * lerpf(0.12, 1.0, col) * smoothstep(large, 0.02, ecart)
 	var net := 0.95 * smoothstep(-0.2, 0.1, _bruit.call(py, px, pz, 1.0 / 260.0) as float)
-	return garde * _terrasses(h, 13.0, net, 0.6)
+	return garde * _terrasses(h, 13.0, net, 0.5)
 
 
 ## Ce que les milieux ajoutent au sol. est et nord : infinis loin du départ.

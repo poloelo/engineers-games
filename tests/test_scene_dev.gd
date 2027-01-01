@@ -3,6 +3,7 @@ extends RefCounted
 
 const ModeDev := preload("res://monde/mode_dev.gd")
 const Preferences := preload("res://monde/preferences.gd")
+const Archipel := preload("res://monde/archipel.gd")
 
 const DOSSIER := "user://test_dev/"
 
@@ -130,6 +131,7 @@ func test_copier_coller_un_endroit(p_arbre: SceneTree) -> bool:
 
 
 ## Chaque bouton de biome mène au cœur de ce biome, deux fois de suite à deux endroits ; chaque lieu est hors de l'eau.
+## Un milieu bizarre peut n'avoir qu'une poche dans tout un monde : le second clic y ramène.
 func test_aller_partout(p_arbre: SceneTree) -> bool:
 	await _ouvrir(p_arbre)
 	var jeu: Node = scene.get_node("Jeu")
@@ -141,7 +143,7 @@ func test_aller_partout(p_arbre: SceneTree) -> bool:
 			var la: bool = outils.aller_milieu(i, true)
 			var e: Dictionary = outils.ou_suis_je()
 			var ou := Vector2(e.est, e.nord)
-			if not la or outils.part_de(i, ou) < 0.8 or ou.distance_to(premier) < 1000.0 and fois:
+			if not la or outils.part_de(i, ou) < 0.8 or ou.distance_to(premier) < 1000.0 and fois and i not in Archipel.BIZARRES:
 				print("  milieu %d manqué" % i)
 				ok = false
 			premier = ou
@@ -151,5 +153,39 @@ func test_aller_partout(p_arbre: SceneTree) -> bool:
 		if p.z < 1.0:
 			print("  %s est dans l'eau (%.1f m)" % [nom, p.z])
 			ok = false
+	_fermer()
+	return ok
+
+
+## Chaque bouton de planète pose debout sur la terre ferme, à deux endroits différents. Un endroit copié
+## là-bas puis collé depuis l'atelier y ramène, et la carte de la première planète remarche ensuite.
+func test_aller_sur_les_planetes(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var jeu: Node = scene.get_node("Jeu")
+	var outils: RefCounted = scene.get_node("PanneauDev").outils
+	var ok := true
+	for i in range(1, outils.PLANETES.size() + 1):
+		ok = outils.aller_planete(i, true) and ok
+		var premier: Array = outils.ou_suis_je().direction
+		ok = outils.aller_planete(i) and ok
+		await _attendre(40)
+		var ici: Dictionary = outils.ou_suis_je()
+		var pieds: float = ici.haut - jeu.pieds_m()
+		print("  %s : pieds à %.2f m du sol, debout à %.4f" % [outils.PLANETES[i - 1], pieds, jeu.joueur.up_direction.dot(jeu.planete.haut_en(jeu.joueur.global_position))])
+		ok = ici.astre == i and ici.direction != premier and absf(pieds) < 1.0 and ok
+		jeu.joueur.hausser(-0.3)
+		var la: Vector3 = jeu.joueur.global_position
+		var origine: RefCounted = jeu.planete.position_de(la)
+		var regard: Vector3 = -jeu.joueur.global_basis.z
+		var texte: String = outils.copier_endroit()
+		outils.aller_lieu("Atelier")
+		ok = jeu.planete.ici == 0 and ok
+		ok = not outils.coller_endroit(texte).is_empty() and ok
+		var ecart_m: float = la.distance_to(jeu.planete.point_de(origine) - jeu.planete.point_de(jeu.planete.position_de(jeu.joueur.global_position)) + la)
+		var tourne: float = regard.angle_to(-jeu.joueur.global_basis.z)
+		print("  écart au retour : %.1f mm, %.4f rad" % [1000.0 * ecart_m, tourne])
+		ok = jeu.planete.ici == i and ecart_m < 0.05 and tourne < 0.002 and absf(jeu.joueur.hausse_rad() + 0.3) < 0.002 and ok
+		outils.aller_lieu("Atelier")
+	ok = jeu.planete.ici == 0 and jeu.reperer(jeu.joueur.global_position).z > 1.0 and ok
 	_fermer()
 	return ok

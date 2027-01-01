@@ -70,7 +70,8 @@ func test_modele_du_personnage() -> bool:
 func test_rien_d_oublie_dans_les_listes() -> bool:
 	var ok := Outils.MILIEUX.size() == Archipel.NB and Outils.TEINTES.size() == Archipel.NB + 1
 	for nom: String in Reglages.CURSEURS:
-		if nom not in ReglagesMonde.NOMS:
+		var planete := nom.get_slice("_", 0)
+		if nom not in ReglagesMonde.NOMS and not (planete in ReglagesMonde.PLANETES and nom.trim_prefix(planete + "_") in ReglagesMonde.NOMS_PLANETE):
 			print("  curseur sans nom : ", nom)
 			ok = false
 	return ok
