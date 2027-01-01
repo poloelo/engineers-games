@@ -38,7 +38,7 @@ Les ressources servent à un projet précis. Pas de tapis roulants, pas de « pr
 - Ne pas modifier les fichiers actuels de `sim/`. Les étendre dans de nouveaux fichiers.
 - Garder la planète et l'île telles quelles, sans les développer. Ajouter seulement ce que le jeu demande.
 - Des formes simples pour tout : Paul fait les modèles 3D. Rien d'externe, rien de `refs/`.
-- Pas de texte d'aide dans le jeu, sauf le menu et les scores.
+- Pas de texte d'aide dans le jeu, sauf le menu, les scores et les fiches du monde bleu.
 - 60 images par seconde.
 - Pendant la boucle, ce fichier remplace les « STOP » et les « ne pas faire » des fiches de `taches/`, et ce que `DESIGN.md` dit des ennemis.
 
