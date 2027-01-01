@@ -223,6 +223,10 @@ func test_demonstrations() -> bool:
 				marche = marche or m.gaz.debit_kg[s.passage] > 0.0
 			for s: Dictionary in m.sifflets.values():
 				marche = marche or m.gaz.debit_kg[s.passage] > 0.0
+			for b: Dictionary in m.balanciers.values():
+				marche = marche or b.tics > 2
+			for a: Dictionary in m.ampoules.values():
+				marche = marche or a.temperature_k > 2000.0
 		var presente := plan.pieces.values().any(func(p: Dictionary) -> bool: return p.type == type)
 		var entiere := m.chaudieres.values().all(func(c: Dictionary) -> bool: return not c.eclatee)
 		if not (marche and presente and entiere):

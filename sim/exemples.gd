@@ -108,6 +108,94 @@ static func avec_pompe() -> Plan:
 	return plan
 
 
+## Un balancier d'un mètre bat la seconde, et sa roue fait un tour par minute. Un ressort lui rend ce que l'air lui prend.
+static func horloge() -> Plan:
+	var plan := Plan.new()
+	plan.poser("ressort", -0.2, 0.3)
+	plan.poser("engrenage", -0.2, 0.3, {"dents": 144.0})
+	var x := -0.2 + 78.0 * Pieces.MODULE_M
+	plan.poser("engrenage", x, 0.3, {"dents": 12.0})
+	plan.poser("balancier", x, 0.3, {"longueur_m": 0.994})
+	return plan
+
+
+## Un ressort remonté, retenu par un frein. Desserré, il lève un marteau.
+static func marteau_a_ressort() -> Plan:
+	var plan := Plan.new()
+	plan.poser("ressort", -0.1, 0.0, {"raideur_nm_rad": 2.0, "remonte_tours": -5.0})
+	plan.poser("engrenage", -0.1, 0.0, {"dents": 120.0})
+	var x := -0.1 + 75.0 * Pieces.MODULE_M
+	plan.poser("engrenage", x, 0.0, {"dents": 30.0})
+	plan.poser("volant", x, 0.0, {"rayon_m": 0.12})
+	plan.poser("marteau", x, 0.0, {"masse_kg": 2.0})
+	plan.poser("frein", -0.1, 0.0)
+	return plan
+
+
+## Le moteur à vapeur, avec des boules qui ferment sa vapeur quand il s'emballe.
+static func machine_reglee() -> Plan:
+	var plan := moteur()
+	var tiroir := ""
+	var chaudiere := ""
+	for id: String in plan.pieces:
+		tiroir = id if plan.pieces[id].type == "tiroir" else tiroir
+		chaudiere = id if plan.pieces[id].type == "chaudiere" else chaudiere
+	for id: String in plan.liens.keys():
+		if plan.liens[id].de == chaudiere:
+			plan.retirer(id)
+	var robinet := plan.poser("robinet", -0.3, 0.45)
+	plan.relier(chaudiere, "vapeur", robinet, "entree")
+	plan.relier(robinet, "sortie", tiroir, "admission")
+	plan.relier(plan.poser("regulateur", 0.0, 0.0, {"contrepoids_kg": 2.0}), "bras", robinet, "levier")
+	return plan
+
+
+## La vapeur lance une roue, la roue fait tourner un disque percé, et le disque hache un autre jet de vapeur.
+static func sirene() -> Plan:
+	var plan := Plan.new()
+	var chaudiere := _feu(plan, -0.85, 0.0, 6.0)
+	plan.relier(plan.poser("soupape", -0.85, 0.1), "entree", chaudiere, "vapeur")
+	var robinet := plan.poser("robinet", -0.3, 0.4)
+	plan.relier(chaudiere, "vapeur", robinet, "entree")
+	var roue := plan.poser("roue_pales", 0.35, 0.0)
+	var disque := plan.poser("sirene", 0.35, 0.0, {"trous": 40.0})
+	plan.relier(robinet, "sortie", roue, "jet")
+	plan.relier(robinet, "sortie", disque, "entree")
+	return plan
+
+
+## Une pile fait tourner un moteur, qui soulève un poids.
+static func pile_et_moteur() -> Plan:
+	var plan := Plan.new()
+	var inter := plan.poser("interrupteur", -0.4, 0.4)
+	plan.relier(plan.poser("pile", -0.8, 0.0, {"etages": 30.0}), "fil", inter, "gauche")
+	var moteur_ := plan.poser("dynamo", 0.0, 0.2)
+	plan.relier(inter, "droite", moteur_, "fil")
+	plan.poser("engrenage", 0.0, 0.2, {"dents": 12.0})
+	var x := 78.0 * Pieces.MODULE_M
+	plan.poser("engrenage", x, 0.2, {"dents": 144.0})
+	plan.poser("treuil", x, 0.2, {"poids_kg": 40.0})
+	return plan
+
+
+## L'eau fait tourner une dynamo. Le courant part au loin : une lampe, et un moteur qui lève un marteau.
+static func courant_au_loin() -> Plan:
+	var plan := Plan.new()
+	var roue := plan.poser("roue_pales", -0.9, 0.0, {"rayon_m": 0.25})
+	var dynamo := plan.poser("dynamo", -0.9, 0.0, {"tours": 200.0})
+	plan.relier(plan.poser("trou_chute", 0.0, 0.5, {"hauteur_m": 7.0}), "eau", roue, "eau")
+	var inter := plan.poser("interrupteur", 0.1, -0.35)
+	plan.relier(dynamo, "fil", inter, "gauche")
+	plan.relier(inter, "droite", plan.poser("ampoule", 0.45, 0.1), "fil")
+	var moteur_ := plan.poser("dynamo", 0.7, 0.0)
+	plan.relier(inter, "droite", moteur_, "fil")
+	plan.poser("engrenage", 0.7, 0.0, {"dents": 20.0})
+	var y := -70.0 * Pieces.MODULE_M
+	plan.poser("engrenage", 0.7, y, {"dents": 120.0})
+	plan.poser("marteau", 0.7, y, {"masse_kg": 5.0})
+	return plan
+
+
 ## Un banc d'essai pour une pièce forgée : un foyer dessous, son charbon et sa fumée. Renvoie la pièce.
 static func sur_le_feu(plan: Plan, piece: Etagere.PieceForgee, x: float, y: float) -> String:
 	plan.commencer_geste()
@@ -176,6 +264,41 @@ static func demonstration(type: String) -> Plan:
 			plan.poser("treuil", 0.55, 0.0, {"poids_kg": 40.0})
 			plan.relier(menante, "gorge", menee, "gorge")
 			return plan
+		"embrayage":
+			var plan := moteur()
+			var menante := plan.poser("poulie", 0.0, 0.0, {"rayon_m": 0.05})
+			var menee := plan.poser("embrayage", 0.55, 0.0, {"rayon_m": 0.2})
+			plan.poser("treuil", 0.55, 0.0, {"poids_kg": 40.0})
+			plan.relier(menante, "gorge", menee, "gorge")
+			return plan
+		"ressort", "cliquet":
+			# Le ressort lance le volant. Sans le cliquet, le volant le remonterait dans l'autre sens.
+			var plan := Plan.new()
+			plan.poser("ressort", 0.0, 0.0)
+			plan.poser("volant", 0.0, 0.0, {"rayon_m": 0.2})
+			if type == "cliquet":
+				plan.poser("cliquet", 0.0, 0.0)
+			return plan
+		"frein":
+			var plan := marteau_a_ressort()
+			for id: String in plan.pieces:
+				if plan.pieces[id].type == "frein":
+					plan.regler(id, "serrage", 0.1)
+			return plan
+		"balancier":
+			return horloge()
+		"regulateur":
+			return machine_reglee()
+		"sirene":
+			return sirene()
+		"pile", "ampoule", "interrupteur":
+			var plan := Plan.new()
+			var inter := plan.poser("interrupteur", 0.0, 0.15)
+			plan.relier(plan.poser("pile", -0.25, 0.0), "fil", inter, "gauche")
+			plan.relier(inter, "droite", plan.poser("ampoule", 0.25, 0.1), "fil")
+			return plan
+		"dynamo":
+			return courant_au_loin()
 		"trou_axe":
 			var plan := moteur()
 			plan.poser("trou_axe", 0.0, 0.0)

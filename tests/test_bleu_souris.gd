@@ -213,3 +213,44 @@ func test_robinet_et_refus(arbre: SceneTree) -> bool:
 	_bouton(Vector2(900.0, 600.0), false)
 	ok = _verifier("le refus s'efface au geste suivant", _bleu.refus.is_empty()) and ok
 	return _fermer() and ok
+
+
+func _cliquer(ou_px: Vector2) -> void:
+	_bouger(ou_px)
+	_bouton(ou_px, true)
+	_bouton(ou_px, false)
+
+
+## Une pile, un interrupteur, une ampoule. Puis un clic sur chaque chose qui se manœuvre.
+func test_electricite_et_leviers(arbre: SceneTree) -> bool:
+	await _ouvrir(arbre)
+	_image()
+	var pile := _poser("pile", Vector2(-0.6, 0.0))
+	var inter := _poser("interrupteur", Vector2(-0.2, 0.3))
+	var ampoule := _poser("ampoule", Vector2(0.2, 0.0))
+	_relier(pile, "fil", inter, "gauche")
+	_relier(inter, "droite", ampoule, "fil")
+	for i in 60:
+		_image()
+	var ok := _verifier("la lampe s'allume", _bleu.mecanisme.ampoules[ampoule].temperature_k > 2000.0)
+	_cliquer(_px(Vector2(-0.2, 0.0) + Vector2(0.0, 0.33)))
+	_image()
+	ok = _verifier("un clic coupe le courant", _bleu.plan.pieces[inter].ferme == 0.0 and _bleu.mecanisme.piles[pile].courant_a == 0.0) and ok
+	for cas: Array in [["frein", "serrage"], ["embrayage", "serrage"], ["cliquet", "sens"]]:
+		var id := _poser(cas[0], Vector2(0.6, -0.4))
+		_image()
+		var avant: float = _bleu.plan.pieces[id][cas[1]]
+		_cliquer(_px(_bleu.poignees(id)[cas[1]]))
+		ok = _verifier("un clic manœuvre : " + cas[0], _bleu.plan.pieces[id][cas[1]] != avant) and ok
+		_bleu.plan.retirer(id)
+	var balancier := _poser("balancier", Vector2(0.6, 0.4))
+	_image()
+	_bleu.mecanisme.balanciers[balancier].angle_rad = 0.0
+	_bleu.mecanisme.balanciers[balancier].vitesse_rad_s = 0.0
+	_cliquer(_px(Vector2(0.6, 0.4) + _bleu.bout_balancier_m(balancier)))
+	ok = _verifier("un clic pousse le balancier", absf(_bleu.mecanisme.balanciers[balancier].angle_rad) > 0.1) and ok
+	var ressort := _poser("ressort", Vector2(0.2, -0.5))
+	_image()
+	var cle: Vector2 = _bleu.poignees(ressort).remonte_tours
+	_tirer(_px(cle), _px(cle + Vector2(-5.0 * MondeBleu.CLE_M_PAR_TOUR, 0.0)))
+	return _verifier("la clé remonte le ressort dans l'autre sens", absf(_bleu.plan.pieces[ressort].remonte_tours + 2.0) < 0.3) and _fermer() and ok

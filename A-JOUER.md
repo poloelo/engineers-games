@@ -15,7 +15,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | E | se servir de ce qu'on regarde : fourneau, machine (allumer, puis lancer le volant), brouette, cale, bateau, tour, forge |
 | Maj + E | éteindre la machine |
 | Tab | monde bleu : régler sa machine |
-| Dans le monde bleu | Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
+| Dans le monde bleu | Clic sur un levier ou un interrupteur : le manœuvrer. Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
 | B puis clic | poser sa machine dehors ou dans le bateau |
 | X | démonter la machine regardée, tout est rendu |
 | T maintenu | le temps des machines, de la mine et du bateau passe plus vite |
@@ -68,7 +68,7 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 
 ## Choix faits à ta place
 
-- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, son treuil, sa lampe, son marteau ni sa chute d'eau. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
+- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, son treuil, sa lampe, son marteau ni sa chute d'eau. Les freins, les ressorts, les balanciers et l'électricité restent aussi dans le bleu. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
 - Ce qui tourne lourd se paie en pierre, ce qui tient la pression en cuivre, le reste en bois.
 - Dehors, le bois et l'eau descendent seuls dans la machine. Sans eau, le foyer se ferme : elle n'éclate pas à sec.
 - Un arbre donne 4 bûches de 10 kg. Une charge ralentit, la brouette porte 150 kg.

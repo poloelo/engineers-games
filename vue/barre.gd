@@ -4,6 +4,7 @@ extends Control
 
 const MondeBleu := preload("res://monde/monde_bleu.gd")
 const Dessin := preload("res://vue/dessin.gd")
+const Pieces := preload("res://sim/pieces.gd")
 const Textes := preload("res://vue/textes_bleu.gd")
 const Demonstration := preload("res://vue/demonstration.gd")
 
@@ -19,6 +20,8 @@ var _fond := PanelContainer.new()
 var _message := Label.new()
 var _quitter := Button.new()
 var _modeles := PanelContainer.new()
+var _liste := VBoxContainer.new()
+var _defile := ScrollContainer.new()  # la liste est plus longue qu'un petit écran
 var _image := Control.new()
 var _demonstration := Demonstration.new()
 var _theme := Theme.new()
@@ -96,8 +99,10 @@ func _batir_modeles() -> void:
 	survol.set_content_margin_all(5.0)
 	var cote := HBoxContainer.new()
 	cote.add_theme_constant_override("separation", 16)
-	var liste := VBoxContainer.new()
-	cote.add_child(liste)
+	_defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_liste.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_defile.add_child(_liste)
+	cote.add_child(_defile)
 	for nom: String in MondeBleu.MODELES:
 		var ligne := PanelContainer.new()
 		ligne.add_theme_stylebox_override("panel", survol)
@@ -119,7 +124,7 @@ func _batir_modeles() -> void:
 			boite.add_child(boutons[b + nom])
 		ligne.add_child(boite)
 		ligne.set_meta("nom", nom)
-		liste.add_child(ligne)
+		_liste.add_child(ligne)
 	_theme.set_type_variation("Pale", "Label")
 	_theme.set_color("font_color", "Pale", Color(Dessin.TRAIT, 0.65))
 	_image.clip_contents = true
@@ -170,11 +175,13 @@ func _process(_delta: float) -> void:
 		bleu.souris_px = souris
 	if _modeles.visible:
 		_modeles.position = Vector2(gauche + 12.0, MondeBleu.BARRE_PX + 8.0)
+		var haut := _liste.get_combined_minimum_size()
+		_defile.custom_minimum_size = Vector2(haut.x + 12.0, minf(haut.y, size.y - _modeles.position.y - 32.0))
 		_modeles.reset_size()
 		_demonstration.placer(Rect2(Vector2.ZERO, _image.size))
 		var vu: String = _demonstration._type if _demonstration._type else MondeBleu.MODELES[0]
-		for ligne in _modeles.get_child(0).get_child(0).get_children():
-			if ligne.get_global_rect().has_point(souris):
+		for ligne: Control in _liste.get_children():
+			if _defile.get_global_rect().has_point(souris) and ligne.get_global_rect().has_point(souris):
 				vu = ligne.get_meta("nom")
 			ligne.self_modulate = Color.WHITE if ligne.get_meta("nom") == vu else Color(1.0, 1.0, 1.0, 0.0)
 		_demonstration.montrer(vu)
@@ -199,6 +206,10 @@ func _dire() -> Array:
 			return ["%s : %s" % [Textes.PIECES[plan.pieces[c.id].type].court, Textes.CONSTATS[c.code]], Dessin.MAL]
 	if bleu.elan:
 		return [Textes.ELAN, Dessin.MOUVEMENT]
+	for c in bleu.constats:
+		# Un frein serré, un robinet fermé : rien ne cloche, mais la machine attend un clic.
+		if plan.pieces.has(c.id) and Pieces.COMMANDES.has(plan.pieces[c.id].type):
+			return ["%s : %s" % [Textes.PIECES[plan.pieces[c.id].type].court, Textes.CONSTATS[c.code]], Dessin.MOUVEMENT]
 	return [Textes.CALQUE_FINI if bleu.calque_fini() else "", Dessin.TRAIT]
 
 
