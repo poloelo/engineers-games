@@ -62,20 +62,11 @@ func _montrer(c: Semis.Cellule) -> void:
 		var liste: Array = par_modele[nom]
 		var mesh := Modeles.mesh(nom)
 		_peindre(nom, mesh)
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.use_colors = true
-		multi.use_custom_data = true
-		multi.mesh = mesh
-		multi.instance_count = liste.size()
 		var plus_grand := 0.0
-		for i in liste.size():
-			multi.set_instance_transform(i, liste[i][1])
-			multi.set_instance_color(i, liste[i][2])
-			multi.set_instance_custom_data(i, Color(liste[i][3], float(liste[i][4]), fposmod(i * 0.37, 1.0), 0.0))
-			plus_grand = maxf(plus_grand, (liste[i][1] as Transform3D).basis.x.length())
+		for piece: Array in liste:
+			plus_grand = maxf(plus_grand, (piece[1] as Transform3D).basis.x.length())
 		var n := MultiMeshInstance3D.new()
-		n.multimesh = multi
+		n.multimesh = _multi(liste, mesh)
 		n.visibility_range_end = VUE_PAR_M * plus_grand * mesh.get_aabb().size.y + 90.0
 		if nom in ["foret_fougere", "grotte_cristal"]:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -84,8 +75,7 @@ func _montrer(c: Semis.Cellule) -> void:
 		if loin:
 			_peindre(nom, loin)
 			var n2: MultiMeshInstance3D = n.duplicate()
-			n2.multimesh = multi.duplicate()
-			n2.multimesh.mesh = loin
+			n2.multimesh = _multi(liste, loin)
 			n2.visibility_range_begin = LOIN_M
 			n.visibility_range_end = LOIN_M
 			noeud.add_child(n2)
@@ -98,6 +88,21 @@ func _montrer(c: Semis.Cellule) -> void:
 	add_child(noeud)
 	noeud.global_position = decor.planete.point_de(c.centre)
 	_noeuds[c.id] = noeud
+
+
+## Toutes les pièces d'un même modèle, dessinées d'un coup.
+func _multi(liste: Array, mesh: Mesh) -> MultiMesh:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.use_custom_data = true
+	multi.mesh = mesh
+	multi.instance_count = liste.size()
+	for i in liste.size():
+		multi.set_instance_transform(i, liste[i][1])
+		multi.set_instance_color(i, liste[i][2])
+		multi.set_instance_custom_data(i, Color(liste[i][3], float(liste[i][4]), fposmod(i * 0.37, 1.0), 0.0))
+	return multi
 
 
 func _ajouter(noeud: Node3D, mesh: Mesh, mat: Material) -> void:
