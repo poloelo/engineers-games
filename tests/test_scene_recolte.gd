@@ -186,6 +186,11 @@ func test_decor_coupable_et_sauvegarde(p_arbre: SceneTree) -> bool:
 	ok = _dire("L'arbre du décor est entaillé", recolte.vivants.size() == nb + 1 and recolte.vivants[-1] is Bois and recolte.vivants[-1].sim.entailles.size() == 1, recolte.vivants.size() - nb) and ok
 	var absent := func() -> bool: return cible.id in decor.cellules and not decor.cellules[cible.id].pieces.any(func(p: Array) -> bool: return p[-1] == cible.numero)
 	ok = _dire("Il n'est plus dans le décor", absent.call(), absent.call()) and ok
+	# La même cellule existe sur les autres planètes : rien n'y est coupé.
+	jeu.planete.ici = 1
+	var ailleurs: bool = recolte._cle(cible.id) not in recolte._enleves
+	jeu.planete.ici = 0
+	ok = _dire("Toujours là sur la planète voisine", ailleurs and recolte._cle(cible.id) in recolte._enleves, ailleurs) and ok
 	var texte := JSON.stringify(jeu.etat(), "", true, true)
 	var ou: Vector3 = recolte.vivants[-1].global_position
 	var fond: float = recolte.vivants[-1].sim.entailles[0].fond
