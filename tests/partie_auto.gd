@@ -579,12 +579,14 @@ func _traverser() -> bool:
 func _recharger() -> void:
 	var avant := jeu.etat()
 	jeu.sauvegarder()
+	# Ce que le fichier contient : Godot relit certains nombres avec 1 au dernier chiffre (1e-13 kg).
+	var ecrit: Dictionary = JSON.parse_string(JSON.stringify(avant, "", true, true))
 	jeu.commencer({"monde": {"graine": 99}})  # un autre monde entre-temps
 	await _attendre(5)
 	await _verifier(jeu.charger(), "la sauvegarde ne se relit pas")
 	await _attendre(5)
 	var apres := jeu.etat()
-	await _verifier(avant.poses.size() == apres.poses.size() and str(avant.depots) == str(apres.depots)
+	await _verifier(avant.poses.size() == apres.poses.size() and ecrit.depots == apres.depots
 			and str(avant.coupes) == str(apres.coupes) and avant.machines.size() == apres.machines.size()
 			and avant.plan == apres.plan and absf(avant.mine_eau_kg - apres.mine_eau_kg) < 30.0, "la partie rechargée est différente")
 

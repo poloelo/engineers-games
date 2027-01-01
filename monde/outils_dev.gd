@@ -84,7 +84,7 @@ func aller_planete(numero: int, en_vol := false, soleil := Vector3.ZERO) -> bool
 		if soleil and d.dot(soleil) < 0.4:
 			continue
 		var h := relief.altitude_m(d.x, d.y, d.z)
-		if h > 5.0 and relief.milieux_en(d.x, d.y, d.z, h)[milieu] > 0.5:
+		if h > 5.0 and relief.milieux_en(d.x, d.y, d.z, h)[milieu] > 0.5 and _degage(relief, d, h):
 			_essais_planete[numero] = i
 			_retours.append(ou_suis_je())
 			var devant := d.cross(Vector3.UP)
@@ -186,6 +186,19 @@ func _essayer(milieu: int, ou: Vector2) -> Vector2:
 	deja.append(ou)
 	vus[milieu] = deja
 	return ou
+
+
+## Un sol à peu près plat, et pas au fond d'une crevasse : rien de haut juste autour.
+static func _degage(relief: Relief, d: Vector3, h: float) -> bool:
+	var base := Basis(Quaternion(Vector3.UP, d))
+	for i in 8:
+		var cote := base * Vector3(cos(TAU * i / 8.0), 0.0, sin(TAU * i / 8.0))
+		for portee: Vector2 in [Vector2(20.0, 8.0), Vector2(120.0, 30.0)]:
+			var q := (d + cote * portee.x / relief.rayon_m).normalized()
+			var ecart := relief.altitude_m(q.x, q.y, q.z) - h
+			if ecart > portee.y or portee.x < 50.0 and ecart < -portee.y:
+				return false
+	return true
 
 
 ## Du bord d'une poche vers son cœur, à pas de plus en plus petits.

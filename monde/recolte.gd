@@ -218,9 +218,9 @@ func _suivre(_d: Vector3) -> void:
 
 # --- Le décor ---
 
-## Les autres planètes ont les mêmes numéros de cellule : le leur vient devant.
+## Les mêmes cellules existent sur chaque planète.
 func _cle(id: Vector4i) -> String:
-	return ("%d:" % jeu.planete.ici if jeu.planete.ici else "") + "%d,%d,%d,%d" % [id.x, id.y, id.z, id.w]
+	return "%d:%d,%d,%d,%d" % [jeu.planete.ici, id.x, id.y, id.z, id.w]
 
 
 ## Retire ce qui a déjà été coupé, et met des blocs cassables à la place des rochers de la prairie.
