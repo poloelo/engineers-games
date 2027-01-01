@@ -81,6 +81,8 @@ void fragment() {
 	}
 	ALBEDO = couleur;
 	EMISSION = couleur * (lueur + (abs(v_milieu - 1.0) < 0.1 ? RENVOI_ROUGE : vec3(0.0)));
+	// Le dessous des feuilles reçoit la lumière qui traverse le feuillage.
+	EMISSION += plante ? couleur * vec3(0.13, 0.16, 0.08) : vec3(0.0);
 	BACKLIGHT = couleur * translucide;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

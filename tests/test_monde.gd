@@ -6,6 +6,7 @@ const Relief := preload("res://monde/relief.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Biomes := preload("res://monde/biomes.gd")
 const Reglages := preload("res://monde/reglages.gd")
+const Grottes := preload("res://monde/grottes.gd")
 const Semis := preload("res://monde/semis.gd")
 const Cube := preload("res://monde/cube.gd")
 
@@ -152,6 +153,24 @@ func test_grottes_sous_le_sol() -> bool:
 					print("  graine %d : %.1f m de roche au point %d" % [graine, roche, i])
 					ok = false
 	return ok
+
+
+## On marche dans le couloir : ses faces regardent vers l'intérieur, sinon on passe à travers le sol.
+func test_grottes_tournees_vers_l_interieur() -> bool:
+	var g: Dictionary = Relief.new(8).grottes.liste[0]
+	var m := Grottes.maillage(g, func(est: float, nord: float, altitude: float) -> Vector3: return Vector3(est, altitude, -nord))
+	var faces := PackedVector3Array()
+	for i: int in m.indices:
+		faces.append(m.sommets[i])
+	var sols := 0
+	for i in range(0, faces.size(), 3):
+		# Dans Godot, une face se voit du côté où ses sommets tournent dans le sens des aiguilles.
+		var normale := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
+		if absf(normale.y) > 0.95 and faces[i].y < (g.points[5] as Vector3).z + 0.01 and i < 18 * 6 * 6:
+			if normale.y < 0.0:
+				return false
+			sols += 1
+	return sols > 10
 
 
 ## Le levier de chaque jardin : ses ballons portent plus que son poids.

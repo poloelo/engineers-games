@@ -32,7 +32,7 @@ La branche `herbe` apporte `monde/terrain.gd` (relief par bruit, 256 m), `vue/he
 
 ## Modèles fournis par Paul
 
-Dossier `vue/modeles/`, en `.glb`, 1 unité = 1 m, origine au pied, Y vers le haut.
+Dossier `monde/modeles/`, en `.glb`, 1 unité = 1 m, origine au pied, Y vers le haut.
 Utiles en premier : 3 rochers, 1 falaise modulable, 2 arbres de prairie, 2 arbres de forêt humide, 1 plante de désert, 1 buisson.
 En attendant, des formes simples faites en code. Remplacer un modèle ne doit demander que de déposer un fichier.
 

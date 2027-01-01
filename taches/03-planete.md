@@ -72,7 +72,7 @@ STOP : Paul choisit une version.
 
 ## Étape 4 : les modèles de Paul
 
-- Utiliser les `.glb` de `vue/modeles/`. Vérifier taille, origine et nombre de faces, et signaler ceux à corriger.
+- Utiliser les `.glb` de `monde/modeles/`. Vérifier taille, origine et nombre de faces, et signaler ceux à corriger.
 - Un shader commun peint l'herbe sur les faces tournées vers le haut local (opposé au centre de la planète), jamais vers +Y. Même couleur que le terrain autour.
 - Les falaises du terrain donnent la masse, les modèles l'habillent et cachent les raccords. Les enfoncer dans le sol, varier rotation et taille.
 - Les formes uniques servent une ou deux fois, comme repères. Les rochers simples se répètent, en instances.

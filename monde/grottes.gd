@@ -110,6 +110,18 @@ static func perce(g: Dictionary, est: float, nord: float, altitude: float) -> bo
 
 ## Le tube, vu de dedans. en(est, nord, altitude) donne un point dans le repère voulu.
 static func tube(g: Dictionary, en: Callable) -> ArrayMesh:
+	var m := maillage(g, en)
+	var outil := SurfaceTool.new()
+	outil.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in m.indices:
+		outil.set_color(m.couleurs[i])
+		outil.add_vertex(m.sommets[i])
+	outil.generate_normals()
+	return outil.commit()
+
+
+## {sommets, couleurs, indices} : ce que le tube a dans le ventre, sans rien demander à l'affichage.
+static func maillage(g: Dictionary, en: Callable) -> Dictionary:
 	var points: PackedVector3Array = g.points
 	var nb := points.size()
 	const TOUR := 18
@@ -144,11 +156,5 @@ static func tube(g: Dictionary, en: Callable) -> ArrayMesh:
 		for k in TOUR:
 			var a := i * TOUR + k
 			var b := i * TOUR + (k + 1) % TOUR
-			indices.append_array([a, b, a + TOUR, b, b + TOUR, a + TOUR])
-	var outil := SurfaceTool.new()
-	outil.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in indices:
-		outil.set_color(couleurs[i])
-		outil.add_vertex(sommets[i])
-	outil.generate_normals()
-	return outil.commit()
+			indices.append_array([a, a + TOUR, b, b, a + TOUR, b + TOUR])  # la face est dedans
+	return {"sommets": sommets, "couleurs": couleurs, "indices": indices}

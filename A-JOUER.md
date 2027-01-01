@@ -21,6 +21,17 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | H | rentrer à l'atelier si on est coincé |
 | Échap | menu. La partie se garde seule |
 | F3 | valeurs chiffrées |
+| F4 | voler, pour visiter vite (outil de test) |
+
+## Le monde
+
+« Nouvelle partie » ouvre les réglages du monde : une graine (un nombre ou un mot) et cinq curseurs, relief, densité, taille des biomes, étrangeté, danger. La même graine avec les mêmes curseurs redonne le même monde.
+
+- Six milieux : prairie, forêt géante, désert rouge à canyons, jardins suspendus, champs de lave, glaciers. Un échantillon est sur l'île de départ, les grandes étendues sont sur les terres voisines et le reste de la planète.
+- Trois étages : des grottes à filon de cuivre dans les parois, le sol, et des jardins portés par des plantes-ballons, reliés aux tours par des ponts.
+- Les tours rocheuses se montent par une rampe qui tourne autour. Les tests vérifient sur quatre mondes que sommets, tours, grottes et cœurs des milieux se rejoignent à pied.
+- Les modèles de `monde/modeles/` et les textures de `vue/textures/` sont provisoires, faits par `outils/modeles.py`. Un fichier du même nom les remplace.
+- Les parties d'avant ne se rouvrent pas : le monde a changé. Leur fichier `partie.json` n'est pas effacé.
 
 ## Finir la partie
 
@@ -28,7 +39,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 2. Tab : régler la machine. Tab encore, puis B près de la mine (la butte grise avec une rampe, à l'ouest). Les jauges disent ce qui manque.
 3. Donner à la machine une bûche et deux seaux d'eau du bassin. E pour allumer, attendre la pression, E pour lancer.
 4. À moins de 9 m de la roue de la pompe, une courroie se met seule. Quand l'eau a baissé, traverser le couloir et prendre le cuivre.
-5. Suivre la lumière rose, vers le sud, jusqu'à la plage (2,6 km). Construire le bateau sur la cale avec E : 20 bûches et 20 kg de cuivre.
+5. Suivre la lumière rose, jusqu'à la plage (environ 2,6 km). Construire le bateau sur la cale avec E : 20 bûches et 20 kg de cuivre.
 6. Poser une machine dans le bateau (B en le regardant), la charger, la lancer, monter avec E.
 7. Aller s'échouer sur le rocher, descendre avec E, puis E au pied de la tour.
 
@@ -48,13 +59,17 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 - Un arbre donne 4 bûches de 10 kg. Une charge ralentit, la brouette porte 150 kg.
 - Il y a deux dépôts, un à l'atelier et un sur la plage. Ils ne partagent rien.
 - La mine est une butte posée sur le terrain, pour ne pas creuser l'île.
-- Il faut du cuivre de la mine pour le bateau : la surface n'en donne que 16 kg.
+- Il faut du cuivre de la mine ou d'une grotte pour le bateau : la surface n'en donne que 16 kg.
 - Le bateau jette l'ancre quand on descend. Rien ne se perd en mer : tout revient sur la plage.
 - « Nouvelle partie » garde le plan du monde bleu.
 - Une machine éteinte, froide et arrêtée n'est plus calculée. Elle reprend dès qu'on y touche.
 
 ## Défauts connus
 
+- La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
+- Pas de rivières : l'eau n'existe qu'au niveau de la mer, et dans le lac de la forêt.
+- Les arbres du décor ne se coupent pas, seulement ceux près de l'atelier et de la plage.
+- La fluidité sur une vraie carte graphique n'a pas été mesurée (1 à 2,5 millions de triangles, 600 à 1000 appels de dessin par image).
 - Allumée, la machine d'exemple met 3 min 20 à monter en pression (50 s avec T), et rien ne dit d'attendre.
 - La marche jusqu'à la plage est longue et vide, environ 7 minutes en courant.
 - Rien n'explique la courroie, la cale ou B : c'est peut-être trop caché.

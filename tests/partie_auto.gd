@@ -168,6 +168,8 @@ func _ramasser(quoi: String, depot: int, kg: float, role := "objet") -> void:
 		var distance := 200.0
 		for p in jeu.poses:
 			var e := Vector2(p.est - d.est, p.nord - d.nord).length()
+			if p.quoi == "cuivre" and p.kg > 3.0:
+				continue  # celles de la mine, encore sous l'eau
 			if p.quoi == quoi and e < distance:
 				distance = e
 				proche = p

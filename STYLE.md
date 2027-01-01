@@ -8,7 +8,7 @@ Planches faites pour le projet, dans `docs/style/` (ignorées par Godot) :
 
 - `principes.png` : lointain par plans, ombres colorées, bandes de la mer, sens du « haut » sur la planète.
 - `palettes.png` : couleurs par lieu, de la lumière à l'ombre.
-- `formes.png` : silhouettes de roche. Ébauches seulement : les modèles finis arrivent en `.glb` dans `vue/modeles/`.
+- `formes.png` : silhouettes de roche. Ébauches seulement : les modèles finis arrivent en `.glb` dans `monde/modeles/`.
 
 Puis les images de `refs/` utiles à la scène en cours, pas toutes : voir le tableau « Références ». Si `refs/` manque, le dire à Paul et travailler avec les planches.
 
