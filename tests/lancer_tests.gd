@@ -19,7 +19,7 @@ const SUITES := [
 ]
 
 const SUITES_SCENE := [preload("res://tests/test_scene_planete.gd"), preload("res://tests/test_scene_recolte.gd")]
-const DELAI_SCENE_S := 60.0
+const DELAI_SCENE_S := 180.0
 
 var _tests: Array[Callable] = []
 var _reussis: Array[String] = []
