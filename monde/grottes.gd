@@ -18,7 +18,7 @@ var liste: Array[Dictionary] = []
 
 
 ## altitude_en : altitude du terrain sans grotte.
-func chercher(archipel: Archipel, graine: int, altitude_en: Callable) -> void:
+func chercher(archipel: Archipel, graine: int, altitude_en: Callable, sur_une_tour: Callable) -> void:
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = hash(Vector2i(graine, 77))
 	var lieux: Array[Array] = [[archipel.sommet * 0.6, 480.0, -1]]
@@ -27,11 +27,18 @@ func chercher(archipel: Archipel, graine: int, altitude_en: Callable) -> void:
 	for lieu in lieux:
 		for i in ESSAIS:
 			var ou: Vector2 = lieu[0] + Vector2.from_angle(hasard.randf_range(0.0, TAU)) * lieu[1] * sqrt(hasard.randf())
+			if sur_une_tour.call(ou):
+				continue  # l'entrée couperait la rampe
 			var g := _essayer(ou, hasard, archipel, altitude_en)
 			if g:
 				g.milieu = lieu[2]
-				liste.append(g)
-				break
+				var eviter := PackedVector2Array()
+				for autre in liste:
+					for p: Vector3 in autre.points:
+						eviter.append(Vector2(p.x, p.y))
+				if archipel.relier(g.ou - g.sens * 7.0, g.sol_m, altitude_en, eviter):
+					liste.append(g)
+					break
 
 
 func _essayer(ou: Vector2, hasard: RandomNumberGenerator, archipel: Archipel, altitude_en: Callable) -> Dictionary:
