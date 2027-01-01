@@ -80,7 +80,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 ## Défauts connus
 
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
-- Seuls les deux arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
+- Seuls les trois arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
 - On ne voit pas encore de mains sur le manche, et le feuillage disparaît d'un coup quand les branches cassent.
 - Un rondin ne se fend pas dans la longueur, et on ne taille rien.
 - Les rivières n'entraînent ni le joueur ni les objets : leur courant ne se voit qu'à la surface. Créer un monde prend environ cinq secondes.
