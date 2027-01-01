@@ -6,6 +6,7 @@ extends RefCounted
 ## - La réserve de bois et d'eau descend seule dans le foyer et la chaudière.
 ## - Quand l'eau manque, le registre du foyer se ferme : la chaudière ne chauffe jamais à sec.
 ## - Puits, pompes, treuils, lampes, marteaux et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
+## - Freins, ressorts, balanciers et tout l'électrique aussi : personne ne peut encore les manœuvrer ou les remonter dehors.
 
 const Plan := preload("res://sim/plan.gd")
 const Pieces := preload("res://sim/pieces.gd")
@@ -14,7 +15,8 @@ const Chambre := preload("res://sim/chambre.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Etagere := preload("res://sim/etagere.gd")
 
-const RESTENT_AU_BLEU := ["puits", "pompe", "treuil", "trou_eau", "trou_charbon", "trou_chute", "lampe", "marteau"]
+const RESTENT_AU_BLEU := ["puits", "pompe", "treuil", "trou_eau", "trou_charbon", "trou_chute", "lampe", "marteau",
+		"frein", "ressort", "balancier", "pile", "dynamo", "ampoule", "interrupteur"]
 const BOIS_J_KG := 8.0e6  # bois sec : 16 MJ/kg, la moitié part en fumée
 const FOYER_BOIS_KG := 0.5
 const NIVEAU_VOULU := 0.5
@@ -93,11 +95,11 @@ static func cout_kg(p: Plan) -> Dictionary:
 				c.cuivre += Etagere.prendre(piece.forme).masse_kg()
 			"cylindre":
 				c.cuivre += 30.0 * PI * piece.diametre_m * piece.course_m
-			"tiroir", "soupape", "robinet", "sifflet":
+			"tiroir", "soupape", "robinet", "sifflet", "sirene", "cliquet", "regulateur":
 				c.cuivre += 0.5
 			"volant":
 				c.pierre += Machine.RHO_ACIER_KG_M3 * PI * piece.rayon_m * piece.rayon_m * Machine.VOLANT_EPAISSEUR_M
-			"engrenage", "poulie", "manivelle", "excentrique", "roue_pales":
+			"engrenage", "poulie", "embrayage", "manivelle", "excentrique", "roue_pales":
 				c.bois += 0.5 + 100.0 * pow(Pieces.rayon_m(piece), 2.0)
 	return c
 

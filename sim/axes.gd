@@ -51,10 +51,11 @@ func engrener(a: int, b: int, rayon_a: float, rayon_b: float) -> void:
 	_engrenages.append([a, b, rayon_a, rayon_b])
 
 
-func relier_courroie(a: int, b: int, rayon_a_m: float, rayon_b_m: float, distance_m: float) -> int:
+## prise_n : la force qu'un embrayage laisse passer. Au-delà ses disques glissent, pas la courroie.
+func relier_courroie(a: int, b: int, rayon_a_m: float, rayon_b_m: float, distance_m: float, prise_n := INF) -> int:
 	var embrasse := PI - 2.0 * asin(clampf(absf(rayon_a_m - rayon_b_m) / maxf(1e-6, distance_m), 0.0, 1.0))
 	courroies.append({"a": a, "b": b, "ra": rayon_a_m, "rb": rayon_b_m, "embrasse": embrasse,
-			"temperature_k": T_AMBIANTE_K, "glisse_m_s": 0.0, "force_n": 0.0})
+			"prise_n": prise_n, "temperature_k": T_AMBIANTE_K, "glisse_m_s": 0.0, "force_n": 0.0})
 	return courroies.size() - 1
 
 
@@ -114,6 +115,11 @@ func assembler() -> void:
 	choc_j -= energie_cinetique_j()
 
 
+## Engrenés ensemble ou sur le même axe.
+func sont_lies(a: int, b: int) -> bool:
+	return _groupe[a] == _groupe[b]
+
+
 func energie_cinetique_j() -> float:
 	var total := 0.0
 	for a in angle_rad.size():
@@ -163,7 +169,7 @@ func avancer(couples_nm: PackedFloat64Array, freins_nm: PackedFloat64Array, dt_s
 	freine.resize(nb_groupes)
 	var limites := PackedFloat64Array()
 	for c in courroies:
-		limites.append(force_max_n(c.embrasse, c.temperature_k) * dt_s)
+		limites.append(minf(c.prise_n, force_max_n(c.embrasse, c.temperature_k)) * dt_s)
 		c.force_n = clampf(c.force_n * dt_s, -limites[-1], limites[-1])
 		_tirer(c, c.force_n)
 	for passage in (PASSAGES if courroies else 1):
@@ -221,6 +227,9 @@ func avancer(couples_nm: PackedFloat64Array, freins_nm: PackedFloat64Array, dt_s
 		c.glisse_m_s = ka * _omega[_groupe[c.a]] - kb * _omega[_groupe[c.b]]
 		var chaleur_j: float = -c.force_n * (ka * tour[_groupe[c.a]] - kb * tour[_groupe[c.b]])
 		var perdue_j: float = COURROIE_W_K * (c.temperature_k - T_AMBIANTE_K) * dt_s
+		if c.prise_n < force_max_n(c.embrasse, c.temperature_k):
+			frottement_j += chaleur_j  # dans les disques de l'embrayage, puis dans l'air
+			chaleur_j = 0.0
 		glissement_j += chaleur_j
 		refroidi_j += perdue_j
 		c.temperature_k += (chaleur_j - perdue_j) / COURROIE_J_K

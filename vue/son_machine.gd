@@ -10,12 +10,15 @@ const Machine := preload("res://sim/machine_vapeur.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Plan := preload("res://sim/plan.gd")
 const Recepteurs := preload("res://sim/recepteurs.gd")
+const Mouvement := preload("res://sim/mouvement.gd")
 
 const A_TRAVERS_LA_TOLE := 0.1  # part des bulles qu'on entend, la chaudière étant fermée
 
 # À 1 bar, un jet fait des dizaines de décibels de plus que la fuite d'une casserole : sans
 # cette baisse, réglée à l'oreille, tout sature et on n'entend plus les coups d'échappement.
 const NIVEAU_JET := 7.0e-9
+const NIVEAU_TIC := 0.02
+const GRAVE_HZ := 20.0  # plus bas, on entend des souffles, pas une note
 const NIVEAU_ENCLUME := 0.5  # réglé à l'oreille, comme les niveaux de synthese.gd
 const GRINCE_PAR_S := 0.002  # une paroi qui s'étire plus lentement ne s'entend pas
 
@@ -25,6 +28,7 @@ var synthese := Synthese.new()
 var _sortie: AudioStreamGeneratorPlayback
 var _hauteurs_m := {}  # de chaque poids, à l'image d'avant
 var _coups := {}  # de chaque marteau, pareil
+var _tics := {}  # de chaque balancier, pareil
 var _entieres := {}
 var _rupture := AudioStreamPlayer.new()
 var _grince := AudioStreamPlayer.new()
@@ -66,6 +70,10 @@ func _process(delta: float) -> void:
 		if m.marteaux[id].coups > _coups.get(id, m.marteaux[id].coups):
 			synthese.frapper(NIVEAU_ENCLUME * m.marteaux[id].choc_m_s)
 		_coups[id] = m.marteaux[id].coups
+	for id: String in m.balanciers:
+		if m.balanciers[id].tics > _tics.get(id, m.balanciers[id].tics):
+			synthese.frapper(NIVEAU_TIC)
+		_tics[id] = m.balanciers[id].tics
 	for id: String in m.treuils:
 		var hauteur := m.hauteur_poids_m(id)
 		if hauteur == 0.0 and _hauteurs_m.get(id, 0.0) > 0.0:
@@ -80,6 +88,11 @@ static func lire_sifflets(plan: Plan, m: Mecanisme) -> Dictionary:
 		if plan.pieces.has(id):
 			chants[id] = [Recepteurs.sifflet_hz(plan.pieces[id].longueur_m),
 					maxf(0.0, m.gaz.debit_kg[m.sifflets[id].passage]) * Engine.physics_ticks_per_second]
+	for id: String in m.sirenes:
+		if plan.pieces.has(id):
+			var hz := Mouvement.sirene_hz(m.sirenes[id].trous, m.axes.vitesse_rad_s[m.sirenes[id].axe])
+			if hz > GRAVE_HZ:
+				chants[id] = [hz, maxf(0.0, m.gaz.debit_kg[m.sirenes[id].passage]) * Engine.physics_ticks_per_second]
 	return chants
 
 

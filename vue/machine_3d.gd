@@ -88,7 +88,7 @@ func _batir(id: String, piece: Dictionary) -> void:
 				_disque(roue, r, 0.05, Formes.PIERRE, -0.12)
 				_disque(roue, 0.75 * r, 0.054, Color(0.4, 0.4, 0.42), -0.12)
 				_boite(roue, Vector3(1.9 * r, 0.03, 0.06), Formes.BOIS, Vector3(0.0, 0.0, -0.12))
-			"engrenage", "poulie":
+			"engrenage", "poulie", "embrayage":
 				_disque(roue, r, 0.03, Formes.BOIS.lightened(0.15), -0.05)
 				_boite(roue, Vector3(1.8 * r, 0.02, 0.035), Formes.BOIS, Vector3(0.0, 0.0, -0.05))
 			"manivelle":
@@ -99,6 +99,12 @@ func _batir(id: String, piece: Dictionary) -> void:
 				for i in 12:
 					var tour := Basis(Vector3.BACK, i * TAU / 12.0)
 					_boite(roue, Vector3(0.28 * r, 0.012, 0.09), Formes.BOIS.lightened(0.15)).transform = Transform3D(tour, tour * Vector3(0.86 * r, 0.0, 0.02))
+			"cliquet", "sirene":
+				_disque(roue, r, 0.01, Formes.CUIVRE, 0.05)
+			"regulateur":
+				_boite(roue, Vector3(0.18, 0.012, 0.012), FONTE, Vector3(0.0, 0.0, 0.07))
+				for x: float in [-0.09, 0.09]:
+					_boite(roue, Vector3(0.035, 0.035, 0.035), Formes.CUIVRE, Vector3(x, 0.0, 0.07))
 			"excentrique":
 				_disque(roue, 0.02, 0.03, Formes.CUIVRE, 0.04)
 		_disque(roue, 0.016, 0.4, FONTE, -0.05)

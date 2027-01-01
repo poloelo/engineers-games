@@ -68,6 +68,8 @@ func _souffler(delta: float) -> void:
 				Vector2(1.0 if Engine.get_process_frames() % 2 else -1.0, 0.4))
 	for id: String in mecanisme.sifflets:
 		_sortir(id, g.debit_kg[mecanisme.sifflets[id].passage], Pieces.position(plan.pieces[id]) + Vector2(0.018, 0.03), Vector2(1.0, 0.6))
+	for id: String in mecanisme.sirenes:
+		_sortir(id, g.debit_kg[mecanisme.sirenes[id].passage], Pieces.attache(plan, id, "entree") + Vector2(0.06, 0.0), Vector2(1.0, 0.3))
 	for id: String in mecanisme.robinets:
 		for port: String in ["entree", "sortie"]:
 			if not mecanisme._est_pris(id, port):
@@ -158,7 +160,7 @@ func _draw() -> void:
 	_papier()
 	_machine()
 	for id: String in plan.liens:
-		if _chemin.has(id) and plan.nature(plan.liens[id].de, plan.liens[id].port_de) not in ["pousse", "tourne", "courroie"]:
+		if _chemin.has(id) and plan.nature(plan.liens[id].de, plan.liens[id].port_de) not in MondeBleu.DIRECTS:
 			_points(id, _chemin[id])
 	_dessiner_bouffees()
 	_choix()
@@ -315,7 +317,7 @@ func _attaches() -> void:
 			if bleu.survol.get("id", "") == id and bleu.survol.get("port", "") == port:
 				_point(ici, 9.0, couleur)
 				_mot(ici, _nom_de(plan.pieces[id].type, "attaches", port), couleur)
-			elif not mecanisme._est_pris(id, port):
+			elif not mecanisme._est_pris(id, port) and (pres or plan.nature(id, port) != "levier"):  # un robinet s'en passe très bien
 				_point(ici, 6.0, couleur)
 			elif pres:
 				_point(ici, 4.0, couleur)

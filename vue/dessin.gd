@@ -8,6 +8,7 @@ const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Axes := preload("res://sim/axes.gd")
+const Mouvement := preload("res://sim/mouvement.gd")
 
 const FOND := Color(0.055, 0.2, 0.42)
 const TRAIT := Color(0.93, 0.97, 1.0)
@@ -17,18 +18,21 @@ const MAL := Color(1.0, 0.55, 0.2)
 const MOUVEMENT := Color(1.0, 0.86, 0.45)
 ## La couleur de ce qui passe par une attache ou un lien.
 const COULEURS := {"gaz": TRAIT, "eau": Color(0.45, 0.78, 1.0), "chute": Color(0.45, 0.78, 1.0), "pousse": MOUVEMENT,
-		"tourne": MOUVEMENT, "courroie": MOUVEMENT, "charbon": Color(0.72, 0.72, 0.78), "fumee": Color(0.72, 0.72, 0.78)}
+		"tourne": MOUVEMENT, "courroie": MOUVEMENT, "charbon": Color(0.72, 0.72, 0.78), "fumee": Color(0.72, 0.72, 0.78),
+		"bras": MOUVEMENT, "levier": MOUVEMENT, "fil": Color(0.55, 1.0, 0.65)}
 const PRESSION_PLEINE_PA := 1.0e6  # surpression dessinée en blanc presque plein
 const JAUGE_MAX_PA := 1.2e6
 const JAUGE_RAYON_M := 0.045
 const JAUGE_FORGEE_PA := 2.4e6
 const PAROI_M := 0.008  # dessinée plus épaisse qu'en vrai, sinon on ne la verrait pas
+const RESSORT_REPOS_TOURS := 2.5  # dessinée avec peu de spires, sinon elle ne se lit pas. Chaque tour de l'axe en ajoute bien un.
 const PAS_POINTS_M := 0.05
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "poulie",
-		"engrenage", "treuil", "marteau", "lampe", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "poulie", "embrayage",
+		"engrenage", "frein", "sirene", "ressort", "dynamo", "balancier", "cliquet", "treuil", "marteau", "lampe", "regulateur",
+		"pile", "ampoule", "interrupteur", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
 var plan: Plan
 var mecanisme: Mecanisme
@@ -303,6 +307,11 @@ func _robinet(id: String, piece: Dictionary) -> void:
 	# Le levier est dans le sens du tuyau quand il est ouvert, en travers quand il est fermé.
 	var bout := Vector2.from_angle((1.0 - ouvert) * 0.5 * PI) * MondeBleu.LEVIER_M
 	_ligne(Vector2.ZERO, bout, _gras(id, "ouverture") + 1.5, TRAIT if ouvert > 0.02 else MAL)
+	if mecanisme._est_pris(id, "levier"):
+		# Ce que le régulateur en ferme : un volet qui descend dans le passage.
+		var reste: float = mecanisme.gaz.aire_m2[mecanisme.robinets[id].passage] / Mecanisme.ROBINET_M2
+		_ligne(Vector2(0.0, 0.016), Vector2(0.0, 0.055), 2.0, MOUVEMENT)
+		_ligne(Vector2(0.0, 0.016), Vector2(0.0, 0.016 - 0.032 * (1.0 - reste)), 4.0, MOUVEMENT)
 
 
 func _sifflet(id: String, piece: Dictionary) -> void:
@@ -378,7 +387,11 @@ func _lampe(id: String, piece: Dictionary) -> void:
 	var bulbe := Vector2(0.0, -0.33)
 	_ligne(Vector2(-0.006, -r), bulbe + Vector2(-0.006, 0.05), 1.0, FIN)
 	_ligne(Vector2(0.006, -r), bulbe + Vector2(0.006, 0.05), 1.0, FIN)
-	# L'éclat suit la température du filament : presque rien sous 1000 K, puis très vite.
+	_bulbe(bulbe, etat, id)
+
+
+## L'éclat suit la température du filament : presque rien sous 1000 K, puis très vite.
+func _bulbe(bulbe: Vector2, etat: Dictionary, id: String) -> void:
 	var eclat := clampf(pow(etat.temperature_k / 2700.0, 5.0), 0.0, 1.6)
 	var teinte := Color(1.0, 0.35, 0.1).lerp(Color(1.0, 0.95, 0.75), clampf((etat.temperature_k - 1000.0) / 1900.0, 0.0, 1.0))
 	for i in 5:
@@ -422,6 +435,230 @@ func _marteau(id: String, piece: Dictionary) -> void:
 	_trait(PackedVector2Array([Vector2(x - 0.07, enclume), Vector2(x + 0.07, enclume), Vector2(x + 0.035, enclume - 0.03),
 			Vector2(x + 0.05, enclume - 0.06), Vector2(x - 0.05, enclume - 0.06), Vector2(x - 0.035, enclume - 0.03), Vector2(x - 0.07, enclume)]), 2.0)
 
+
+
+# --- Ce qui règle un mouvement ---
+
+## Le levier d'un frein ou d'un embrayage : en haut il serre, en bas il lâche.
+func _levier(id: String, piece: Dictionary) -> void:
+	var bout := MondeBleu.levier_m(piece)
+	var demi := 0.5 * MondeBleu.LEVIER_COURSE_M
+	_ligne(Vector2(bout.x, -demi), Vector2(bout.x, demi), 1.0, FIN)
+	for y: float in [-demi, demi]:
+		_ligne(Vector2(bout.x - 0.006, y), Vector2(bout.x + 0.006, y), 1.0, FIN)
+	_ligne(Vector2(bout.x - signf(bout.x) * 0.035, 0.0), bout, _gras(id, "serrage") + 1.5, MOUVEMENT)
+	draw_circle(bout, 0.009, MOUVEMENT)
+
+
+func _embrayage(id: String, piece: Dictionary) -> void:
+	_poulie(id, piece)
+	# Les deux disques : plus ils sont serrés, plus ils se touchent.
+	var r := maxf(0.018, 0.6 * piece.rayon_m)
+	draw_circle(Vector2.ZERO, r, Color(MOUVEMENT, 0.3 * piece.serrage))
+	_cercle(Vector2.ZERO, r, 2.0)
+	_cercle(Vector2.ZERO, r - 0.003 - 0.006 * (1.0 - piece.serrage), 1.5)
+	_moyeu(id)
+	_levier(id, piece)
+
+
+func _frein(id: String, piece: Dictionary) -> void:
+	var r := Pieces.rayon_m(piece)
+	var vitesse: float = absf(mecanisme.axes.vitesse_rad_s[mecanisme.axe_de[id]])
+	_cercle(Vector2.ZERO, r, _gras(id))
+	for i in 8:
+		draw_circle(Vector2.from_angle(_angle(id) + i * TAU / 8.0) * 0.75 * r, 0.005, FIN)
+	# Les mâchoires rougissent quand elles frottent : le travail du frein devient de la chaleur.
+	var chaud := clampf(piece.serrage * vitesse * Mouvement.FREIN_NM / 200.0, 0.0, 1.0)
+	var ecart: float = r + 0.005 + 0.01 * (1.0 - piece.serrage)
+	for i in 2:
+		draw_arc(Vector2.ZERO, ecart + 0.005, i * PI + 0.25 * PI, i * PI + 0.75 * PI, 16, TRAIT.lerp(MAL, chaud), 0.01)
+	_moyeu(id)
+	_levier(id, piece)
+
+
+## La spirale est tenue au bâti par son bout de dehors. Remontée, elle fait plus de tours.
+func _ressort(id: String, piece: Dictionary) -> void:
+	var r: float = MondeBleu.RESSORT_BASE_M + piece.raideur_nm_rad * MondeBleu.RESSORT_M_PAR_NM
+	var tordu: float = mecanisme.ressorts[id].tordu_rad
+	var spire := PackedVector2Array()
+	var nb := 200
+	for i in nb + 1:
+		var part := float(i) / nb
+		spire.append(Vector2.from_angle(-0.5 * PI + part * (RESSORT_REPOS_TOURS * TAU + tordu)) * lerpf(r, 0.014, part))
+	_trait(spire, 0.8 + 0.7 * piece.raideur_nm_rad + (1.5 if _survole(id) or _survole(id, "raideur_nm_rad") else 0.0))
+	_ligne(Vector2(0.0, -r), Vector2(0.0, -r - 0.02), 3.0)
+	_ligne(Vector2(-0.02, -r - 0.02), Vector2(0.02, -r - 0.02), 2.0)
+	_moyeu(id)
+	# La réglette de la clé, et ce qu'il reste de tours dans le ressort.
+	var y := MondeBleu.CLE_Y_M
+	var bout := Mouvement.RESSORT_TOURS * MondeBleu.CLE_M_PAR_TOUR
+	_ligne(Vector2(-bout, y), Vector2(bout, y), 1.0, FIN)
+	for i in range(-6, 7):
+		_ligne(Vector2(i * MondeBleu.CLE_M_PAR_TOUR, y), Vector2(i * MondeBleu.CLE_M_PAR_TOUR, y + (0.008 if i else 0.014)), 1.0, FIN)
+	_ligne(Vector2(0.0, y), Vector2(clampf(tordu / TAU * MondeBleu.CLE_M_PAR_TOUR, -bout, bout), y), 4.0, MOUVEMENT)
+
+
+func _cliquet(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var r := Pieces.rayon_m(piece)
+	var sens: float = piece.sens
+	var contour := PackedVector2Array()
+	for i in 13:
+		var a := _angle(id) + i * TAU / 12.0
+		contour.append(Vector2.from_angle(a) * r)
+		contour.append(Vector2.from_angle(a + sens * 0.02) * (r - 0.012))
+		if i < 12 and sens < 0.0:
+			contour[-1] = Vector2.from_angle(a + 0.02) * (r - 0.012)
+	if sens > 0.0:
+		contour.reverse()
+	_trait(contour, _gras(id))
+	_moyeu(id)
+	# Le doigt monte sur chaque dent et retombe derrière.
+	var passe := fposmod(_angle(id) * sens * 12.0 / TAU, 1.0)
+	var pied := Vector2(0.03 * sens, MondeBleu.CLIQUET_HAUT_M)
+	_couleur = MOUVEMENT
+	_ligne(pied, Vector2(-0.008 * sens, r - 0.008 + 0.009 * passe), 3.0 + (2.0 if _survole(id, "sens") else 0.0))
+	_cercle(pied, 0.006, 2.0)
+	_couleur = TRAIT
+
+
+func _balancier(id: String, _piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var etat: Dictionary = mecanisme.balanciers[id]
+	var dents := PackedVector2Array()
+	for i in Mouvement.ECHAPPEMENT_DENTS:
+		var a := _angle(id) + i * TAU / Mouvement.ECHAPPEMENT_DENTS
+		dents.append(Vector2.from_angle(a) * 0.044)
+		dents.append(Vector2.from_angle(a + 0.03) * 0.056)
+	dents.append(dents[0])
+	_trait(dents, 1.3)
+	draw_circle(Vector2.from_angle(_angle(id)) * 0.035, 0.005, MOUVEMENT)
+	_moyeu(id)
+	_couleur = TRAIT
+	# L'ancre bascule avec le balancier : ses deux becs prennent une dent chacun leur tour.
+	var ancre := PackedVector2Array()
+	for i in 9:
+		ancre.append(Vector2.from_angle(0.5 * PI + 0.4 * etat.angle_rad + (i - 4) * 0.2) * (0.066 if i % 8 else 0.054))
+	_trait(ancre, 3.0, MOUVEMENT)
+	var bout := Vector2.from_angle(etat.angle_rad - 0.5 * PI) * float(etat.longueur_m)
+	_ligne(bout.normalized() * 0.014, bout, 2.0)
+	draw_circle(bout, 0.032, FOND)
+	draw_circle(bout, 0.032, Color(TRAIT, 0.25))
+	_cercle(bout, 0.032, maxf(_gras(id), _gras(id, "longueur_m")))
+
+
+## Deux boules au bout de deux bras. Quand elles s'écartent, le manchon monte et tire le levier.
+func _regulateur(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	_cercle(Vector2.ZERO, 0.03, _gras(id))
+	draw_circle(Vector2.from_angle(_angle(id)) * 0.022, 0.005, MOUVEMENT)
+	_moyeu(id)
+	_couleur = TRAIT
+	var etat: Dictionary = mecanisme.regulateurs[id]
+	var cos_bras: float = etat.cos
+	var sin_bras := sqrt(maxf(0.0, 1.0 - cos_bras * cos_bras))
+	var haut := Vector2(0.0, 0.25)
+	var manchon := haut - Vector2(0.0, 2.0 * Mouvement.BRAS_M * cos_bras)
+	_ligne(Vector2(0.0, 0.03), haut, 2.0)
+	# Les bras tournent autour de l'arbre : vus de côté, ils passent devant puis derrière.
+	var large := sin_bras * cos(_angle(id))
+	for cote: float in [-1.0, 1.0]:
+		var boule := haut + Vector2(cote * large, -cos_bras) * Mouvement.BRAS_M
+		_ligne(haut, boule, 2.0)
+		_ligne(boule, manchon, 1.0, FIN)
+		draw_circle(boule, 0.016, FOND.lightened(0.2))
+		_cercle(boule, 0.016, 2.0)
+	var demi: float = MondeBleu.CONTREPOIDS_BASE_M + piece.contrepoids_kg * MondeBleu.CONTREPOIDS_M_PAR_KG
+	var bloc := Rect2(-demi, manchon.y, 2.0 * demi, 0.022)
+	draw_rect(bloc, FOND)
+	_boite(bloc, maxf(_gras(id), _gras(id, "contrepoids_kg")), 0.2)
+	_ligne(Vector2(demi, manchon.y + 0.011), Vector2(0.075, 0.065), 2.0, MOUVEMENT)
+
+
+func _sirene(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var r: float = MondeBleu.SIRENE_BASE_M + piece.trous * MondeBleu.SIRENE_M_PAR_TROU
+	draw_circle(Vector2.ZERO, r, Color(FOND, 0.7))
+	_cercle(Vector2.ZERO, r, maxf(_gras(id), _gras(id, "trous")))
+	for i in int(piece.trous):
+		_cercle(Vector2.from_angle(_angle(id) + i * TAU / piece.trous) * (r - 0.011), 0.0042, 1.0)
+	_moyeu(id)
+	_couleur = TRAIT
+	# Le tuyau souffle sur la ronde des trous.
+	var buse := Vector2(-0.1, 0.065)
+	var vise := buse.normalized() * (r - 0.005)
+	_ligne(buse, vise, 4.0)
+	var hz := Mouvement.sirene_hz(piece.trous, mecanisme.axes.vitesse_rad_s[mecanisme.axe_de[id]])
+	if mecanisme.gaz.debit_kg[mecanisme.sirenes[id].passage] > 0.0 and hz > 20.0:
+		# Les ondes sont d'autant plus serrées que la note est haute.
+		var pas := clampf(4.0 / hz, 0.006, 0.04)
+		for i in 4:
+			draw_arc(vise, 0.03 + i * pas, 0.15 * PI, 0.75 * PI, 12, EAU.lightened(0.5), 1.5 * _px)
+
+
+# --- Électricité ---
+
+## Le retour du courant passe par le bâti : trois traits, comme sur un schéma.
+func _masse(ou: Vector2) -> void:
+	for i in 3:
+		_ligne(ou + Vector2(-0.016 + 0.005 * i, -0.007 * i), ou + Vector2(0.016 - 0.005 * i, -0.007 * i), 1.5, FIN)
+
+
+func _pile(id: String, piece: Dictionary) -> void:
+	var bas := -Pieces.PILE_BAS_M
+	var haut: float = bas + Pieces.hauteur_pile_m(piece)
+	var fil: Color = COULEURS.fil
+	var reste: float = mecanisme.piles[id].reste_c / Mecanisme.Electricite.PILE_CHARGE_C
+	_ligne(Vector2(-0.034, bas), Vector2(0.034, bas), 3.0)
+	_ligne(Vector2(-0.034, haut), Vector2(0.034, haut), _gras(id, "etages") + 1.0)
+	for x: float in [-0.03, 0.03]:
+		_ligne(Vector2(x, bas), Vector2(x, haut), _gras(id) - 0.5, FIN)
+	for i in int(piece.etages):
+		# Un disque de cuivre, un de zinc. Le zinc s'use.
+		var y := bas + 0.016 + 0.004 * i
+		_ligne(Vector2(-0.026, y), Vector2(0.026, y), 1.2, Color(1.0, 0.72, 0.5) if i % 2 else Color(TRAIT, 0.25 + 0.6 * reste))
+	_ligne(Vector2(0.0, haut), Vector2(0.0, haut + 0.015), 2.0, fil)
+	_masse(Vector2(0.0, bas - 0.008))
+
+
+func _dynamo(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var r: float = MondeBleu.LAMPE_BOBINE_M + piece.tours * MondeBleu.LAMPE_M_PAR_TOUR
+	var etat: Dictionary = mecanisme.dynamos[id]
+	# Deux aimants, et entre eux la bobine. Elle s'allume avec le courant qui y passe.
+	for i in 2:
+		draw_arc(Vector2.ZERO, 0.07, i * PI + 0.75 * PI, i * PI + 1.25 * PI, 14, _couleur, 0.008)
+	draw_circle(Vector2.ZERO, r, Color(FOND, 0.8))
+	draw_circle(Vector2.ZERO, r, Color(COULEURS.fil, clampf(0.12 * absf(etat.courant_a), 0.0, 0.6)))
+	_cercle(Vector2.ZERO, r, maxf(_gras(id), _gras(id, "tours")))
+	for i in 6:
+		var u := Vector2.from_angle(_angle(id) + i * TAU / 6.0)
+		_ligne(u * 0.0125, u * r, 1.5 if i else 4.0, _couleur if i else MOUVEMENT)
+	_moyeu(id)
+	_couleur = TRAIT
+	_ligne(Vector2(0.05, -0.05), Vector2(0.065, -0.065), 2.0, COULEURS.fil)
+	_masse(Vector2(-0.03, -0.085))
+
+
+func _ampoule(id: String, _piece: Dictionary) -> void:
+	var etat: Dictionary = mecanisme.ampoules[id]
+	_couleur = MAL if etat.grillee else TRAIT
+	_repere(Transform2D(PI, Pieces.position(plan.pieces[id])))
+	_bulbe(Vector2.ZERO, etat, id)
+	_repere(Transform2D(0.0, Pieces.position(plan.pieces[id])))
+	_couleur = TRAIT
+	_ligne(Vector2(0.0, -0.051), Vector2(0.0, -0.07), 2.0, COULEURS.fil)
+	_masse(Vector2(0.03, -0.055))
+
+
+func _interrupteur(id: String, piece: Dictionary) -> void:
+	var gauche := Vector2(-0.03, 0.0)
+	for x: float in [-1.0, 1.0]:
+		_ligne(Vector2(0.05 * x, 0.0), Vector2(0.03 * x, 0.0), 2.0, COULEURS.fil)
+		_cercle(Vector2(0.03 * x, 0.0), 0.005, 2.0)
+	var bout := gauche + Vector2.from_angle(0.0 if piece.ferme > 0.5 else 0.7) * 0.06
+	_ligne(gauche, bout, _gras(id) + 1.5, MOUVEMENT)
+	_ligne(Vector2(-0.042, -0.014), Vector2(0.042, -0.014), 1.5, FIN)
 
 
 func _volant(id: String, piece: Dictionary) -> void:
@@ -553,6 +790,12 @@ func _lien(id: String) -> void:
 			_double(points, 0.008, 1.0 + gras, Color(0.55, 0.8, 1.0))
 		"charbon", "fumee":
 			_double(points, 0.014, 1.0 + gras, FIN)
+		"fil":
+			# Plus la tension est forte, plus le fil est vif.
+			var volts: float = mecanisme.fils[mecanisme.fil_de[lien.de + "/" + lien.port_de]].tension_v
+			_trait(points, 2.0 + gras, Color(COULEURS.fil, 0.55 + 0.45 * clampf(absf(volts) / 12.0, 0.0, 1.0)))
+		"bras", "levier":
+			_ligne(points[0], points[-1], 2.0 + gras, Color(MOUVEMENT, 0.8))
 		"courroie":
 			_courroie(id, lien, gras)
 		"pousse", "tourne":
@@ -685,6 +928,8 @@ func _fleches(a: Vector2, b: Vector2) -> void:
 ## Des points qui suivent un lien : à la vitesse de ce qui y passe.
 func _points(id: String, chemin_m: float) -> void:
 	var lien: Dictionary = plan.liens[id]
+	if plan.nature(lien.de, lien.port_de) in MondeBleu.DIRECTS:
+		return  # une barre ne transporte rien
 	var couleur: Color = COULEURS[plan.nature(lien.de, lien.port_de)]
 	var trace := monde.trace(lien)
 	var reste := fposmod(chemin_m, PAS_POINTS_M)
@@ -712,6 +957,10 @@ func _vitesse_m_s(id: String, dt_s: float) -> float:
 		"chute":
 			var roue: String = lien.de if mecanisme.roues.has(lien.de) else lien.vers
 			debit = 0.1 * mecanisme.roues[roue].eau_kg_s * (-1.0 if roue == lien.de else 1.0)
+		"fil":
+			debit = 0.08 * _courant_a(lien.de, lien.port_de)
+			if debit == 0.0:
+				debit = -0.08 * _courant_a(lien.vers, lien.port_vers)
 		"charbon", "fumee":
 			var foyer: String = lien.de if mecanisme.foyers.has(lien.de) else lien.vers
 			if mecanisme.foyers.has(foyer):
@@ -719,6 +968,17 @@ func _vitesse_m_s(id: String, dt_s: float) -> float:
 				var sort := plan.nature(lien.de, lien.port_de) == "fumee"
 				debit *= 1.0 if sort == (foyer == lien.de) else -1.0
 	return clampf(debit, -0.35, 0.35)
+
+
+## Le courant qui sort d'une pièce vers le fil.
+func _courant_a(id: String, port: String) -> float:
+	if mecanisme.piles.has(id):
+		return mecanisme.piles[id].courant_a
+	if mecanisme.dynamos.has(id):
+		return mecanisme.dynamos[id].courant_a
+	if mecanisme.ampoules.has(id) and not mecanisme.ampoules[id].grillee:
+		return -mecanisme.fils[mecanisme.fil_de[id + "/" + port]].tension_v / Mecanisme.Recepteurs.FILAMENT_OHM
+	return 0.0
 
 
 ## Un mot écrit à l'endroit, dans un repère où y monte.

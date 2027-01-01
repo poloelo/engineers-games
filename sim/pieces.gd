@@ -19,9 +19,20 @@ const REGLAGES := {
 	"volant": {"rayon_m": [0.3, 0.1, 0.42]},
 	"engrenage": {"dents": [48.0, 12.0, 160.0]},
 	"poulie": {"rayon_m": [0.08, 0.02, 0.25]},
+	"embrayage": {"rayon_m": [0.08, 0.02, 0.25], "serrage": [1.0, 0.0, 1.0]},
+	"frein": {"serrage": [1.0, 0.0, 1.0]},
+	"ressort": {"raideur_nm_rad": [0.6, 0.1, 2.0], "remonte_tours": [3.0, -6.0, 6.0]},
+	"cliquet": {"sens": [-1.0, -1.0, 1.0]},
+	"balancier": {"longueur_m": [0.25, 0.06, 1.0]},
+	"regulateur": {"contrepoids_kg": [4.0, 0.0, 20.0]},
 	"treuil": {"poids_kg": [150.0, 10.0, 2000.0]},
 	"marteau": {"masse_kg": [20.0, 2.0, 200.0]},
 	"lampe": {"tours": [100.0, 20.0, 400.0]},
+	"sirene": {"trous": [24.0, 4.0, 48.0]},
+	"pile": {"etages": [20.0, 1.0, 60.0]},
+	"dynamo": {"tours": [100.0, 20.0, 400.0]},
+	"ampoule": {},
+	"interrupteur": {"ferme": [1.0, 0.0, 1.0]},
 	"pompe": {"diametre_m": [0.08, 0.03, 0.15], "course_m": [0.12, 0.06, 0.3]},
 	"puits": {"profondeur_m": [30.0, 2.0, 60.0]},
 	"trou_charbon": {},
@@ -40,12 +51,19 @@ const ATTACHES := {
 	"cylindre": {"lumiere": "gaz", "tige": "pousse"},
 	"tiroir": {"admission": "gaz", "cylindre": "gaz", "echappement": "gaz", "tige": "pousse"},
 	"soupape": {"entree": "gaz"},
-	"robinet": {"entree": "gaz", "sortie": "gaz"},
+	"robinet": {"entree": "gaz", "sortie": "gaz", "levier": "levier"},
 	"sifflet": {"entree": "gaz"},
 	"roue_pales": {"jet": "gaz", "eau": "chute"},
 	"manivelle": {"maneton": "tourne"},
 	"excentrique": {"maneton": "tourne"},
 	"poulie": {"gorge": "courroie"},
+	"embrayage": {"gorge": "courroie"},
+	"regulateur": {"bras": "bras"},
+	"sirene": {"entree": "gaz"},
+	"pile": {"fil": "fil"},
+	"dynamo": {"fil": "fil"},
+	"ampoule": {"fil": "fil"},
+	"interrupteur": {"gauche": "fil", "droite": "fil"},
 	"pompe": {"tige": "pousse", "aspiration": "eau", "refoulement": "eau"},
 	"puits": {"eau": "eau"},
 	"trou_charbon": {"charbon": "charbon"},
@@ -54,13 +72,19 @@ const ATTACHES := {
 	"trou_chute": {"eau": "chute"},
 }
 const COMPATIBLES := {"gaz": "gaz", "eau": "eau", "pousse": "tourne", "tourne": "pousse",
-		"courroie": "courroie", "charbon": "charbon", "fumee": "fumee", "chute": "chute"}
+		"courroie": "courroie", "charbon": "charbon", "fumee": "fumee", "chute": "chute",
+		"bras": "levier", "levier": "bras", "fil": "fil"}
 ## Une seule chose à la fois sur ces attaches.
 const EXCLUSIVES := ["pousse"]
 
-const TOURNANTES := ["manivelle", "excentrique", "volant", "engrenage", "poulie", "treuil", "roue_pales", "marteau", "lampe", "trou_axe"]
+const TOURNANTES := ["manivelle", "excentrique", "volant", "engrenage", "poulie", "treuil", "roue_pales", "marteau", "lampe", "trou_axe",
+		"embrayage", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo"]
 ## Des pièces légères : seules sur leur axe, elles tournent sur des pivots fins.
-const LEGERES := ["roue_pales", "marteau", "lampe"]
+const LEGERES := ["roue_pales", "marteau", "lampe", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo"]
+const PILE_BAS_M := 0.06  # sous le milieu de la pièce
+const ENTIERS := ["dents", "tours", "trous", "etages", "ferme"]
+## Un clic les fait passer d'un bout à l'autre de ce réglage.
+const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme"}
 const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe"]
 
 const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)
@@ -91,7 +115,9 @@ static func borner(type: String, nom: String, valeur: float) -> float:
 		return bornes[0]
 	if nom == "phase_rad":
 		return arrondir(wrapf(valeur, -PI, PI))
-	return arrondir(clampf(roundf(valeur) if nom in ["dents", "tours"] else valeur, bornes[1], bornes[2]))
+	if nom == "sens":
+		return -1.0 if valeur < 0.0 else 1.0
+	return arrondir(clampf(roundf(valeur) if nom in ENTIERS else valeur, bornes[1], bornes[2]))
 
 
 ## Au milliardième : la lecture d'un fichier perd parfois le dernier chiffre d'un nombre, pas ceux-là.
@@ -116,7 +142,18 @@ static func rayon_m(piece: Dictionary) -> float:
 			return 0.02
 		"lampe", "marteau":
 			return 0.045
+		"cliquet", "regulateur":
+			return 0.05
+		"ressort", "balancier", "dynamo":
+			return 0.06
+		"frein", "sirene":
+			return 0.08
 	return piece.get("rayon_m", 0.0)
+
+
+## Un étage de pile fait 4 mm.
+static func hauteur_pile_m(piece: Dictionary) -> float:
+	return 0.03 + 0.004 * piece.etages
 
 
 static func longueur_chaudiere_m(piece: Dictionary) -> float:
@@ -206,6 +243,22 @@ static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0
 			return ici + Vector2(-0.1, piece.rayon_m - 0.01)
 		["roue_pales", "eau"]:
 			return ici + Vector2(piece.rayon_m - 0.01, 0.1)
+		["robinet", "levier"]:
+			return ici + Vector2(0.0, 0.055)
+		["regulateur", "bras"]:
+			return ici + Vector2(0.075, 0.065)
+		["sirene", "entree"]:
+			return ici + Vector2(-0.1, 0.065)
+		["pile", "fil"]:
+			return ici + Vector2(0.0, hauteur_pile_m(piece) - PILE_BAS_M + 0.015)
+		["dynamo", "fil"]:
+			return ici + Vector2(0.065, -0.065)
+		["ampoule", "fil"]:
+			return ici + Vector2(0.0, -0.07)
+		["interrupteur", "gauche"]:
+			return ici + Vector2(-0.05, 0.0)
+		["interrupteur", "droite"]:
+			return ici + Vector2(0.05, 0.0)
 		["puits", "eau"]:
 			return ici
 		["manivelle", "maneton"], ["excentrique", "maneton"]:
