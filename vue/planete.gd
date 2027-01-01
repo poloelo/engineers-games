@@ -11,6 +11,7 @@ const Relief := preload("res://monde/relief.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Herbes := preload("res://vue/herbes.gd")
 const Textures := preload("res://vue/textures.gd")
+const Ciel := preload("res://vue/ciel.gd")
 
 const FINESSE := 2.5  # on découpe un morceau plus proche que tant de fois sa taille
 const FINESSE_FUSION := 2.8  # un peu plus loin, pour ne pas hésiter
@@ -21,12 +22,12 @@ const CHEMIN_PIXELS := 2048
 const TRACE_M := 7.0  # plus large que le chemin : la terre pâle déborde dans la pente, sinon le bord le cache
 const TEMPS_ENVOI_USEC := 2000  # par image, pour créer les surfaces prêtes
 const RELIEF_MAX_M := 3000.0
+const RELIEF_AUTRE_M := 7000.0  # les autres planètes ont des sommets plus hauts
+const REPERE_M := 400.0  # sur une autre planète, le plan des textures suit le joueur tant qu'il est haut
 const FOND_CACHE_M := -10.0  # la mer est opaque : plus bas que ça, le fond ne se dessine pas
 const PAS_OEIL_M := 1.0  # on ne revoit le découpage que quand l'œil a bougé d'autant
 const PAS_OEIL_HAUTEUR := 0.01  # ou de cette part de sa hauteur, en vol
 const VOL_M := 3.0  # par image : au-delà, on vole vite
-const BRUME := 0.00016  # par mètre : à 4 km, la moitié de la couleur vient de l'air
-const HAUTEUR_AIR_M := 12000.0  # le ciel devient noir en quelques fois cette hauteur
 
 const FORMAT_SOL := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 
@@ -45,8 +46,8 @@ class Noeud:
 	var surfaces: Array = []
 	var herbe := PackedFloat32Array()
 
-	func _init(id: Vector4i) -> void:
-		morceau = Morceau.new(id)
+	func _init(id: Vector4i, rayon_m: float) -> void:
+		morceau = Morceau.new(id, rayon_m)
 
 
 @export var planete: Planete
@@ -65,6 +66,10 @@ var _mat_mer := ShaderMaterial.new()
 var _reperes: Array[Dictionary] = []  ## Centre en 64 bits, rayon, finesse.
 var _oeil_vu: Position  ## Où était l'œil au dernier découpage. Rien : à refaire.
 var _horizon_m := 0.0
+var _ciel: Ciel
+var _relief_max_m := RELIEF_MAX_M
+var _repere := Transform3D()  ## Sur une autre planète : est, haut et sud, et le lieu, depuis son centre.
+var _repere_ou := Position.new()
 
 
 func _ready() -> void:
@@ -74,15 +79,19 @@ func _ready() -> void:
 	Textures.brancher(Herbes.matiere())
 	_preparer()
 	for face in 6:
-		_racines.append(Noeud.new(Vector4i(face, 0, 0, 0)))
+		_racines.append(Noeud.new(Vector4i(face, 0, 0, 0), planete.sol.rayon_m))
 	soleil.global_basis = planete.repere_depart().basis * soleil.global_basis
 	planete.recentre.connect(_on_recentre)
 	planete.change.connect(_recommencer)
+	planete.astre_change.connect(_recommencer)
+	_ciel = Ciel.new(planete, soleil, ambiance.environment)
+	planete.change.connect(_ciel.peindre)
 	_suivre_origine()
 
 
 func _exit_tree() -> void:
 	_attendre()
+	_ciel.attendre()
 
 
 func _attendre() -> void:
@@ -93,8 +102,22 @@ func _attendre() -> void:
 
 ## Ce qui dépend du relief : l'image des chemins, et ce qui se voit de loin.
 func _preparer() -> void:
-	_peindre_chemins()
 	_reperes.clear()
+	var fiche := planete.astres[planete.ici]
+	_relief_max_m = RELIEF_AUTRE_M if planete.ici else RELIEF_MAX_M
+	_mat_mer.set_shader_parameter("liquide", fiche.mer)
+	RenderingServer.global_shader_parameter_set("monde_rayon_m", fiche.rayon_m)
+	RenderingServer.global_shader_parameter_set("monde_teinte", Vector3(fiche.teinte.r, fiche.teinte.g, fiche.teinte.b))
+	RenderingServer.global_shader_parameter_set("monde_sable", Vector3(fiche.sable.r, fiche.sable.g, fiche.sable.b))
+	RenderingServer.global_shader_parameter_set("monde_neige_m", fiche.neige_m)
+	if planete.ici:
+		for mat: ShaderMaterial in [_mat_sol, Herbes.matiere()]:
+			mat.set_shader_parameter("chemin_coin", Vector2(1e9, 1e9))  # pas de chemins
+		for b in planete.sol.bouches:
+			_reperes.append({position = Position.new(b[0] * fiche.rayon_m, b[1] * fiche.rayon_m, b[2] * fiche.rayon_m), rayon_m = 0.3 * b[3], finesse = FINESSE_SOMMET})
+		_choisir_repere()
+		return
+	_peindre_chemins()
 	var archipel := planete.relief.archipel
 	for p in archipel.pitons:
 		_ajouter_repere(p.x, p.y, 1.3 * p.w)
@@ -110,16 +133,17 @@ func _recommencer() -> void:
 			racine.affiche.queue_free()
 	_racines.clear()
 	for face in 6:
-		_racines.append(Noeud.new(Vector4i(face, 0, 0, 0)))
+		_racines.append(Noeud.new(Vector4i(face, 0, 0, 0), planete.sol.rayon_m))
 	_oeil_vu = null
 	_taches_max = OS.get_processor_count()
 	_preparer()
+	_suivre_origine()
 
 
 func _process(_delta: float) -> void:
 	_recevoir()
 	_regler_vue()
-	var oeil := planete.position_de(camera.global_position)
+	var oeil := planete.locale_de(camera.global_position)
 	if _oeil_vu and _taches.is_empty() and _voulus.is_empty() and _ecart_m(oeil, _oeil_vu) < _pas_oeil_m(oeil):
 		_taches_max = maxi(2, OS.get_processor_count() - 4)  # le paysage est prêt : le reste sert au jeu
 		return
@@ -128,7 +152,7 @@ func _process(_delta: float) -> void:
 	_voulus.clear()
 	nb_montres = 0
 	_oeil_vu = oeil
-	var altitude_m := maxf(oeil.rayon_m() - Relief.RAYON_M, 1.0) + _pas_oeil_m(oeil)
+	var altitude_m := maxf(oeil.rayon_m() - planete.sol.rayon_m, 1.0) + _pas_oeil_m(oeil)
 	_horizon_m = _vue_m(altitude_m)
 	for racine in _racines:
 		if racine.etat == Etat.PRET:
@@ -143,13 +167,13 @@ static func _ecart_m(a: Position, b: Position) -> float:
 	return Vector3(a.x_m - b.x_m, a.y_m - b.y_m, a.z_m - b.z_m).length()
 
 
-static func _pas_oeil_m(oeil: Position) -> float:
-	return maxf(PAS_OEIL_M, PAS_OEIL_HAUTEUR * (oeil.rayon_m() - Relief.RAYON_M))
+func _pas_oeil_m(oeil: Position) -> float:
+	return maxf(PAS_OEIL_M, PAS_OEIL_HAUTEUR * (oeil.rayon_m() - planete.sol.rayon_m))
 
 
 ## Jusqu'où on voit la surface de la mer depuis cette altitude.
-static func _vue_m(altitude_m: float) -> float:
-	return sqrt(altitude_m * (2.0 * Relief.RAYON_M + altitude_m))
+func _vue_m(altitude_m: float) -> float:
+	return sqrt(altitude_m * (2.0 * planete.sol.rayon_m + altitude_m))
 
 
 func nb_en_calcul() -> int:
@@ -169,11 +193,11 @@ func _parcourir(noeud: Noeud, oeil: Position) -> void:
 		noeud.affiche.hide()
 		return
 	var eloignement := distance_m / (noeud.morceau.taille_m * noeud.finesse)
-	if noeud.morceau.id.y < Morceau.NIVEAU_FIN and eloignement < (FINESSE if noeud.enfants.is_empty() else FINESSE_FUSION):
+	if noeud.morceau.id.y < planete.sol.niveau_fin and eloignement < (FINESSE if noeud.enfants.is_empty() else FINESSE_FUSION):
 		if noeud.enfants.is_empty():
 			var id := noeud.morceau.id
 			for k in 4:
-				noeud.enfants.append(Noeud.new(Vector4i(id.x, id.y + 1, 2 * id.z + (k & 1), 2 * id.w + (k >> 1))))
+				noeud.enfants.append(Noeud.new(Vector4i(id.x, id.y + 1, 2 * id.z + (k & 1), 2 * id.w + (k >> 1)), planete.sol.rayon_m))
 		var prets := true
 		for enfant in noeud.enfants:
 			if enfant.etat != Etat.PRET:
@@ -217,15 +241,15 @@ func _lancer() -> void:
 ## Hors du fil principal.
 func _calculer(noeud: Noeud) -> void:
 	var m := noeud.morceau
-	m.calculer(planete.relief)
+	m.calculer(planete.sol)
 	noeud.finesse = _finesse(m)
 	# Un sommet peut passer entre les mailles : on compte une maille de plus en hauteur, et le
 	# relief le plus haut près des repères. Le morceau déborde aussi de son centre.
 	var haut_m := maxf(0.0, m.plus_haut_m) + m.taille_m / Morceau.COTES
-	noeud.portee_m = _vue_m(RELIEF_MAX_M if noeud.finesse > 1.0 else minf(haut_m, RELIEF_MAX_M)) + m.taille_m
+	noeud.portee_m = _vue_m(_relief_max_m if noeud.finesse > 1.0 else minf(haut_m, _relief_max_m)) + m.taille_m
 	if m.plus_haut_m > FOND_CACHE_M or m.mer.is_empty():
 		noeud.surfaces.append([_surface(m.sommets, m.normales, m.altitudes, m), _mat_sol])
-		if m.id.y == Morceau.NIVEAU_FIN:
+		if m.id.y == planete.sol.niveau_fin:
 			noeud.herbe = Herbes.semer(m)
 	if not m.mer.is_empty():
 		noeud.surfaces.append([_surface(m.mer, m.normales_mer, m.fonds), _mat_mer])
@@ -326,7 +350,7 @@ func _recevoir() -> void:
 			noeud.affiche.add_child(Herbes.afficher(noeud.herbe))
 			noeud.herbe = PackedFloat32Array()
 		noeud.affiche.hide()
-		noeud.affiche.position = planete.point_de(noeud.morceau.centre)
+		noeud.affiche.position = planete.point_local(noeud.morceau.centre)
 		add_child(noeud.affiche)
 		noeud.etat = Etat.PRET
 		_oeil_vu = null  # il reste à le montrer
@@ -343,8 +367,8 @@ func _on_recentre(_decalage: Vector3) -> void:
 
 func _suivre_origine() -> void:
 	# Lus par tous les shaders du monde : voir vue/peinture.gdshaderinc.
-	var depart := planete.repere_depart()
-	RenderingServer.global_shader_parameter_set("monde_centre", planete.point_de(Position.new()))
+	var depart := planete.repere_depart() if planete.ici == 0 else Transform3D(_repere.basis, planete.point_local(_repere_ou))
+	RenderingServer.global_shader_parameter_set("monde_centre", planete.point_local(Position.new()))
 	RenderingServer.global_shader_parameter_set("monde_depart", depart.origin)
 	RenderingServer.global_shader_parameter_set("monde_est", depart.basis.x)
 	RenderingServer.global_shader_parameter_set("monde_nord", -depart.basis.z)
@@ -352,9 +376,20 @@ func _suivre_origine() -> void:
 
 func _replacer(noeud: Noeud) -> void:
 	if noeud.affiche:
-		noeud.affiche.position = planete.point_de(noeud.morceau.centre)
+		noeud.affiche.position = planete.point_local(noeud.morceau.centre)
 	for enfant in noeud.enfants:
 		_replacer(enfant)
+
+
+## Ailleurs, il n'y a pas d'atelier : les textures se posent sur un plan pris sous le joueur.
+## Il ne bouge plus près du sol, sinon elles glisseraient.
+func _choisir_repere() -> void:
+	var p := planete.locale_de(camera.global_position)
+	var r := p.rayon_m()
+	var haut := Vector3(p.x_m / r, p.y_m / r, p.z_m / r)
+	_repere.basis = Basis(Quaternion(Vector3.UP, haut)) if haut.y > -0.99 else Basis(Vector3.RIGHT, PI)
+	var bas := planete.sol.rayon_m + 30.0  # comme l'atelier, à 30 m
+	_repere_ou = Position.new(p.x_m / r * bas, p.y_m / r * bas, p.z_m / r * bas)
 
 
 ## Le ciel et la portée de la caméra suivent l'altitude.
@@ -364,12 +399,9 @@ func _regler_vue() -> void:
 	var hauteur_m := altitude_m - maxf(0.0, planete.altitude_sol_m(camera.global_position))
 	camera.near = clampf(0.02 * hauteur_m, 0.05, 1000.0)
 	# Jusqu'à l'horizon, plus les sommets qui dépassent derrière.
-	camera.far = _vue_m(altitude_m) + _vue_m(RELIEF_MAX_M) + 5000.0
-	var ciel := ambiance.environment.sky.sky_material as ShaderMaterial
-	var cote := planete.repere_depart().basis.x
-	cote = (cote - haut * cote.dot(haut)).normalized() if absf(cote.dot(haut)) < 0.99 else haut.cross(planete.repere_depart().basis.z).normalized()
-	ciel.set_shader_parameter("haut", haut)
-	ciel.set_shader_parameter("cote", cote)
-	var air := exp(-altitude_m / HAUTEUR_AIR_M)
-	ciel.set_shader_parameter("air", air)
-	ambiance.environment.fog_density = BRUME * air * air
+	camera.far = _vue_m(altitude_m) + _vue_m(_relief_max_m) + 5000.0
+	var ecart_m := (planete.point_local(_repere_ou) - camera.global_position).length() if planete.ici else 0.0
+	if ecart_m > (0.25 if hauteur_m > REPERE_M else 0.6) * planete.sol.rayon_m + 2.0 * altitude_m:
+		_choisir_repere()
+		_suivre_origine()
+	_ciel.suivre(camera.global_position, haut, altitude_m, not _racines.all(func(n: Noeud) -> bool: return n.etat == Etat.PRET))

@@ -157,8 +157,12 @@ func _page_monde() -> void:
 	_nom_partie.custom_minimum_size.y = 40.0
 	c.add_child(Habillage.ligne("Nom", _nom_partie))
 	monde.add_theme_constant_override("separation", 16)
-	c.add_child(monde)
-	c.add_child(_ressort())
+	var defile := ScrollContainer.new()
+	defile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	monde.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	defile.add_child(monde)
+	c.add_child(defile)
 	creer = Habillage.bouton("Créer", _creer, 58.0)
 	c.add_child(creer)
 	c.add_child(_retour("personnage"))

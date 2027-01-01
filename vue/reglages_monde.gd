@@ -5,7 +5,10 @@ extends VBoxContainer
 const Reglages := preload("res://monde/reglages.gd")
 const Habillage := preload("res://vue/habillage.gd")
 
-const NOMS := {"relief": "Relief", "densite": "Densité", "milieux": "Taille des biomes", "etrange": "Étrangeté", "hostile": "Danger"}
+const NOMS := {"relief": "Relief", "densite": "Densité", "milieux": "Taille des biomes", "etrange": "Étrangeté", "hostile": "Danger",
+		"feu_taille": "Feu : taille", "feu_gravite": "Feu : gravité", "feu_relief": "Feu : relief",
+		"toxique_taille": "Toxique : taille", "toxique_gravite": "Toxique : gravité", "toxique_relief": "Toxique : relief", "toxique_brume": "Toxique : brume",
+		"glace_taille": "Glace : taille", "glace_gravite": "Glace : gravité", "glace_relief": "Glace : relief"}
 
 var graine := LineEdit.new()
 var curseurs: Dictionary[String, HSlider] = {}
@@ -19,11 +22,18 @@ func _init() -> void:
 	h.add_child(graine)
 	h.add_child(Habillage.bouton("Au hasard", tirer, 40.0))
 	add_child(Habillage.ligne("Graine", h))
+	# Les curseurs des autres planètes sont repliés : il y en a dix.
+	var autres := VBoxContainer.new()
+	autres.add_theme_constant_override("separation", 12)
+	autres.hide()
+	var plier := Habillage.bouton("Les autres planètes", func() -> void: autres.visible = not autres.visible, 40.0)
 	for nom: String in Reglages.CURSEURS:
 		var b: Array = Reglages.CURSEURS[nom]
 		var c := Habillage.curseur(b[0], b[1], 1.0)
 		curseurs[nom] = c
-		add_child(Habillage.ligne(NOMS.get(nom, nom.capitalize()), c))
+		(autres if "_" in nom else self).add_child(Habillage.ligne(NOMS.get(nom, nom.capitalize()), c))
+	add_child(plier)
+	add_child(autres)
 
 
 func tirer() -> void:

@@ -50,15 +50,20 @@ const CHEMIN_LARGE_M := 4.0  # demi-largeur plate
 const CHEMIN_BORD_M := 24.0  # au-delà, le relief n'est plus touché
 const MAILLE_M := 50.0
 
-const ANNEAU_M := 210.0  # demi-épaisseur des sources chaudes autour d'un champ de lave
+const PRAIRIE := -1  ## Le fond : là où aucun autre milieu ne gagne.
+## Les milieux bizarres restent des poches rares. reglages.etrange règle leur nombre et leur largeur.
+const BIZARRES := [CIEL, CHAMPI, SEL, SOURCES, CORAIL]
+
+const ANNEAU_M := 55.0  # demi-épaisseur des sources chaudes autour d'un champ de lave
 
 ## Ce qui s'installe au cœur d'un autre milieu, ou à sa porte : [milieu, demi-largeur, longueur] en parts de la terre.
 const VOISINS := {
-	ROUGE: [[SEL, 0.16, 0.9], [SEL, 0.08, 0.5], [CORAIL, 0.09, 0.9], [FORET, 0.05, 0.9], [FEU, 0.05, 0.7]],
-	GLACE: [[FEU, 0.05, 1.0], [SOURCES, 0.11, 0.5], [FORET, 0.10, 0.7], [CIEL, 0.11, 0.5]],
-	FORET: [[CHAMPI, 0.17, 0.9], [MARAIS, 0.16, 0.6], [CIEL, 0.14, 0.6], [ROUGE, 0.08, 1.0]],
-	CIEL: [[MARAIS, 0.15, 0.7], [CHAMPI, 0.13, 0.9], [CORAIL, 0.15, 0.8], [FORET, 0.10, 1.1]],
-	FEU: [[ROUGE, 0.12, 0.9], [CORAIL, 0.10, 0.8], [GLACE, 0.09, 0.5]],
+	PRAIRIE: [[FORET, 0.20, 0.9], [FORET, 0.10, 0.8], [ROUGE, 0.13, 0.7], [MARAIS, 0.08, 0.5], [CHAMPI, 0.05, 0.3]],
+	ROUGE: [[PRAIRIE, 0.15, 0.9], [FORET, 0.07, 0.9], [SEL, 0.06, 0.4], [PRAIRIE, 0.08, 0.7], [FEU, 0.04, 0.5]],
+	GLACE: [[FORET, 0.14, 0.9], [PRAIRIE, 0.10, 0.7], [FORET, 0.08, 0.6], [SOURCES, 0.045, 0.3]],
+	FORET: [[PRAIRIE, 0.20, 0.9], [MARAIS, 0.10, 0.6], [PRAIRIE, 0.12, 0.8], [CHAMPI, 0.06, 0.4], [CIEL, 0.07, 0.3]],
+	CIEL: [[FORET, 0.20, 1.1], [PRAIRIE, 0.20, 0.9], [CORAIL, 0.08, 0.5]],
+	FEU: [[ROUGE, 0.14, 0.9], [PRAIRIE, 0.10, 0.8], [FORET, 0.08, 0.7]],
 }
 
 
@@ -175,14 +180,11 @@ static func vers(azimut: float) -> Vector2:
 ## De grands milieux de tailles très inégales autour de la plaine, puis d'autres emboîtés dedans.
 ## Jamais devant la plage.
 func _tirer_regions(hasard: RandomNumberGenerator, reglages: Reglages) -> void:
-	var milieux := [FORET, ROUGE, CIEL]
+	var milieux := [FORET, FORET, ROUGE]
 	if reglages.hostile > 0.2:
 		milieux.append(FEU)
-	var rares := [CHAMPI, CORAIL, FORET, CIEL]
-	_melanger(rares, hasard)
-	milieux.append(rares[0])
-	if hasard.randf() < 0.5:
-		milieux.append(rares[1])
+	if reglages.etrange > 0.1:
+		milieux.append(CIEL)
 	_melanger(milieux, hasard)
 	var parts: Array[float] = []
 	var somme := 0.0
@@ -196,10 +198,15 @@ func _tirer_regions(hasard: RandomNumberGenerator, reglages: Reglages) -> void:
 		var r := hasard.randf_range(1650.0, 2150.0)
 		if absf(wrapf(azimut - sommet_azimut(), -PI, PI)) < 0.5:
 			r = 2450.0  # derrière la montagne, pas dessus
-		var rayon := clampf(0.42 * angle * r, 330.0, 820.0) * reglages.milieux
+		var maxi_m := 760.0
+		if milieux[i] == FEU:
+			maxi_m = 300.0
+		elif milieux[i] == CIEL:
+			maxi_m = 300.0 * _poche(reglages)
+		var rayon := minf(maxf(0.42 * angle * r, 330.0), maxi_m) * reglages.milieux
 		var z := Zone.new(milieux[i], vers(azimut) * r, rayon)
 		# Une langue vers le large, une bande le long de la côte, ou n'importe quoi entre les deux.
-		z.allonger(PI / 2.0 - azimut + hasard.randf_range(-1.3, 1.3), hasard.randf_range(1.1, 2.6) * rayon + 500.0, hasard.randf_range(-0.9, 0.9))
+		z.allonger(PI / 2.0 - azimut + hasard.randf_range(-1.3, 1.3), hasard.randf_range(1.1, 2.6) * rayon + (500.0 if maxi_m > 500.0 else 250.0), hasard.randf_range(-0.9, 0.9))
 		regions.append(z)
 		zones.append(z)
 		z.coeur = z.ou - vers(azimut) * 0.25 * z.rayon
@@ -224,28 +231,36 @@ func _sentier_vers(z: Zone, azimut: float, hasard: RandomNumberGenerator) -> voi
 	_sentiers.append(passages)
 
 
-## Des sources autour de la lave, du sel au fond du désert, des champignons sous la forêt, du corail sur
+## La largeur d'un milieu bizarre. 1 au réglage de départ.
+static func _poche(reglages: Reglages) -> float:
+	return 0.4 + 0.6 * reglages.etrange
+
+
+## Par endroits : des sources autour de la lave, du sel au fond du désert, des champignons sous la forêt, du corail sur
 ## la côte, un marais dans un creux. Un passage relie chacun au grand milieu d'à côté.
 func _emboiter(hasard: RandomNumberGenerator, reglages: Reglages) -> void:
 	var k := reglages.milieux
+	var poche := _poche(reglages)
 	for z in regions.duplicate():
+		if hasard.randf() > 0.65 * reglages.etrange:
+			continue
 		var azimut := atan2(z.ou.x, z.ou.y)
 		var cap := PI / 2.0 - azimut
 		var n: Zone = null
 		match z.milieu:
 			FEU:
-				n = Zone.new(SOURCES, z.ou, ANNEAU_M * k, 30.0)
-				n.anneau_m = z.rayon + 0.6 * ANNEAU_M * k
+				n = Zone.new(SOURCES, z.ou, ANNEAU_M * k * poche, 30.0)
+				n.anneau_m = z.rayon + 0.6 * ANNEAU_M * k * poche
 				n.points = z.points
 				n._mesurer()
 				zones.append(n)
 				continue
 			ROUGE:
-				n = Zone.new(SEL, z.ou + Vector2.from_angle(hasard.randf_range(0.0, TAU)) * 0.55 * z.rayon, 0.38 * z.rayon, 0.75 * z.rayon)
+				n = Zone.new(SEL, z.ou + Vector2.from_angle(hasard.randf_range(0.0, TAU)) * 0.55 * z.rayon, 0.15 * poche * z.rayon, 0.75 * z.rayon)
 			FORET:
-				n = Zone.new(CHAMPI, z.ou + vers(azimut + PI / 2.0) * z.rayon * (1.0 if hasard.randf() < 0.5 else -1.0), 0.36 * z.rayon, 0.6 * z.rayon)
+				n = Zone.new(CHAMPI, z.ou + vers(azimut + PI / 2.0) * z.rayon * (1.0 if hasard.randf() < 0.5 else -1.0), 0.13 * poche * z.rayon, 0.45 * z.rayon)
 			CIEL:
-				n = Zone.new(CORAIL, vers(azimut + hasard.randf_range(-0.2, 0.2)) * 2750.0, 200.0 * k, 260.0 * k)
+				n = Zone.new(CORAIL, vers(azimut + hasard.randf_range(-0.2, 0.2)) * 2750.0, 70.0 * k * poche, 260.0 * k)
 				cap += PI / 2.0
 		if n and n.ou.distance_to(sommet) > 800.0:
 			n.allonger(cap + hasard.randf_range(-0.7, 0.7), hasard.randf_range(3.0, 6.0) * n.rayon, hasard.randf_range(-1.1, 1.1))
@@ -266,21 +281,23 @@ func _emboiter(hasard: RandomNumberGenerator, reglages: Reglages) -> void:
 		if libre > mieux:
 			mieux = libre
 			creux = ou
-	var marais := Zone.new(MARAIS, creux, 190.0 * k, 420.0 * k)
+	var marais := Zone.new(MARAIS, creux, 115.0 * k, 420.0 * k)
 	marais.allonger(hasard.randf_range(0.0, TAU), hasard.randf_range(700.0, 1100.0) * k, hasard.randf_range(-1.2, 1.2))
 	marais.coeur = creux
 	zones.append(marais)
 	_sentier_vers(marais, atan2(creux.x, creux.y), hasard)
 
 
-## Au large, une terre de chaque milieu : elles se partagent l'horizon sans se toucher.
+## Au large, une terre de chaque grand milieu, et une petite de jardins suspendus : elles se partagent l'horizon sans se toucher.
 func _tirer_terres(hasard: RandomNumberGenerator, reglages: Reglages, ile2_azimut: float) -> void:
 	var tirees: Array = [
 		{"milieu": ROUGE, "rayon": hasard.randf_range(6900.0, 7900.0), "haut": 55.0, "falaise": 55.0},
 		{"milieu": GLACE, "rayon": hasard.randf_range(4200.0, 5200.0), "haut": 540.0, "falaise": 220.0},
-		{"milieu": FORET, "rayon": hasard.randf_range(2800.0, 3900.0), "haut": 45.0, "falaise": 35.0},
-		{"milieu": CIEL, "rayon": hasard.randf_range(2500.0, 3300.0), "haut": 35.0, "falaise": 30.0},
+		{"milieu": PRAIRIE, "rayon": hasard.randf_range(4000.0, 4900.0), "haut": 50.0, "falaise": 30.0},
+		{"milieu": FORET, "rayon": hasard.randf_range(3300.0, 4200.0), "haut": 45.0, "falaise": 35.0},
 	]
+	if reglages.etrange > 0.1:
+		tirees.append({"milieu": CIEL, "rayon": hasard.randf_range(1400.0, 1800.0), "haut": 35.0, "falaise": 30.0})
 	if reglages.hostile > 0.2:
 		tirees.append({"milieu": FEU, "rayon": hasard.randf_range(3000.0, 3700.0), "haut": 60.0, "falaise": 35.0})
 	_melanger(tirees, hasard)
@@ -305,14 +322,14 @@ func _zones_de(milieu: int, ou: Vector2, rayon: float, hasard: RandomNumberGener
 	var voisins: Array = VOISINS[milieu]
 	for i in voisins.size():
 		var v: Array = voisins[i]
-		if v[0] == FEU and reglages.hostile <= 0.2:
+		if (v[0] == FEU and reglages.hostile <= 0.2) or (v[0] in BIZARRES and reglages.etrange <= 0.1):
 			continue
 		var a := phase + TAU * (i + hasard.randf_range(-0.25, 0.25)) / voisins.size()
 		var loin := rayon * (0.66 if milieu == FEU else hasard.randf_range(0.42, 0.72))
-		var z := Zone.new(v[0], ou + Vector2.from_angle(a) * loin, v[1] * rayon * reglages.milieux, 0.0)
+		var z := Zone.new(v[0], ou + Vector2.from_angle(a) * loin, v[1] * rayon * reglages.milieux * (_poche(reglages) if v[0] in BIZARRES else 1.0), 0.0)
 		z.allonger(a + hasard.randf_range(0.5, 2.6), v[2] * rayon, hasard.randf_range(-1.1, 1.1))
 		liste.append(z)
-		if z.milieu == FEU:
+		if z.milieu == FEU and reglages.etrange > 0.1:
 			var s := Zone.new(SOURCES, z.ou, 0.45 * z.rayon + 60.0, 0.0)
 			s.anneau_m = z.rayon + 60.0
 			s.points = z.points

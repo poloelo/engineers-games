@@ -41,3 +41,19 @@ monde_nord={
 "type": "vec3",
 "value": Vector3(0, 0, -1)
 }
+monde_rayon_m={
+"type": "float",
+"value": 159155.0
+}
+monde_teinte={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+monde_sable={
+"type": "vec3",
+"value": Vector3(0.95, 0.87, 0.67)
+}
+monde_neige_m={
+"type": "float",
+"value": 740.0
+}
