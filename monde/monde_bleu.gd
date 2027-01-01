@@ -2,41 +2,65 @@ extends CanvasLayer
 ## Le monde bleu : une aire où on construit des machines, qui marchent pendant qu'on les construit.
 ## En mètres, y vers le haut. Le monde réel est en pause pendant ce temps.
 ##
-## Tab : entrer et sortir. R : remettre la machine à zéro. Ctrl+Z, Ctrl+Y : annuler, refaire.
+## Tab : entrer et sortir. R : remettre la machine à zéro. Espace : pause. Ctrl+Z, Ctrl+Y : annuler, refaire.
 ## Clic maintenu sur une pièce de la bande : en poser une. Sur un point d'attache : relier.
-## Sur un bord : régler. Dans une roue : la faire tourner. Ailleurs sur une pièce : la déplacer.
-## Clic droit ou Suppr : retirer. Molette : zoom. Clic maintenu dans le vide : déplacer la vue.
+## Sur une poignée ou un bord : régler. Dans une roue : la faire tourner. Ailleurs sur une pièce : la déplacer.
+## Clic sur un robinet : l'ouvrir ou le fermer. Clic droit ou Suppr : retirer. Molette : zoom.
+## Clic maintenu dans le vide : déplacer la vue. Avec Maj : choisir plusieurs pièces. Ctrl+D : les copier.
+##
+## Un modèle à calquer se dessine en transparence : ses pièces attirent les vraies, et donnent leurs réglages.
 
 const Plan := preload("res://sim/plan.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Exemples := preload("res://sim/exemples.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
+const Diagnostic := preload("res://sim/diagnostic.gd")
 
-enum Geste { RIEN, POSER, DEPLACER, RELIER, REGLER, MANETON, TOURNER, VUE }
+enum Geste { RIEN, POSER, DEPLACER, RELIER, REGLER, MANETON, TOURNER, VUE, CHOISIR }
 
-## La bande, dans l'ordre. "exemple" pose la machine d'exemple, "vide" efface tout.
-const BANDE := ["foyer", "chaudiere", "tiroir", "cylindre", "soupape", "pompe", "manivelle", "excentrique",
-		"volant", "engrenage", "poulie", "treuil", "puits", "trou_eau", "trou_charbon", "trou_fumee",
-		"trou_axe", "exemple", "vide"]
-const BANDE_COLONNES := 2
-const CASE_MAX_PX := 110.0
-const CASE_ALLONGEE := 1.25  # plus large que haute, pour que le nom tienne dessous
+## La bande, par groupes : le titre, puis les pièces.
+const GROUPES := [
+	["Mouvement", ["roue_pales", "volant", "manivelle", "engrenage", "poulie", "excentrique"]],
+	["Feu et vapeur", ["foyer", "chaudiere", "robinet", "cylindre", "tiroir", "soupape"]],
+	["Ce que ça fait marcher", ["lampe", "marteau", "treuil", "sifflet", "pompe", "puits"]],
+	["Entrées et sorties", ["trou_chute", "trou_charbon", "trou_fumee", "trou_eau", "trou_axe"]],
+]
+const BANDE_COLONNES := 3
+const CASE_MAX_PX := 92.0
+const CASE_MIN_PX := 58.0  # plus petite, on ne lit plus : la bande défile
+const CASE_ALLONGEE := 1.15  # plus large que haute, pour que le nom tienne dessous
+const TITRE := 0.34  # hauteur d'un titre, en cases
+const BARRE_PX := 84.0  # en haut : les boutons et le message
+const PIED_PX := 30.0
+
+## Les modèles à calquer ou à poser, du plus simple au plus compliqué.
+const MODELES := ["roue_a_eau", "marmite_qui_siffle", "roue_a_vapeur", "moteur", "avec_marteau", "avec_pompe"]
+
+## Dans quel ordre calquer : du feu vers ce qu'il fait marcher. Les autres pièces viennent après.
+const ORDRE_CALQUE := ["trou_chute", "chaudiere", "foyer", "trou_charbon", "trou_fumee", "soupape", "robinet", "sifflet", "roue_pales",
+	"cylindre", "manivelle", "excentrique", "tiroir", "volant"]
 
 const VUE_DEPART := Rect2(-1.5, -1.12, 2.75, 1.95)
 const ZOOM_MIN := 0.6
 const ZOOM_MAX := 8.0
 
 # Portée de la souris, en pixels
-const PRES_ATTACHE_PX := 11.0
+const PRES_ATTACHE_PX := 13.0
+const PRES_PRISE_PX := 7.0  # une attache déjà reliée gêne moins
 const PRES_BORD_PX := 8.0
-const PRES_AIMANT_PX := 16.0
+const PRES_POIGNEE_PX := 12.0
+const PRES_AIMANT_PX := 20.0
+const PRES_CALQUE_PX := 70.0
+const CLIC_PX := 4.0  # la main qui bouge moins que ça n'a fait que cliquer
+
+const MANETON_LOIN_M := 0.06  # tiré plus loin que ça hors de sa roue, un maneton libre se relie au lieu de se régler
 
 const RAPPEL_MAIN_S := 15.0
 const GLISSE_RAD := 1.2  # au-delà de cet écart, la main glisse sur la roue
 const MOYEU := 0.35  # part du rayon par où on déplace une roue
 const ROUE_MIN_M := 0.05  # plus petite, on ne peut que la déplacer
-const FEU_PAR_M := 40.0
+const FEU_PAR_M := 85.0
 const PUITS_ECHELLE := 0.01  # 30 m de profondeur sont dessinés sur 30 cm
 const SOUPAPE_M_PA := 6.0e-8
 const SOUPAPE_BASE_M := 0.03
@@ -45,6 +69,18 @@ const RHO_PLOMB_KG_M3 := 11340.0
 const POIDS_APLATI := 0.4  # le poids est plus profond que large : même volume qu'un cube
 const POIDS_SOUS_TAMBOUR_M := 1.2
 
+const FEU_BAS_M := -0.05  # où commencent les flammes
+const LAMPE_BOBINE_M := 0.02
+const LAMPE_M_PAR_TOUR := 1.0e-4
+const MARTEAU_X_M := 0.13  # de l'axe de la came à celui du marteau
+const MARTEAU_BAS_M := -0.34
+const CHUTE_ECHELLE := 0.012  # 20 m de hauteur sont dessinés sur 24 cm
+const SIFFLET_PIED_M := 0.03
+const LEVIER_M := 0.055
+const CALQUE_JUSTE_M := 0.012
+
+const RALENTI := 0.2
+const DIAGNOSTIC_S := 0.2
 const CALCUL_MAX_S := 0.011  # par image : au-delà, le temps du monde bleu ralentit
 
 var fichier := "user://plan.json"
@@ -56,7 +92,19 @@ var survol := {}  ## Ce qu'elle prendrait : {geste, id, port ou nom}
 var souris := Vector2.ZERO
 var souris_px := Vector2.ZERO
 var aimant := {}  ## L'attache où le lien en cours se poserait : {id, port}
-var ralenti := 1.0  ## 1 : temps réel.
+var ralenti := 1.0  ## 1 : temps réel. Plus bas quand le calcul ne suit pas.
+var rythme := 1.0  ## Choisi par le joueur : 1, au ralenti, ou 0 en pause.
+var choisis: Array[String] = []  ## Les pièces choisies ensemble.
+var constats: Array[Dictionary] = []  ## Ce qui cloche : voir sim/diagnostic.gd.
+var elan := {}  ## La roue à lancer à la main : {id, sens}.
+var refus := {}  ## Le dernier lien refusé : {de, port, vers}. Effacé au geste suivant.
+var calque: Plan = null  ## Le modèle dessiné en transparence.
+var calque_nom := ""
+var calque_faits := {}  ## Pièce du modèle -> pièce posée à sa place.
+var calque_etape := 0  ## Combien de pièces et de liens du modèle sont en place.
+var calque_total := 0
+var suite := {}  ## Le prochain geste du modèle : {piece} ou {lien, de, port_de, vers, port_vers}.
+var defile_px := 0.0
 
 var _version := -1
 var _ecart := Vector2.ZERO
@@ -66,6 +114,12 @@ var _centre := VUE_DEPART.get_center()
 var _zoom := 1.0
 var _souris_avant := Input.MOUSE_MODE_CAPTURED
 var _duree_s := 0.0
+var _depart_px := Vector2.ZERO
+var _a_bouge := false
+var _coin := Vector2.ZERO
+var _prochain_diagnostic_s := 0.0
+var _cases: Array[Dictionary] = []
+var _cases_pour := []
 
 
 func _ready() -> void:
@@ -120,18 +174,27 @@ func _physics_process(delta: float) -> void:
 	if plan.version != _version:
 		_version = plan.version
 		mecanisme = Mecanisme.new(plan, mecanisme)
+		_prochain_diagnostic_s = 0.0
 	_tenir_la_roue()
+	if rythme == 0.0:
+		return
 	var debut := Time.get_ticks_usec()
-	mecanisme.avancer(delta * ralenti)
+	mecanisme.avancer(delta * ralenti * rythme)
 	# Trop de pièces : on simule moins de temps par image, plutôt que de saccader.
-	_duree_s = lerpf(_duree_s, (Time.get_ticks_usec() - debut) * 1e-6 / ralenti, 0.1)
+	_duree_s = lerpf(_duree_s, (Time.get_ticks_usec() - debut) * 1e-6 / (ralenti * rythme), 0.1)
 	ralenti = clampf(CALCUL_MAX_S / maxf(1e-6, _duree_s), 0.1, 1.0)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not visible:
 		return
 	_cadrer()
+	_comparer_au_calque()
+	_prochain_diagnostic_s -= delta
+	if _prochain_diagnostic_s <= 0.0 and plan.version == _version:
+		_prochain_diagnostic_s = DIAGNOSTIC_S
+		constats = Diagnostic.lire(plan, mecanisme)
+		elan = Diagnostic.a_lancer(plan, mecanisme)
 	souris = _vers_plan(souris_px)
 	survol = tenu if geste != Geste.RIEN else viser(souris)
 	var curseur := Input.CURSOR_ARROW
@@ -171,43 +234,159 @@ func _unhandled_input(event: InputEvent) -> void:
 		souris = _vers_plan(souris_px)
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				_prendre()
+				_prendre(event.shift_pressed)
 			else:
 				_lacher()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 			_retirer_sous_la_souris()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoomer(1.15)
+			_rouler(1.0)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoomer(1.0 / 1.15)
+			_rouler(-1.0)
 
 
 func _touche(event: InputEventKey) -> void:
 	# Ces lettres-là se lisent sur le clavier : Z est à une autre place en AZERTY.
 	if event.ctrl_pressed and event.keycode == KEY_Z:
-		_lacher()
 		if event.shift_pressed:
-			plan.refaire()
+			refaire()
 		else:
-			plan.annuler()
+			annuler()
 	elif event.ctrl_pressed and event.keycode == KEY_Y:
+		refaire()
+	elif event.ctrl_pressed and event.keycode == KEY_D:
+		copier()
+	elif event.keycode == KEY_SPACE and not event.echo:
+		pause()
+	elif event.keycode == KEY_ESCAPE:
 		_lacher()
-		plan.refaire()
+		choisis.clear()
 	elif event.keycode in [KEY_DELETE, KEY_BACKSPACE]:
-		_retirer_sous_la_souris()
+		if choisis:
+			retirer_choisis()
+		else:
+			_retirer_sous_la_souris()
 	elif event.keycode == KEY_R and not event.ctrl_pressed and not event.echo:
 		_lacher()
 		remettre_a_zero()
 
 
-func _prendre() -> void:
+## Les actions des boutons, aussi au clavier.
+func annuler() -> void:
 	_lacher()
+	plan.annuler()
+	_oublier_disparus()
+
+
+func refaire() -> void:
+	_lacher()
+	plan.refaire()
+	_oublier_disparus()
+
+
+func pause() -> void:
+	rythme = 0.0 if rythme > 0.0 else 1.0
+
+
+func au_ralenti() -> void:
+	rythme = 1.0 if rythme == RALENTI else RALENTI
+
+
+func peut_annuler() -> bool:
+	return not plan._faits.is_empty()
+
+
+func peut_refaire() -> bool:
+	return not plan._defaits.is_empty()
+
+
+func effacer() -> void:
+	_lacher()
+	choisis.clear()
+	plan.vider()
+
+
+func retirer_choisis() -> void:
+	_lacher()
+	plan.commencer_geste()
+	for id in choisis:
+		plan.retirer(id)
+	plan.finir_geste()
+	choisis.clear()
+
+
+## Une copie des pièces choisies, liens compris, posée un peu à côté.
+func copier() -> void:
+	_lacher()
+	if choisis.is_empty():
+		return
+	var copie := Plan.new()
+	for id in choisis:
+		copie.pieces[id] = plan.pieces[id].duplicate()
+	for id: String in plan.liens:
+		var lien: Dictionary = plan.liens[id]
+		if lien.de in choisis and (lien.vers in choisis or lien.vers == ""):
+			copie.liens[id] = lien.duplicate()
+	var avant := plan.pieces.keys()
+	plan.inserer(copie, 0.12, -0.12)
+	choisis.assign(plan.pieces.keys().filter(func(i: String) -> bool: return not i in avant))
+
+
+func _oublier_disparus() -> void:
+	choisis = choisis.filter(func(id: String) -> bool: return plan.pieces.has(id))
+
+
+func modele(nom: String) -> Plan:
+	return Exemples.new().call(nom)
+
+
+## Une feuille neuve avec le modèle en transparence. Ctrl+Z rend l'ancienne machine.
+func calquer(nom: String) -> void:
+	effacer()
+	calque = modele(nom)
+	calque_nom = nom
+	_recentrer()
+
+
+func poser_modele(nom: String) -> void:
+	_lacher()
+	plan.commencer_geste()
+	effacer()
+	plan.inserer(modele(nom), 0.0, 0.0)
+	plan.finir_geste()
+	calque = null
+	_recentrer()
+
+
+func quitter_calque() -> void:
+	calque = null
+
+
+func _recentrer() -> void:
+	_centre = VUE_DEPART.get_center()
+	_zoom = 1.0
+
+
+func _prendre(avec_maj := false) -> void:
+	_lacher()
+	refus = {}
+	_depart_px = souris_px
+	_a_bouge = false
 	var case := case_sous(souris_px)
 	if case != "":
+		choisis.clear()
 		_prendre_dans_la_bande(case)
 		return
-	tenu = viser(souris)
-	geste = tenu.get("geste", Geste.VUE)
+	if souris_px.x < largeur_bande_px():
+		return
+	tenu = {} if avec_maj else viser(souris)
+	geste = tenu.get("geste", Geste.CHOISIR if avec_maj else Geste.VUE)
+	_coin = souris
+	if geste == Geste.DEPLACER and tenu.id in choisis:
+		tenu.ids = choisis.duplicate()
+		tenu.groupe = true
+	elif geste != Geste.CHOISIR:
+		choisis.clear()
 	match geste:
 		Geste.DEPLACER:
 			plan.commencer_geste()
@@ -217,6 +396,8 @@ func _prendre() -> void:
 			_ecart = Vector2.ZERO
 			_ecart.x = valeur(tenu.id, tenu.nom) - _demandee(tenu.id, tenu.nom)
 		Geste.MANETON:
+			tenu.libre = not _est_prise(tenu.id, "maneton")
+			tenu.avant = plan.pieces[tenu.id]
 			plan.commencer_geste()
 			var bras := souris - Pieces.position(plan.pieces[tenu.id])
 			_ecart.x = Pieces.rayon_m(plan.pieces[tenu.id]) - bras.length()
@@ -227,24 +408,17 @@ func _prendre() -> void:
 
 
 func _prendre_dans_la_bande(case: String) -> void:
-	if case == "vide":
-		plan.vider()
-		return
 	plan.commencer_geste()
 	geste = Geste.POSER
 	_ecart = Vector2.ZERO
-	if case == "exemple":
-		var avant := plan.pieces.keys()
-		plan.inserer(Exemples.avec_pompe(), souris.x, souris.y)
-		tenu = {"geste": geste, "id": "", "ids": plan.pieces.keys().filter(func(i: String) -> bool: return not i in avant)}
-		_ecart = Pieces.position(plan.pieces[tenu.ids[0]]) - souris
-		tenu.id = tenu.ids[0]
-	else:
-		var id := plan.poser(case, souris.x, souris.y)
-		tenu = {"geste": geste, "id": id, "ids": [id]}
+	var id := plan.poser(case, souris.x, souris.y)
+	tenu = {"geste": geste, "id": id, "ids": [id]}
 
 
 func _tirer() -> void:
+	if not _a_bouge and souris_px.distance_to(_depart_px) < CLIC_PX:
+		return
+	_a_bouge = true
 	match geste:
 		Geste.POSER, Geste.DEPLACER:
 			_deplacer(souris + _ecart)
@@ -252,23 +426,41 @@ func _tirer() -> void:
 			_garder_colle(func() -> void: _regler(tenu.id, tenu.nom, _demandee(tenu.id, tenu.nom) + _ecart.x))
 		Geste.MANETON:
 			var bras := souris - Pieces.position(plan.pieces[tenu.id])
+			var max_m: float = Pieces.REGLAGES[plan.pieces[tenu.id].type].get("rayon_m", [0.0, 0.0, Machine.EXCENTRIQUE_M])[2]
+			if tenu.libre and bras.length() > max_m + MANETON_LOIN_M:
+				_relier_au_lieu_de_regler()
+				return
 			# L'axe tourne : seul compte de combien la main a fait glisser le maneton.
 			var glisse := wrapf(bras.angle() - _angle_souris, -PI, PI)
 			_angle_souris = bras.angle()
 			plan.regler(tenu.id, "phase_rad", plan.pieces[tenu.id].phase_rad + glisse)
 			plan.regler(tenu.id, "rayon_m", bras.length() + _ecart.x)
 		Geste.RELIER:
-			aimant = _attache_pres(souris, PRES_AIMANT_PX, tenu)
+			aimant = _ou_relier()
+
+
+func _relier_au_lieu_de_regler() -> void:
+	for nom: String in Pieces.REGLAGES[tenu.avant.type]:
+		plan.regler(tenu.id, nom, tenu.avant[nom])
+	plan.finir_geste()
+	geste = Geste.RELIER
+	tenu = {"geste": geste, "id": tenu.id, "port": "maneton"}
+	aimant = _ou_relier()
 
 
 func _lacher() -> void:
+	if not _a_bouge and geste in [Geste.DEPLACER, Geste.REGLER, Geste.RELIER] and plan.pieces.has(tenu.id) and plan.pieces[tenu.id].type == "robinet":
+		plan.regler(tenu.id, "ouverture", 0.0 if plan.pieces[tenu.id].ouverture > 0.5 else 1.0)
 	match geste:
 		Geste.POSER, Geste.DEPLACER:
-			if case_sous(souris_px) != "" or souris_px.x < largeur_bande_px():
+			if souris_px.x < largeur_bande_px():
 				for id: String in tenu.ids:
 					plan.retirer(id)
 			else:
 				_accrocher(tenu.ids)
+				if geste == Geste.POSER:
+					_caler(tenu.id)
+					_copier_le_calque(tenu.id)
 			plan.finir_geste()
 		Geste.REGLER, Geste.MANETON:
 			plan.finir_geste()
@@ -276,7 +468,17 @@ func _lacher() -> void:
 			if aimant:
 				plan.relier(tenu.id, tenu.port, aimant.id, aimant.port)
 			elif souris.distance_to(place_attache(tenu.id, tenu.port)) > 0.04:
-				plan.ouvrir_tuyau(tenu.id, tenu.port, souris.x, souris.y)
+				var dessus := _piece_sous(souris)
+				if dessus != "" and dessus != tenu.id:
+					refus = {"de": tenu.id, "port": tenu.port, "vers": dessus}
+				elif not plan.ouvrir_tuyau(tenu.id, tenu.port, souris.x, souris.y):
+					refus = {"de": tenu.id, "port": tenu.port, "vers": ""}
+		Geste.CHOISIR:
+			if _a_bouge:
+				var r := cadre_choix()
+				choisis.assign(plan.pieces.keys().filter(func(i: String) -> bool: return r.has_point(Pieces.position(plan.pieces[i]))))
+			else:
+				_ajouter_au_choix(_piece_sous(souris))
 	geste = Geste.RIEN
 	tenu = {}
 	aimant = {}
@@ -299,6 +501,57 @@ func _retirer_sous_la_souris() -> void:
 		plan.retirer(vise.id)
 
 
+func cadre_choix() -> Rect2:
+	return Rect2(_coin, Vector2.ZERO).expand(souris)
+
+
+## Maj et un clic : ajoute une pièce au choix, ou l'enlève.
+func _ajouter_au_choix(id: String) -> void:
+	if id == "":
+		choisis.clear()
+	elif id in choisis:
+		choisis.erase(id)
+	else:
+		choisis.append(id)
+
+
+## Lâcher n'importe où sur une pièce suffit : on prend son attache libre la plus proche qui convient.
+func _ou_relier() -> Dictionary:
+	var pres := _attache_pres(souris, PRES_AIMANT_PX, tenu)
+	if pres:
+		return pres
+	var trouvee := {}
+	var plus_pres := INF
+	for id: String in plan.pieces:
+		if not is_finite(_taille_si_dedans(id, souris)):
+			continue
+		for port: String in Pieces.ATTACHES.get(plan.pieces[id].type, {}):
+			if not plan.peut_relier(tenu.id, tenu.port, id, port):
+				continue
+			var ecart := place_attache(id, port).distance_to(souris) + (10.0 if _est_prise(id, port) else 0.0)
+			if ecart < plus_pres:
+				plus_pres = ecart
+				trouvee = {"id": id, "port": port}
+	return trouvee
+
+
+func _est_prise(id: String, port: String) -> bool:
+	return plan.liens.values().any(func(l: Dictionary) -> bool: return Plan._touche(l, id, port))
+
+
+func _piece_sous(p: Vector2) -> String:
+	var meilleure := ""
+	var plus_petite := INF
+	var ids := plan.pieces.keys()
+	ids.reverse()
+	for id: String in ids:
+		var taille := _taille_si_dedans(id, p)
+		if taille < plus_petite:
+			plus_petite = taille
+			meilleure = id
+	return meilleure
+
+
 ## La main tient un point de la roue et le ramène sous la souris.
 func _tenir_la_roue() -> void:
 	mecanisme.main_piece = ""
@@ -319,7 +572,7 @@ func _tenir_la_roue() -> void:
 ## Tout ce qui est sur le même axe se déplace ensemble. Ce qui est bridé suit.
 func _deplacer(vers: Vector2) -> void:
 	var piece: Dictionary = plan.pieces[tenu.id]
-	if tenu.ids.size() == 1 or geste == Geste.DEPLACER:
+	if not tenu.has("groupe"):
 		vers = _aimanter(tenu.ids, vers)
 	var pas := vers - Pieces.position(piece)
 	_garder_colle(func() -> void:
@@ -334,6 +587,9 @@ func _aimanter(ids: Array, vers: Vector2) -> Vector2:
 	var piece: Dictionary = plan.pieces[id]
 	var portee := PRES_AIMANT_PX * pixel_m()
 	var type: String = piece.type
+	var modele_la := _place_du_calque(type, vers)
+	if modele_la.is_finite():
+		return modele_la
 	var autres := plan.pieces.keys().filter(func(i: String) -> bool: return not i in ids)
 	if type in Pieces.TROUS:
 		return _au_bord(vers)
@@ -371,8 +627,14 @@ func _aimanter(ids: Array, vers: Vector2) -> Vector2:
 	return vers
 
 
+## Le bord de ce qu'on voit, pour qu'une entrée ne parte pas hors de l'écran.
 func _au_bord(p: Vector2) -> Vector2:
-	var a := Pieces.AIRE
+	var ecran := get_viewport().get_visible_rect().size
+	var coin := _vers_plan(Vector2(largeur_bande_px(), BARRE_PX))
+	var vue := Rect2(coin, Vector2.ZERO).expand(_vers_plan(ecran - Vector2(0.0, PIED_PX))).grow(-0.06)
+	var a := Pieces.AIRE.intersection(vue)
+	if not a.has_area():
+		a = Pieces.AIRE
 	var x := clampf(p.x, a.position.x, a.end.x)
 	var y := clampf(p.y, a.position.y, a.end.y)
 	var ecarts := [x - a.position.x, a.end.x - x, y - a.position.y, a.end.y - y]
@@ -382,6 +644,86 @@ func _au_bord(p: Vector2) -> Vector2:
 		2: y = a.position.y
 		3: y = a.end.y
 	return Vector2(x, y)
+
+
+## Un excentrique posé sur l'axe d'une manivelle se cale un peu en avance sur elle, et l'inverse.
+## C'est un réglage de départ : avec le même angle, la vapeur entrerait au pire moment.
+func _caler(id: String) -> void:
+	if not plan.pieces.has(id):
+		return
+	var type: String = plan.pieces[id].type
+	var autre_type: String = {"excentrique": "manivelle", "manivelle": "excentrique"}.get(type, "")
+	for autre: String in _sur_le_meme_axe(id) if autre_type else []:
+		if plan.pieces[autre].type == autre_type:
+			var avance := Exemples.CALAGE_RAD if type == "excentrique" else -Exemples.CALAGE_RAD
+			plan.regler(id, "phase_rad", plan.pieces[autre].phase_rad + avance)
+			return
+
+
+# --- Le modèle à calquer ---
+
+func _comparer_au_calque() -> void:
+	calque_faits = {}
+	suite = {}
+	if calque == null:
+		return
+	calque_total = calque.pieces.size() + calque.liens.size()
+	for g: String in calque.pieces:
+		for id: String in plan.pieces:
+			if (plan.pieces[id].type == calque.pieces[g].type and not (geste == Geste.POSER and id == tenu.id)
+					and Pieces.position(plan.pieces[id]).distance_to(Pieces.position(calque.pieces[g])) < CALQUE_JUSTE_M):
+				calque_faits[g] = id
+				break
+	calque_etape = calque_faits.size()
+	# D'abord relier ce qui est posé, puis la pièce suivante.
+	for l: String in calque.liens:
+		var lien: Dictionary = calque.liens[l]
+		if calque_faits.has(lien.de) and calque_faits.has(lien.vers):
+			var de: String = calque_faits[lien.de]
+			var vers: String = calque_faits[lien.vers]
+			if plan.liens.values().any(func(r: Dictionary) -> bool:
+					return Plan._touche(r, de, lien.port_de) and Plan._touche(r, vers, lien.port_vers)):
+				calque_etape += 1
+			elif suite.is_empty():
+				suite = {"lien": l, "de": de, "port_de": lien.port_de, "vers": vers, "port_vers": lien.port_vers}
+	if suite:
+		return
+	var rang := ORDRE_CALQUE.size() + 1
+	for g: String in calque.pieces:
+		var ici := ORDRE_CALQUE.find(calque.pieces[g].type)
+		ici = ORDRE_CALQUE.size() if ici < 0 else ici
+		if not calque_faits.has(g) and ici < rang:
+			rang = ici
+			suite = {"piece": g}
+
+
+func calque_fini() -> bool:
+	return calque != null and suite.is_empty()
+
+
+func _place_du_calque(type: String, vers: Vector2) -> Vector2:
+	var trouvee := Vector2.INF
+	if calque == null:
+		return trouvee
+	var plus_pres := PRES_CALQUE_PX * pixel_m()
+	for g: String in calque.pieces:
+		if calque.pieces[g].type == type and not calque_faits.has(g):
+			var ecart := Pieces.position(calque.pieces[g]).distance_to(vers)
+			if ecart < plus_pres:
+				plus_pres = ecart
+				trouvee = Pieces.position(calque.pieces[g])
+	return trouvee
+
+
+## Posée sur le modèle, une pièce prend ses réglages.
+func _copier_le_calque(id: String) -> void:
+	if calque == null or not plan.pieces.has(id):
+		return
+	for piece: Dictionary in calque.pieces.values():
+		if piece.type == plan.pieces[id].type and Pieces.position(piece).distance_to(Pieces.position(plan.pieces[id])) < 1e-4:
+			for nom: String in Pieces.REGLAGES[piece.type]:
+				plan.regler(id, nom, piece[nom])
+			return
 
 
 ## Une pièce posée contre l'attache d'une autre s'y relie toute seule.
@@ -442,6 +784,8 @@ func valeur(id: String, nom: String) -> float:
 		return 2.0 * sqrt(plan.liens[id].aire_m2 / PI)
 	if nom == "poids_kg":
 		return largeur_poids_m(plan.pieces[id].poids_kg)
+	if nom == "masse_kg":
+		return largeur_marteau_m(plan.pieces[id].masse_kg)
 	return plan.pieces[id][nom]
 
 
@@ -454,7 +798,7 @@ func _demandee(id: String, nom: String) -> float:
 	var u := Pieces.direction(plan, id)
 	match nom:
 		"feu":
-			return ici.y * FEU_PAR_M
+			return (ici.y - FEU_BAS_M) * FEU_PAR_M
 		"diametre_m":
 			return 2.0 * absf(ici.dot(Pieces.dessus(u)))
 		"course_m":
@@ -467,6 +811,16 @@ func _demandee(id: String, nom: String) -> float:
 			return (ici.y - SOUPAPE_BASE_M) / SOUPAPE_M_PA
 		"profondeur_m":
 			return -ici.y / PUITS_ECHELLE
+		"hauteur_m":
+			return (ici.y - 0.04) / CHUTE_ECHELLE
+		"longueur_m":
+			return ici.y - SIFFLET_PIED_M
+		"masse_kg":
+			return 2.0 * absf(ici.x - MARTEAU_X_M)
+		"tours":
+			return (ici.length() - LAMPE_BOBINE_M) / LAMPE_M_PAR_TOUR
+		"ouverture":
+			return 1.0 - clampf(ici.angle(), 0.0, 0.5 * PI) / (0.5 * PI)
 	return absf(ici.y) if piece.type == "chaudiere" else ici.length()
 
 
@@ -487,6 +841,8 @@ func _regler(id: String, nom: String, nouvelle: float) -> void:
 		plan.regler(id, "aire_m2", PI * pow(0.5 * maxf(0.0, nouvelle), 2.0))
 	elif nom == "poids_kg":
 		plan.regler(id, nom, RHO_PLOMB_KG_M3 * pow(maxf(0.0, nouvelle), 3.0))
+	elif nom == "masse_kg":
+		plan.regler(id, nom, Machine.RHO_ACIER_KG_M3 * pow(maxf(0.0, nouvelle), 3.0))
 	else:
 		plan.regler(id, nom, nouvelle)
 
@@ -500,15 +856,25 @@ func pixel_m() -> float:
 func _cadrer() -> void:
 	var ecran := get_viewport().get_visible_rect().size
 	var bande := largeur_bande_px()
-	var px_par_m := minf((ecran.x - bande) / VUE_DEPART.size.x, ecran.y / VUE_DEPART.size.y) * _zoom
+	var haut := ecran.y - BARRE_PX - PIED_PX
+	var px_par_m := minf((ecran.x - bande) / VUE_DEPART.size.x, haut / VUE_DEPART.size.y) * _zoom
 	_centre = _centre.clamp(Pieces.AIRE.position, Pieces.AIRE.end)
 	transform = Transform2D(Vector2(px_par_m, 0.0), Vector2(0.0, -px_par_m),
-			Vector2(0.5 * (ecran.x + bande), 0.5 * ecran.y) + Vector2(-_centre.x, _centre.y) * px_par_m)
+			Vector2(0.5 * (ecran.x + bande), BARRE_PX + 0.5 * haut) + Vector2(-_centre.x, _centre.y) * px_par_m)
 
 
 func _vers_plan(pixel: Vector2) -> Vector2:
 	_cadrer()
 	return transform.affine_inverse() * pixel
+
+
+## La molette fait défiler la bande si la souris est dessus, et zoome sinon.
+func _rouler(cran: float) -> void:
+	if souris_px.x < largeur_bande_px():
+		defile_px -= cran * 0.5 * case_px()
+		_ranger_les_cases()
+	else:
+		_zoomer(pow(1.15, cran))
 
 
 ## Le point sous la souris reste sous la souris.
@@ -518,25 +884,66 @@ func _zoomer(facteur: float) -> void:
 	souris = _vers_plan(souris_px)
 
 
+## Les pièces fabriquées par le joueur, après les autres.
+func pieces_du_joueur() -> Array:
+	return []
+
+
+func groupes() -> Array:
+	var tous := GROUPES.duplicate()
+	if pieces_du_joueur():
+		tous.append(["Mes pièces", pieces_du_joueur()])
+	return tous
+
+
 ## Hauteur d'une case.
 func case_px() -> float:
-	return minf(CASE_MAX_PX, get_viewport().get_visible_rect().size.y / ceilf(BANDE.size() / float(BANDE_COLONNES)))
+	var hauteur := 0.0
+	for g: Array in groupes():
+		hauteur += TITRE + ceilf(g[1].size() / float(BANDE_COLONNES))
+	return clampf(get_viewport().get_visible_rect().size.y / hauteur, CASE_MIN_PX, CASE_MAX_PX)
+
+
+## Place chaque titre et chaque case : {titre ou cle, rect}.
+func _ranger_les_cases() -> void:
+	var cote := case_px()
+	var large := cote * CASE_ALLONGEE
+	_cases.clear()
+	var y := 0.0
+	for g: Array in groupes():
+		_cases.append({"titre": g[0], "rect": Rect2(0.0, y, large * BANDE_COLONNES, TITRE * cote)})
+		y += TITRE * cote
+		for i: int in g[1].size():
+			_cases.append({"cle": g[1][i], "rect": Rect2(large * (i % BANDE_COLONNES), y + cote * (i / BANDE_COLONNES), large, cote)})
+		y += cote * ceilf(g[1].size() / float(BANDE_COLONNES))
+	defile_px = clampf(defile_px, 0.0, maxf(0.0, y - get_viewport().get_visible_rect().size.y))
+	for c in _cases:
+		c.rect.position.y -= defile_px
+
+
+func cases() -> Array[Dictionary]:
+	var pour := [get_viewport().get_visible_rect().size, pieces_du_joueur()]
+	if pour != _cases_pour:
+		_cases_pour = pour
+		_ranger_les_cases()
+	return _cases
 
 
 func largeur_bande_px() -> float:
 	return case_px() * CASE_ALLONGEE * BANDE_COLONNES
 
 
-func case(i: int) -> Rect2:
-	var cote := case_px()
-	var large := cote * CASE_ALLONGEE
-	return Rect2(large * (i % BANDE_COLONNES), cote * (i / BANDE_COLONNES), large, cote)
+func case_de(cle: String) -> Rect2:
+	for c in cases():
+		if c.get("cle", "") == cle:
+			return c.rect
+	return Rect2()
 
 
 func case_sous(pixel: Vector2) -> String:
-	for i in BANDE.size():
-		if case(i).has_point(pixel):
-			return BANDE[i]
+	for c in cases():
+		if c.has("cle") and c.rect.has_point(pixel):
+			return c.cle
 	return ""
 
 
@@ -564,6 +971,10 @@ func crosse_m(id: String) -> float:
 
 static func largeur_poids_m(poids_kg: float) -> float:
 	return pow(poids_kg / RHO_PLOMB_KG_M3, 1.0 / 3.0)
+
+
+static func largeur_marteau_m(masse_kg: float) -> float:
+	return pow(masse_kg / Machine.RHO_ACIER_KG_M3, 1.0 / 3.0)
 
 
 func poids(id: String) -> Rect2:
@@ -612,22 +1023,75 @@ func _attache_pres(p: Vector2, portee_px: float, depart := {}) -> Dictionary:
 			if not depart and plan.nature(id, port) == "tourne":
 				continue
 			var ecart := place_attache(id, port).distance_to(p)
+			if not depart and ecart > PRES_PRISE_PX * pixel_m() and _est_prise(id, port):
+				continue
 			if ecart < plus_pres:
 				plus_pres = ecart
 				trouvee = {"id": id, "port": port}
 	return trouvee
 
 
+## Les points qu'on tire pour régler une pièce.
+func poignees(id: String) -> Dictionary:
+	if not plan.pieces.has(id):
+		return {}
+	var piece: Dictionary = plan.pieces[id]
+	var ici := Pieces.position(piece)
+	var de_biais := Vector2.from_angle(-0.25 * PI)
+	match piece.type:
+		"cylindre", "pompe":
+			var u := Pieces.direction(plan, id)
+			var bout: float = 1.1 * piece.course_m + PISTON_M + 0.01
+			return {"course_m": ici + u * bout + Pieces.dessus(u) * 0.5 * piece.diametre_m,
+					"diametre_m": ici + u * 0.55 * bout - Pieces.dessus(u) * 0.5 * piece.diametre_m}
+		"volant", "poulie", "roue_pales":
+			return {"rayon_m": ici + de_biais * piece.rayon_m}
+		"engrenage":
+			return {"dents": ici + de_biais * Pieces.rayon_m(piece)}
+		"chaudiere":
+			return {"rayon_m": ici + Vector2(0.06, piece.rayon_m)}
+		"treuil":
+			var p := poids(id)
+			return {"poids_kg": Vector2(p.end.x, p.get_center().y)}
+		"soupape":
+			return {"pression_pa": ici + Vector2(0.0, SOUPAPE_BASE_M + piece.pression_pa * SOUPAPE_M_PA)}
+		"puits":
+			return {"profondeur_m": ici + Vector2(0.0, -piece.profondeur_m * PUITS_ECHELLE)}
+		"foyer":
+			return {"feu": ici + Vector2(0.1, FEU_BAS_M + piece.feu / FEU_PAR_M)}
+		"trou_chute":
+			return {"hauteur_m": ici + Vector2(0.0, 0.04 + piece.hauteur_m * CHUTE_ECHELLE)}
+		"sifflet":
+			return {"longueur_m": ici + Vector2(0.0, SIFFLET_PIED_M + piece.longueur_m)}
+		"marteau":
+			return {"masse_kg": ici + Vector2(MARTEAU_X_M + 0.5 * largeur_marteau_m(piece.masse_kg), marteau_m(id) + 0.03)}
+		"lampe":
+			return {"tours": ici + de_biais * (LAMPE_BOBINE_M + piece.tours * LAMPE_M_PAR_TOUR)}
+		"robinet":
+			return {"ouverture": ici + Vector2.from_angle((1.0 - piece.ouverture) * 0.5 * PI) * LEVIER_M}
+	return {}
+
+
+## Le bas du marteau, sous l'axe de sa came.
+func marteau_m(id: String) -> float:
+	var leve: float = mecanisme.marteaux[id].hauteur_m if mecanisme and mecanisme.marteaux.has(id) else 0.0
+	return MARTEAU_BAS_M + leve
+
+
 ## Ce que la souris prendrait ici.
 func viser(p: Vector2, pour_retirer := false) -> Dictionary:
-	if souris_px.x < largeur_bande_px():
+	if souris_px.x < largeur_bande_px() or souris_px.y < BARRE_PX:
 		return {}
 	var px := pixel_m()
 	var bord := PRES_BORD_PX * px
 	if not pour_retirer:
 		var attache := _attache_pres(p, PRES_ATTACHE_PX)
-		if attache:
+		# Au milieu d'une toute petite pièce, c'est elle qu'on veut prendre.
+		if attache and place_attache(attache.id, attache.port).distance_to(p) <= Pieces.position(plan.pieces[attache.id]).distance_to(p):
 			return {"geste": Geste.RELIER, "id": attache.id, "port": attache.port}
+		var poignee := _poignee_pres(p)
+		if poignee:
+			return poignee
 	for id: String in plan.pieces:
 		var piece: Dictionary = plan.pieces[id]
 		if piece.type in ["manivelle", "excentrique"] and place_attache(id, "maneton").distance_to(p) < PRES_ATTACHE_PX * px:
@@ -643,13 +1107,7 @@ func viser(p: Vector2, pour_retirer := false) -> Dictionary:
 		var nom := _bord_vise(id, p, bord)
 		if nom != "":
 			return {"geste": Geste.REGLER, "id": id, "nom": nom}
-	var meilleure := ""
-	var plus_petite := INF
-	for id: String in ids:
-		var taille := _taille_si_dedans(id, p)
-		if taille < plus_petite:
-			plus_petite = taille
-			meilleure = id
+	var meilleure := _piece_sous(p)
 	if meilleure != "":
 		var piece: Dictionary = plan.pieces[meilleure]
 		if piece.type in Pieces.TOURNANTES:
@@ -664,6 +1122,19 @@ func viser(p: Vector2, pour_retirer := false) -> Dictionary:
 			if Geometry2D.get_closest_point_to_segment(p, points[i], points[i + 1]).distance_to(p) < bord:
 				return {"geste": Geste.RIEN if pour_retirer else Geste.VUE, "id": id}
 	return {}
+
+
+func _poignee_pres(p: Vector2) -> Dictionary:
+	var trouvee := {}
+	var plus_pres := PRES_POIGNEE_PX * pixel_m()
+	for id: String in plan.pieces:
+		var points := poignees(id)
+		for nom: String in points:
+			var ecart: float = points[nom].distance_to(p)
+			if ecart < plus_pres:
+				plus_pres = ecart
+				trouvee = {"geste": Geste.REGLER, "id": id, "nom": nom}
+	return trouvee
 
 
 func _sur_le_meme_axe(id: String) -> Array:
@@ -690,7 +1161,7 @@ func _bord_vise(id: String, p: Vector2, bord: float) -> String:
 				return "course_m"
 			if x > 0.0 and x < bout and absf(y - 0.5 * piece.diametre_m) < bord:
 				return "diametre_m"
-		"volant", "poulie":
+		"volant", "poulie", "roue_pales":
 			return "rayon_m" if absf(ici.length() - piece.rayon_m) < bord else ""
 		"engrenage":
 			return "dents" if absf(ici.length() - Pieces.rayon_m(piece)) < bord else ""
@@ -705,7 +1176,7 @@ func _bord_vise(id: String, p: Vector2, bord: float) -> String:
 		"puits":
 			return "profondeur_m" if absf(ici.x) < 0.06 and absf(ici.y + piece.profondeur_m * PUITS_ECHELLE) < bord else ""
 		"foyer":
-			return "feu" if Rect2(-0.13, -0.045, 0.26, 0.12).has_point(ici) else ""
+			return "feu" if Rect2(-0.13, -0.045, 0.26, 0.10).has_point(ici) else ""
 	return ""
 
 
@@ -728,6 +1199,17 @@ func _taille_si_dedans(id: String, p: Vector2) -> float:
 			return 0.25 if absf(ici.x) < 0.5 * Pieces.FOYER_M.x and absf(ici.y) < 0.5 * Pieces.FOYER_M.y else INF
 		"soupape":
 			return 0.04 if absf(ici.x) < 0.03 and ici.y > -0.01 and ici.y < 0.1 else INF
+		"robinet":
+			return 0.05 if Rect2(-0.045, -0.025, 0.09, 0.05).has_point(ici) else INF
+		"sifflet":
+			return 0.04 if Rect2(-0.025, -0.005, 0.05, SIFFLET_PIED_M + piece.longueur_m + 0.01).has_point(ici) else INF
+		"marteau":
+			var demi := 0.5 * largeur_marteau_m(piece.masse_kg)
+			if Rect2(MARTEAU_X_M - demi, marteau_m(id), 2.0 * demi, 0.06).has_point(ici):
+				return 0.06
+		"lampe":
+			if ici.distance_to(Vector2(0.0, -0.33)) < 0.05:
+				return 0.05
 		"puits":
 			return 0.2 if absf(ici.x) < 0.06 and ici.y < 0.02 and ici.y > -piece.profondeur_m * PUITS_ECHELLE else INF
 	var rayon := maxf(0.035, Pieces.rayon_m(piece))

@@ -10,17 +10,23 @@ const REGLAGES := {
 	"cylindre": {"diametre_m": [0.1, 0.04, 0.2], "course_m": [0.16, 0.06, 0.3]},
 	"tiroir": {},
 	"soupape": {"pression_pa": [4.0e5, 0.5e5, 1.2e6]},
+	"robinet": {"ouverture": [1.0, 0.0, 1.0]},
+	"sifflet": {"longueur_m": [0.12, 0.04, 0.3]},
+	"roue_pales": {"rayon_m": [0.2, 0.08, 0.35]},
 	"manivelle": {"rayon_m": [0.08, 0.03, 0.15], "phase_rad": [0.0, -PI, PI]},
 	"excentrique": {"phase_rad": [0.0, -PI, PI]},
 	"volant": {"rayon_m": [0.3, 0.1, 0.42]},
 	"engrenage": {"dents": [48.0, 12.0, 160.0]},
 	"poulie": {"rayon_m": [0.08, 0.02, 0.25]},
 	"treuil": {"poids_kg": [150.0, 10.0, 2000.0]},
+	"marteau": {"masse_kg": [20.0, 2.0, 200.0]},
+	"lampe": {"tours": [100.0, 20.0, 400.0]},
 	"pompe": {"diametre_m": [0.08, 0.03, 0.15], "course_m": [0.12, 0.06, 0.3]},
 	"puits": {"profondeur_m": [30.0, 2.0, 60.0]},
 	"trou_charbon": {},
 	"trou_eau": {},
 	"trou_fumee": {},
+	"trou_chute": {"hauteur_m": [5.0, 0.5, 20.0]},
 	"trou_axe": {},
 }
 
@@ -31,6 +37,9 @@ const ATTACHES := {
 	"cylindre": {"lumiere": "gaz", "tige": "pousse"},
 	"tiroir": {"admission": "gaz", "cylindre": "gaz", "echappement": "gaz", "tige": "pousse"},
 	"soupape": {"entree": "gaz"},
+	"robinet": {"entree": "gaz", "sortie": "gaz"},
+	"sifflet": {"entree": "gaz"},
+	"roue_pales": {"jet": "gaz", "eau": "chute"},
 	"manivelle": {"maneton": "tourne"},
 	"excentrique": {"maneton": "tourne"},
 	"poulie": {"gorge": "courroie"},
@@ -39,14 +48,17 @@ const ATTACHES := {
 	"trou_charbon": {"charbon": "charbon"},
 	"trou_eau": {"eau": "eau"},
 	"trou_fumee": {"fumee": "fumee"},
+	"trou_chute": {"eau": "chute"},
 }
 const COMPATIBLES := {"gaz": "gaz", "eau": "eau", "pousse": "tourne", "tourne": "pousse",
-		"courroie": "courroie", "charbon": "charbon", "fumee": "fumee"}
+		"courroie": "courroie", "charbon": "charbon", "fumee": "fumee", "chute": "chute"}
 ## Une seule chose à la fois sur ces attaches.
 const EXCLUSIVES := ["pousse"]
 
-const TOURNANTES := ["manivelle", "excentrique", "volant", "engrenage", "poulie", "treuil", "trou_axe"]
-const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_axe"]
+const TOURNANTES := ["manivelle", "excentrique", "volant", "engrenage", "poulie", "treuil", "roue_pales", "marteau", "lampe", "trou_axe"]
+## Des pièces légères : seules sur leur axe, elles tournent sur des pivots fins.
+const LEGERES := ["roue_pales", "marteau", "lampe"]
+const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe"]
 
 const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)
 const MODULE_M := 0.0026  # rayon d'une roue dentée = dents x module / 2
@@ -76,7 +88,7 @@ static func borner(type: String, nom: String, valeur: float) -> float:
 		return bornes[0]
 	if nom == "phase_rad":
 		return arrondir(wrapf(valeur, -PI, PI))
-	return arrondir(clampf(roundf(valeur) if nom == "dents" else valeur, bornes[1], bornes[2]))
+	return arrondir(clampf(roundf(valeur) if nom in ["dents", "tours"] else valeur, bornes[1], bornes[2]))
 
 
 ## Au milliardième : la lecture d'un fichier perd parfois le dernier chiffre d'un nombre, pas ceux-là.
@@ -99,6 +111,8 @@ static func rayon_m(piece: Dictionary) -> float:
 			return Machine.TAMBOUR_M
 		"trou_axe":
 			return 0.02
+		"lampe", "marteau":
+			return 0.045
 	return piece.get("rayon_m", 0.0)
 
 
@@ -168,8 +182,16 @@ static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0
 			return ici - u * 0.065 - n * 0.06
 		["tiroir", "tige"]:
 			return ici + u * 0.3
-		["soupape", "entree"]:
+		["soupape", "entree"], ["sifflet", "entree"]:
 			return ici
+		["robinet", "entree"]:
+			return ici + Vector2(-0.04, 0.0)
+		["robinet", "sortie"]:
+			return ici + Vector2(0.04, 0.0)
+		["roue_pales", "jet"]:
+			return ici + Vector2(-0.1, piece.rayon_m - 0.01)
+		["roue_pales", "eau"]:
+			return ici + Vector2(piece.rayon_m - 0.01, 0.1)
 		["puits", "eau"]:
 			return ici
 		["manivelle", "maneton"], ["excentrique", "maneton"]:

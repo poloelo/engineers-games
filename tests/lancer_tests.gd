@@ -10,6 +10,7 @@ const SUITES := [
 	preload("res://tests/test_machine.gd"),
 	preload("res://tests/test_axes.gd"),
 	preload("res://tests/test_mecanisme.gd"),
+	preload("res://tests/test_recepteurs.gd"),
 	preload("res://tests/test_plan.gd"),
 	preload("res://tests/test_textes_bleu.gd"),
 	preload("res://tests/test_montages.gd"),
@@ -20,7 +21,9 @@ const SUITES := [
 	preload("res://tests/test_recolte.gd"),
 ]
 
+## Ceux-là ont besoin de l'arbre de scène.
 const SUITES_SCENE := [
+	preload("res://tests/test_bleu_souris.gd"),
 	preload("res://tests/test_scene_planete.gd"),
 	preload("res://tests/test_scene_dev.gd"),
 	preload("res://tests/test_scene_recolte.gd"),

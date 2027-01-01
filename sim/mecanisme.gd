@@ -11,6 +11,7 @@ const Reseau := preload("res://sim/reseau_gaz.gd")
 const Chambre := preload("res://sim/chambre.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Feu := preload("res://sim/feu.gd")
+const Recepteurs := preload("res://sim/recepteurs.gd")
 
 const SOUS_PAS_S := Machine.SOUS_PAS_S
 const PAS_THERMIQUE := Machine.PAS_THERMIQUE
@@ -27,6 +28,10 @@ const PUITS_EAU_KG := 60.0
 const PUITS_AIRE_M2 := 0.03
 const PUITS_RETOUR_S := 60.0
 const CHAUDIERE_PLEINE := 0.9
+
+const ROBINET_M2 := 1.5e-3  # grand ouvert, il ne gêne pas
+const PALIER_FIN_NM := 0.03
+const VISQUEUX_FIN_NM_S := 0.002
 
 const RHO_FONTE_KG_M3 := 7200.0
 const EPAISSEUR_DENTS_M := 0.01
@@ -47,6 +52,11 @@ var foyers := {}
 var treuils := {}
 var pompes := {}
 var puits := {}
+var robinets := {}
+var sifflets := {}
+var roues := {}  ## Roues à pales.
+var lampes := {}
+var marteaux := {}
 var tuyaux := {}  ## Lien -> passages du réseau : {passage, joint}
 var courroies := {}  ## Lien -> rang dans axes.courroies.
 
@@ -68,8 +78,13 @@ var travail_utile_pompe_j := 0.0  ## Masse x gravité x hauteur de l'eau montée
 var alimentation_j := 0.0  ## Énergie de l'eau poussée dans les chaudières.
 var alimentation_kg := 0.0
 var eau_reseau_kg := 0.0  ## Prise au trou d'eau.
+var chute_j := 0.0  ## Donnée aux roues par les chutes d'eau.
+var choc_marteau_j := 0.0
+var bobine_j := 0.0  ## Chaleur perdue dans le fil des dynamos.
+var lumiere_j := 0.0  ## Rayonnée par les filaments.
 
 var _compte := 0
+var _axes_lourds := {}  # axe -> vrai s'il porte autre chose que des pièces légères
 
 
 func _init(p_plan: Plan, ancien: RefCounted = null) -> void:
@@ -119,6 +134,25 @@ func _monter_axes(ancien: RefCounted) -> void:
 			axes.vitesse_rad_s[axe] *= axes.inertie_kg_m2[axe] / (axes.inertie_kg_m2[axe] + inertie)
 		axes.inertie_kg_m2[axe] += inertie
 		axe_de[id] = axe
+		if not piece.type in Pieces.LEGERES:
+			_axes_lourds[axe] = true
+		match piece.type:
+			"roue_pales":
+				var chute := Pieces.voisin(plan, id, "eau")
+				if chute and plan.pieces[chute[0]].type != "trou_chute":
+					chute = []  # deux roues reliées entre elles ne se donnent rien
+				roues[id] = {"axe": axe, "rayon_m": piece.rayon_m, "passage": -1, "deja_kg": 0.0, "couple_vapeur_nm": 0.0,
+						"couple_eau_nm": 0.0, "chute_m": plan.pieces[chute[0]].hauteur_m if chute else 0.0, "eau_kg_s": 0.0}
+			"lampe":
+				var avant_k: Dictionary = ancien.lampes[id] if ancien and ancien.lampes.has(id) else {}
+				lampes[id] = {"axe": axe, "tours": piece.tours, "couple_nm": 0.0, "grillee": avant_k.get("grillee", false),
+						"temperature_k": avant_k.get("temperature_k", Recepteurs.T_AMBIANTE_K)}
+			"marteau":
+				marteaux[id] = Recepteurs.marteau_neuf(piece.masse_kg)
+				if ancien and ancien.marteaux.has(id):
+					marteaux[id] = ancien.marteaux[id].duplicate()
+					marteaux[id].masse_kg = piece.masse_kg
+				marteaux[id].axe = axe
 		if piece.type == "treuil":
 			treuils[id] = {"axe": axe, "poids_kg": piece.poids_kg, "couple_nm": 0.0, "reste_j": 0.0,
 					"corde_m": ancien.treuils[id].corde_m if ancien and ancien.treuils.has(id) else 0.0}
@@ -156,6 +190,10 @@ func _inertie_kg_m2(piece: Dictionary) -> float:
 			return piece.poids_kg * r * r
 		"manivelle":
 			return 0.5 * r * r + 1e-4
+		"roue_pales":
+			return 0.5 * Machine.RHO_ACIER_KG_M3 * PI * pow(r, 4.0) * Recepteurs.TOLE_M
+		"lampe", "marteau":
+			return 2e-3
 	return 2e-4
 
 
@@ -280,8 +318,13 @@ func _monter_gaz() -> void:
 				var pris := _est_pris(id, port)
 				noeuds[id + "/" + port] = gaz.ajouter_noeud() if pris else Reseau.AIR_LIBRE
 			tiroirs[id] = _monter_tiroir(id)
-		elif piece.type == "soupape":
+		elif piece.type in ["soupape", "sifflet"]:
 			noeuds[id + "/entree"] = gaz.ajouter_noeud()
+		elif piece.type == "roue_pales":
+			noeuds[id + "/jet"] = gaz.ajouter_noeud()
+		elif piece.type == "robinet":
+			for port: String in ["entree", "sortie"]:
+				noeuds[id + "/" + port] = gaz.ajouter_noeud() if _est_pris(id, port) else Reseau.AIR_LIBRE
 	for id: String in plan.liens:
 		var lien: Dictionary = plan.liens[id]
 		if not lien.has("aire_m2"):
@@ -301,6 +344,12 @@ func _monter_gaz() -> void:
 			var bout := Pieces.voisin(plan, id, "entree")
 			soupapes[id] = {"pression_pa": plan.pieces[id].pression_pa, "noeud": noeuds[bout[0] + "/" + bout[1]] if bout else 0,
 					"passage": gaz.ajouter_passage(noeuds[id + "/entree"], Reseau.AIR_LIBRE)}
+		elif plan.pieces[id].type == "sifflet":
+			sifflets[id] = {"passage": gaz.ajouter_passage(noeuds[id + "/entree"], Reseau.AIR_LIBRE, Recepteurs.SIFFLET_M2)}
+		elif plan.pieces[id].type == "robinet":
+			robinets[id] = {"passage": gaz.ajouter_passage(noeuds[id + "/entree"], noeuds[id + "/sortie"], ROBINET_M2 * plan.pieces[id].ouverture)}
+	for id: String in roues:
+		roues[id].passage = gaz.ajouter_passage(noeuds[id + "/jet"], Reseau.AIR_LIBRE, Recepteurs.BUSE_VAPEUR_M2)
 	for id: String in cylindres:
 		var c: Dictionary = cylindres[id]
 		c.fuite = gaz.ajouter_passage(c.noeud, Reseau.AIR_LIBRE)
@@ -386,6 +435,10 @@ func energie_j() -> float:
 		total += c.chambre.energie_totale_j()
 	for t: Dictionary in treuils.values():
 		total += _energie_corde_j(t, t.corde_m)
+	for m: Dictionary in marteaux.values():
+		total += Recepteurs.energie_marteau_j(m, gravite_m_s2)
+	for l: Dictionary in lampes.values():
+		total += Recepteurs.FILAMENT_J_K * l.temperature_k
 	return total
 
 
@@ -401,7 +454,8 @@ func _energie_corde_j(t: Dictionary, corde_m: float) -> float:
 ## Ce que energie_j() devrait valoir : le départ, plus ce qui est entré, moins ce qui est sorti.
 func energie_attendue_j() -> float:
 	return (depart_j + chaleur_j + travail_main_j + alimentation_j - pertes_j - gaz.energie_sortie_j
-			- travail_atmosphere_j - travail_pompe_j - axes.frottement_j - axes.refroidi_j)
+			- travail_atmosphere_j - travail_pompe_j - axes.frottement_j - axes.refroidi_j
+			+ chute_j - choc_marteau_j - bobine_j - lumiere_j)
 
 
 ## Eau et vapeur dans la machine et les puits, plus celle qui est partie, moins celle qui est venue.
@@ -424,6 +478,8 @@ func avancer(duree_s: float) -> void:
 	gaz.vider_debits()
 	for p: Dictionary in pompes.values():
 		p.debit_kg = 0.0
+	for r: Dictionary in roues.values():
+		r.deja_kg = 0.0
 	for i in nb:
 		if _compte % PAS_THERMIQUE == 0:
 			_chauffer(dt_s * PAS_THERMIQUE)
@@ -496,7 +552,9 @@ func _tourner(dt_s: float) -> void:
 	freins.resize(nb)
 	retenues.resize(2 * nb)
 	for a in nb:
-		freins[a] = Machine.FROTTEMENT_PALIER_NM + Machine.FROTTEMENT_VISQUEUX_NM_S * absf(axes.vitesse_rad_s[a])
+		var lourd := _axes_lourds.has(a)
+		freins[a] = ((Machine.FROTTEMENT_PALIER_NM if lourd else PALIER_FIN_NM)
+				+ (Machine.FROTTEMENT_VISQUEUX_NM_S if lourd else VISQUEUX_FIN_NM_S) * absf(axes.vitesse_rad_s[a]))
 
 	for c: Dictionary in cylindres.values():
 		if c.axe < 0:
@@ -542,6 +600,11 @@ func _tourner(dt_s: float) -> void:
 		retenues[2 * p.axe + (0 if p.retenue_nm > 0.0 else 1)] += absf(p.retenue_nm)
 		freins[p.axe] += Machine.FROTTEMENT_SEGMENTS_N_M * p.diametre_m * absf(levier)
 
+	_pousser_recepteurs(couples, dt_s)
+	for m: Dictionary in marteaux.values():
+		m.retenue_nm = Recepteurs.retenue_marteau_nm(m, gravite_m_s2)
+		retenues[2 * m.axe + (0 if m.retenue_nm > 0.0 else 1)] += absf(m.retenue_nm)
+
 	var axe_main: int = axe_de.get(main_piece, -1)
 	var couple_main := 0.0
 	if axe_main >= 0:
@@ -549,6 +612,7 @@ func _tourner(dt_s: float) -> void:
 		couple_main = clampf(Machine.RAIDEUR_MAIN_NM_S * (main_vitesse_rad_s - axes.vitesse_rad_s[axe_main]), -limite, limite)
 		couples[axe_main] += couple_main
 
+	var angles := axes.angle_rad.duplicate() if marteaux else PackedFloat64Array()
 	var tours := axes.avancer(couples, freins, dt_s, retenues)
 
 	if axe_main >= 0:
@@ -573,6 +637,45 @@ func _tourner(dt_s: float) -> void:
 			var travail := axes.retenue_exercee_nm(p.axe, p.retenue_nm) * tours[p.axe]
 			axes.frottement_j -= travail  # compté comme un frein par axes.gd, mais il monte de l'eau
 			_pomper(p, travail)
+	_bilan_recepteurs(angles, tours, dt_s)
+
+
+# --- Roues à pales, lampes, marteaux ---
+
+## Les deux jets poussent la roue dans le sens des aiguilles d'une montre.
+func _pousser_recepteurs(couples: PackedFloat64Array, dt_s: float) -> void:
+	for r: Dictionary in roues.values():
+		var pale: float = -axes.vitesse_rad_s[r.axe] * r.rayon_m
+		var masse: float = gaz.debit_kg[r.passage] - r.deja_kg
+		r.deja_kg = gaz.debit_kg[r.passage]
+		var debit := masse / dt_s
+		r.couple_vapeur_nm = -r.rayon_m * Recepteurs.force_jet_n(debit, Recepteurs.jet_vapeur_m_s(gaz.surpression_pa[r.passage], debit), pale)
+		var jet := Recepteurs.jet_eau_m_s(r.chute_m, gravite_m_s2)
+		r.eau_kg_s = Chambre.RHO_EAU_KG_M3 * Recepteurs.BUSE_EAU_M2 * jet
+		r.couple_eau_nm = -r.rayon_m * Recepteurs.force_jet_n(r.eau_kg_s, jet, pale)
+		couples[r.axe] += r.couple_vapeur_nm + r.couple_eau_nm
+	for l: Dictionary in lampes.values():
+		l.couple_nm = 0.0 if l.grillee else -Recepteurs.frein_dynamo_nm_s(l.tours) * axes.vitesse_rad_s[l.axe]
+		couples[l.axe] += l.couple_nm
+
+
+func _bilan_recepteurs(angles: PackedFloat64Array, tours: PackedFloat64Array, dt_s: float) -> void:
+	for r: Dictionary in roues.values():
+		# Ce que la roue a pris au jet ne part plus avec la vapeur.
+		gaz.energie_sortie_j -= r.couple_vapeur_nm * tours[r.axe]
+		chute_j += r.couple_eau_nm * tours[r.axe]
+	for l: Dictionary in lampes.values():
+		var courant_j: float = -l.couple_nm * tours[l.axe]
+		var filament_j := courant_j * Recepteurs.part_filament(l.tours)
+		var lumiere := Recepteurs.rayonnement_w(l.temperature_k) * dt_s
+		bobine_j += courant_j - filament_j
+		lumiere_j += lumiere
+		l.temperature_k += (filament_j - lumiere) / Recepteurs.FILAMENT_J_K
+		l.grillee = l.grillee or l.temperature_k > Recepteurs.T_GRILLE_K
+	for m: Dictionary in marteaux.values():
+		var travail_j := axes.retenue_exercee_nm(m.axe, m.retenue_nm) * tours[m.axe]
+		axes.frottement_j -= travail_j  # compté comme un frein par axes.gd, mais il lève le marteau
+		choc_marteau_j += Recepteurs.avancer_marteau(m, angles[m.axe], tours[m.axe], travail_j, dt_s, gravite_m_s2)
 
 
 # --- Pompes ---

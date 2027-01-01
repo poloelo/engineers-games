@@ -14,15 +14,20 @@ const TRAIT := Color(0.93, 0.97, 1.0)
 const FIN := Color(0.93, 0.97, 1.0, 0.55)
 const EAU := Color(0.35, 0.65, 1.0, 0.35)
 const MAL := Color(1.0, 0.55, 0.2)
+const MOUVEMENT := Color(1.0, 0.86, 0.45)
+## La couleur de ce qui passe par une attache ou un lien.
+const COULEURS := {"gaz": TRAIT, "eau": Color(0.45, 0.78, 1.0), "chute": Color(0.45, 0.78, 1.0), "pousse": MOUVEMENT,
+		"tourne": MOUVEMENT, "courroie": MOUVEMENT, "charbon": Color(0.72, 0.72, 0.78), "fumee": Color(0.72, 0.72, 0.78)}
 const PRESSION_PLEINE_PA := 1.0e6  # surpression dessinée en blanc presque plein
 const JAUGE_MAX_PA := 1.2e6
 const JAUGE_RAYON_M := 0.045
 const PAROI_M := 0.008  # dessinée plus épaisse qu'en vrai, sinon on ne la verrait pas
+const PAS_POINTS_M := 0.05
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_axe", "puits", "foyer", "chaudiere", "volant", "poulie",
-		"engrenage", "treuil", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "puits", "foyer", "chaudiere", "volant", "roue_pales", "poulie",
+		"engrenage", "treuil", "marteau", "lampe", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
 var plan: Plan
 var mecanisme: Mecanisme
@@ -289,7 +294,134 @@ func _puits(id: String, piece: Dictionary) -> void:
 		_ligne(Vector2(x, 0.0), Vector2(x + signf(x) * 0.05, 0.0), 2.0)
 
 
+func _robinet(id: String, piece: Dictionary) -> void:
+	var ouvert: float = piece.ouverture
+	_trait(PackedVector2Array([Vector2(-0.04, 0.016), Vector2(-0.04, -0.016), Vector2(0.04, 0.016), Vector2(0.04, -0.016), Vector2(-0.04, 0.016)]), _gras(id))
+	draw_circle(Vector2.ZERO, 0.011, FOND)
+	_cercle(Vector2.ZERO, 0.011, 2.0)
+	# Le levier est dans le sens du tuyau quand il est ouvert, en travers quand il est fermé.
+	var bout := Vector2.from_angle((1.0 - ouvert) * 0.5 * PI) * MondeBleu.LEVIER_M
+	_ligne(Vector2.ZERO, bout, _gras(id, "ouverture") + 1.5, TRAIT if ouvert > 0.02 else MAL)
+
+
+func _sifflet(id: String, piece: Dictionary) -> void:
+	var bas := MondeBleu.SIFFLET_PIED_M
+	var haut: float = bas + piece.longueur_m
+	_ligne(Vector2(-0.006, 0.0), Vector2(-0.006, bas - 0.01), 2.0)
+	_ligne(Vector2(0.006, 0.0), Vector2(0.006, bas - 0.01), 2.0)
+	_ligne(Vector2(-0.017, bas - 0.01), Vector2(0.017, bas - 0.01), 2.5)
+	_trait(PackedVector2Array([Vector2(-0.015, bas), Vector2(-0.015, haut), Vector2(0.015, haut), Vector2(0.015, bas)]), _gras(id, "longueur_m"))
+	# L'onde dans le tube : un quart de longueur, large en bas et nulle au fond.
+	if _siffle(id) > 0.0:
+		for cote: float in [-1.0, 1.0]:
+			var onde := PackedVector2Array()
+			for i in 13:
+				var part := i / 12.0
+				onde.append(Vector2(cote * 0.011 * cos(part * 0.5 * PI), lerpf(bas, haut, part)))
+			_trait(onde, 1.5, EAU.lightened(0.5))
+
+
+func _siffle(id: String) -> float:
+	return maxf(0.0, mecanisme.gaz.debit_kg[mecanisme.sifflets[id].passage]) if mecanisme.sifflets.has(id) else 0.0
+
+
+func _trou_chute(id: String, piece: Dictionary) -> void:
+	# La colonne d'eau au-dessus : sa hauteur fait la vitesse du jet.
+	var haut: float = 0.04 + piece.hauteur_m * MondeBleu.CHUTE_ECHELLE
+	draw_rect(Rect2(-0.018, 0.03, 0.036, haut - 0.03), EAU)
+	_ligne(Vector2(-0.018, 0.03), Vector2(-0.018, haut), 1.5)
+	_ligne(Vector2(0.018, 0.03), Vector2(0.018, haut), 1.5)
+	_ligne(Vector2(-0.018, haut), Vector2(0.018, haut), _gras(id, "hauteur_m"))
+	_trou_eau(id, piece)
+
+
 # --- Pièces qui tournent ---
+
+func _roue_pales(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var r: float = piece.rayon_m
+	var angle := _angle(id)
+	_cercle(Vector2.ZERO, 0.72 * r, _gras(id))
+	for i in 12:
+		var u := Vector2.from_angle(angle + i * TAU / 12.0)
+		_ligne(u * 0.72 * r, u * r, _gras(id, "rayon_m") + 1.0)
+		if i % 2 == 0:
+			_ligne(u * 0.02, u * 0.72 * r, 1.0, Color(_couleur, 0.55))
+	_ligne(Vector2.from_angle(angle) * 0.72 * r, Vector2.from_angle(angle) * r, 5.0, MOUVEMENT)
+	_moyeu(id)
+	_couleur = TRAIT
+	var etat: Dictionary = mecanisme.roues[id]
+	# Les deux buses et leurs jets : la force de chacun fait sa largeur.
+	var vapeur := Vector2(-0.1, r - 0.01)
+	_trait(PackedVector2Array([vapeur + Vector2(0.0, 0.012), vapeur + Vector2(0.045, 0.005), vapeur + Vector2(0.045, -0.005), vapeur + Vector2(0.0, -0.012)]), 2.0)
+	if etat.couple_vapeur_nm < 0.0:
+		_ligne(vapeur + Vector2(0.05, 0.0), vapeur + Vector2(0.14, 0.0), 2.0 + 6.0 * sqrt(-etat.couple_vapeur_nm), Color(TRAIT, 0.7))
+	var eau := Vector2(r - 0.01, 0.1)
+	_trait(PackedVector2Array([eau + Vector2(0.012, 0.0), eau + Vector2(0.007, -0.04), eau + Vector2(-0.007, -0.04), eau + Vector2(-0.012, 0.0)]), 2.0)
+	if etat.couple_eau_nm < 0.0:
+		_ligne(eau + Vector2(0.0, -0.045), eau + Vector2(0.0, -0.13), 3.0 + 3.0 * sqrt(-etat.couple_eau_nm), Color(0.55, 0.8, 1.0, 0.8))
+
+
+func _lampe(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var etat: Dictionary = mecanisme.lampes[id]
+	# La bobine de la dynamo, grosse de ses tours de fil.
+	var r: float = MondeBleu.LAMPE_BOBINE_M + piece.tours * MondeBleu.LAMPE_M_PAR_TOUR
+	draw_circle(Vector2.ZERO, r, Color(FOND, 0.8))
+	_cercle(Vector2.ZERO, r, _gras(id, "tours"))
+	for i in 6:
+		var u := Vector2.from_angle(_angle(id) + i * TAU / 6.0)
+		_ligne(u * 0.0125, u * r, 1.0)
+	_moyeu(id)
+	_couleur = MAL if etat.grillee else TRAIT
+	var bulbe := Vector2(0.0, -0.33)
+	_ligne(Vector2(-0.006, -r), bulbe + Vector2(-0.006, 0.05), 1.0, FIN)
+	_ligne(Vector2(0.006, -r), bulbe + Vector2(0.006, 0.05), 1.0, FIN)
+	# L'éclat suit la température du filament : presque rien sous 1000 K, puis très vite.
+	var eclat := clampf(pow(etat.temperature_k / 2700.0, 5.0), 0.0, 1.6)
+	var teinte := Color(1.0, 0.35, 0.1).lerp(Color(1.0, 0.95, 0.75), clampf((etat.temperature_k - 1000.0) / 1900.0, 0.0, 1.0))
+	for i in 5:
+		draw_circle(bulbe, 0.035 + 0.03 * i, Color(teinte, 0.16 * eclat))
+	draw_circle(bulbe, 0.035, Color(teinte, minf(1.0, 0.75 * eclat)))
+	_cercle(bulbe, 0.035, _gras(id))
+	_boite(Rect2(bulbe + Vector2(-0.014, 0.033), Vector2(0.028, 0.018)), 2.0)
+	if etat.grillee:
+		_trait(PackedVector2Array([bulbe + Vector2(-0.012, 0.03), bulbe + Vector2(-0.014, 0.0)]), 1.5)
+		_trait(PackedVector2Array([bulbe + Vector2(0.012, 0.03), bulbe + Vector2(0.01, 0.01)]), 1.5)
+	else:
+		_trait(PackedVector2Array([bulbe + Vector2(-0.01, 0.03), bulbe + Vector2(-0.012, 0.0), bulbe + Vector2(-0.004, 0.01),
+				bulbe + Vector2(0.004, 0.0), bulbe + Vector2(0.012, 0.01), bulbe + Vector2(0.01, 0.03)]), 1.5)
+
+
+func _marteau(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var etat: Dictionary = mecanisme.marteaux[id]
+	_cercle(Vector2.ZERO, 0.03, _gras(id))
+	# La dent passe sous le taquet au milieu de sa course, donc à plat.
+	for i in 2:
+		var u := Vector2.from_angle(_angle(id) + i * PI)
+		var n := u.orthogonal() * 0.012
+		_trait(PackedVector2Array([u * 0.028 + n, u * 0.095 + 0.4 * n, u * 0.095 - 0.4 * n, u * 0.028 - n]), 2.0)
+	_moyeu(id)
+	_couleur = TRAIT
+	var x := MondeBleu.MARTEAU_X_M
+	var bas: float = MondeBleu.MARTEAU_BAS_M + etat.hauteur_m
+	var large := MondeBleu.largeur_marteau_m(piece.masse_kg)
+	var taquet: float = etat.hauteur_m - 0.5 * Mecanisme.Recepteurs.MARTEAU_HAUT_M
+	_ligne(Vector2(x, bas + 0.06), Vector2(x, 0.14), 3.0)
+	_ligne(Vector2(x, taquet), Vector2(x - 0.055, taquet), 4.0)
+	for y: float in [0.11, -0.16]:
+		_ligne(Vector2(x - 0.02, y), Vector2(x - 0.008, y), 2.0, FIN)
+		_ligne(Vector2(x + 0.008, y), Vector2(x + 0.02, y), 2.0, FIN)
+	var tete := Rect2(x - 0.5 * large, bas, large, 0.06)
+	draw_rect(tete, FOND)
+	_boite(tete, _gras(id, "masse_kg"), 0.2)
+	_hachures(tete)
+	var enclume := MondeBleu.MARTEAU_BAS_M
+	_trait(PackedVector2Array([Vector2(x - 0.07, enclume), Vector2(x + 0.07, enclume), Vector2(x + 0.035, enclume - 0.03),
+			Vector2(x + 0.05, enclume - 0.06), Vector2(x - 0.05, enclume - 0.06), Vector2(x - 0.035, enclume - 0.03), Vector2(x - 0.07, enclume)]), 2.0)
+
+
 
 func _volant(id: String, piece: Dictionary) -> void:
 	_marquer_blocage(id)
@@ -416,7 +548,7 @@ func _lien(id: String) -> void:
 			_cercle(m, 0.011, _gras(id, "aire_m2"))
 			for j: Dictionary in mecanisme.tuyaux[id].joints:
 				_joint(points[0] if lien.de == j.chaudiere else points[-1], points[1], j.passage)
-		"eau":
+		"eau", "chute":
 			_double(points, 0.008, 1.0 + gras, Color(0.55, 0.8, 1.0))
 		"charbon", "fumee":
 			_double(points, 0.014, 1.0 + gras, FIN)
@@ -547,3 +679,52 @@ func _fleches(a: Vector2, b: Vector2) -> void:
 	for cote: float in [-0.4, 0.4]:
 		_ligne(a, a + u.rotated(cote), 1.0)
 		_ligne(b, b - u.rotated(cote), 1.0)
+
+
+## Des points qui suivent un lien : à la vitesse de ce qui y passe.
+func _points(id: String, chemin_m: float) -> void:
+	var lien: Dictionary = plan.liens[id]
+	var couleur: Color = COULEURS[plan.nature(lien.de, lien.port_de)]
+	var trace := monde.trace(lien)
+	var reste := fposmod(chemin_m, PAS_POINTS_M)
+	for i in trace.size() - 1:
+		var long := trace[i].distance_to(trace[i + 1])
+		while reste < long:
+			draw_circle(trace[i].lerp(trace[i + 1], reste / long), 2.5 * _px, couleur)
+			reste += PAS_POINTS_M
+		reste -= long
+
+
+## À quelle vitesse les points avancent, de « de » vers « vers ». Elle suit le débit simulé ; sans débit, ils s'arrêtent.
+func _vitesse_m_s(id: String, dt_s: float) -> float:
+	var lien: Dictionary = plan.liens[id]
+	var debit := 0.0
+	match plan.nature(lien.de, lien.port_de):
+		"gaz":
+			debit = 60.0 * mecanisme.gaz.debit_kg[mecanisme.tuyaux[id].passage] / dt_s
+		"eau":
+			var pompe: String = lien.de if mecanisme.pompes.has(lien.de) else lien.vers
+			if mecanisme.pompes.has(pompe):
+				var port: String = lien.port_de if pompe == lien.de else lien.port_vers
+				debit = 0.6 * mecanisme.pompes[pompe].debit_kg / dt_s
+				debit *= 1.0 if (port == "refoulement") == (pompe == lien.de) else -1.0
+		"chute":
+			var roue: String = lien.de if mecanisme.roues.has(lien.de) else lien.vers
+			debit = 0.1 * mecanisme.roues[roue].eau_kg_s * (-1.0 if roue == lien.de else 1.0)
+		"charbon", "fumee":
+			var foyer: String = lien.de if mecanisme.foyers.has(lien.de) else lien.vers
+			if mecanisme.foyers.has(foyer):
+				debit = mecanisme.foyers[foyer].puissance_w / Mecanisme.CHARBON_J_KG * 300.0
+				var sort := plan.nature(lien.de, lien.port_de) == "fumee"
+				debit *= 1.0 if sort == (foyer == lien.de) else -1.0
+	return clampf(debit, -0.35, 0.35)
+
+
+## Un mot écrit à l'endroit, dans un repère où y monte.
+func _mot(ou: Vector2, texte: String, couleur := TRAIT, taille_px := 13) -> void:
+	var police := ThemeDB.fallback_font
+	var large := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille_px).x
+	draw_set_transform_matrix(_base * Transform2D(Vector2(_px, 0.0), Vector2(0.0, -_px), ou))
+	draw_rect(Rect2(8.0, -0.62 * taille_px, large + 8.0, 1.35 * taille_px), Color(FOND.darkened(0.35), 0.9))
+	draw_string(police, Vector2(12.0, 0.4 * taille_px), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille_px, couleur)
+	_repere(Transform2D.IDENTITY)

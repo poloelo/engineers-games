@@ -3,6 +3,7 @@ extends RefCounted
 ## - le couvercle : une plaque d'acier frappée, qui résonne sur ses fréquences propres ;
 ## - la fuite : un jet de gaz, dont le bruit monte très vite avec la vitesse (vitesse^3) ;
 ## - les bulles : chacune sonne comme une petite cloche, plus aiguë si elle est petite.
+## - le sifflet : un tube fermé en haut, donc sa note et ses harmoniques impairs ;
 ## - l'eau qui tombe enferme des bulles d'air, l'eau sur le foyer siffle.
 ## Les niveaux sonores (constantes NIVEAU_*) sont réglés à l'oreille, pas calculés.
 
@@ -11,11 +12,11 @@ const FREQUENCE_HZ := 22050.0
 # Plaque ronde à bord libre, acier, 20 cm, 0,5 kg donc 2 mm d'épaisseur :
 # f = lambda / (2 pi a²) x racine(D / masse surfacique) = 48,4 Hz x lambda.
 const MODES_HZ: Array[float] = [259.0, 435.0, 600.0, 992.0, 1055.0, 1621.0, 1708.0]
-const COUPURE_CHOC_HZ := 1500.0  # un choc à 0,1 m/s excite peu au-delà
-const NIVEAU_CHOC := 3.0
+const COUPURE_CHOC_HZ := 800.0  # un choc à 0,1 m/s excite peu au-delà
+const NIVEAU_CHOC := 1.2
 
 const RHO_JET_KG_M3 := 0.6
-const NIVEAU_JET := 9.0e-7
+const NIVEAU_JET := 6.0e-7
 
 # Minnaert : f = 3,26 / rayon, donc des bulles de 7 à 0,7 mm de rayon.
 const BULLES_HZ: Array[float] = [450.0, 720.0, 1150.0, 1850.0, 2950.0, 4700.0]
@@ -24,9 +25,12 @@ const TAILLE_FROIDE := 3.6  # elles s'écrasent avant de grandir
 const DISPERSION_TAILLE := 1.1
 const RESONANCE_BULLE := 0.96
 const BULLES_PAR_J := 0.12
-const NIVEAU_BULLE := 0.03
+const NIVEAU_BULLE := 0.02
 const BULLES_PAR_KG := 6000.0  # bulles d'air enfermées par l'eau qui tombe
 const NIVEAU_SIFFLEMENT := 0.9
+const NIVEAU_SIFFLET := 0.16
+const SIFFLET_PLEIN_KG_S := 0.003  # au-delà, il ne chante guère plus fort
+const HARMONIQUES := [[1.0, 1.0], [3.0, 0.22], [5.0, 0.07]]  # rang, part
 const INAUDIBLE := 1e-5  # sous le dernier bit d'un son 16 bits
 
 var debit_kg_s := 0.0
@@ -35,6 +39,7 @@ var puissance_bulles_w := 0.0
 var sous_ebullition_k := 0.0  ## Écart entre l'eau et sa température d'ébullition.
 var eau_qui_tombe_kg_s := 0.0
 var evaporation_kg_s := 0.0  ## Eau qui s'évapore d'un coup sur du métal très chaud.
+var sifflets := {}  ## Chaque sifflet -> [fréquence en Hz, débit en kg/s].
 var amortissement_s := 0.08
 var niveau_jet := NIVEAU_JET
 
@@ -43,6 +48,7 @@ var _mode_2 := PackedFloat64Array()
 var _energie_modes := 0.0
 var _jet := 0.0
 var _bruit_avant := 0.0
+var _chants := {}  # chaque sifflet -> {phase, niveau}
 var _bulle_1 := PackedFloat64Array()
 var _bulle_2 := PackedFloat64Array()
 
@@ -71,10 +77,39 @@ func _est_muet() -> bool:
 		return false
 	if puissance_bulles_w > 0.0 or eau_qui_tombe_kg_s > 0.0:
 		return false
+	if sifflets.values().any(func(s: Array) -> bool: return s[1] > 0.0) or _chants.values().any(func(c: Dictionary) -> bool: return c.niveau > INAUDIBLE):
+		return false
 	for m in _bulle_1.size():
 		if absf(_bulle_1[m]) + absf(_bulle_2[m]) > INAUDIBLE:
 			return false
 	return true
+
+
+## Le son monte et s'éteint en quelques centièmes de seconde, le temps que le tube se mette à vibrer.
+func _chanter(sortie: PackedVector2Array) -> void:
+	for id: String in _chants.keys():
+		if not sifflets.has(id):
+			_chants.erase(id)
+	for id: String in sifflets:
+		if not _chants.has(id):
+			_chants[id] = {"phase": 0.0, "niveau": 0.0}
+		var chant: Dictionary = _chants[id]
+		var vise := NIVEAU_SIFFLET * sqrt(clampf(sifflets[id][1] / SIFFLET_PLEIN_KG_S, 0.0, 1.0))
+		var pas: float = TAU * sifflets[id][0] / FREQUENCE_HZ
+		var phase: float = chant.phase
+		var niveau: float = chant.niveau
+		if maxf(vise, niveau) < INAUDIBLE:
+			continue
+		for i in sortie.size():
+			niveau += (vise - niveau) * 0.0015
+			phase = fmod(phase + pas, TAU)
+			var son := 0.0
+			for h: Array in HARMONIQUES:
+				if h[0] * pas < PI:
+					son += h[1] * sin(h[0] * phase)
+			sortie[i] += Vector2.ONE * son * niveau
+		chant.phase = phase
+		chant.niveau = niveau
 
 
 func _jet_vise() -> float:
@@ -138,4 +173,5 @@ func generer(nb: int) -> PackedVector2Array:
 	if not modes_actifs:
 		_mode_1.fill(0.0)
 		_mode_2.fill(0.0)
+	_chanter(sortie)
 	return sortie

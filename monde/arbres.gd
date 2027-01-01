@@ -47,15 +47,13 @@ static func couronne(nom: String, taille: float) -> Vector4:
 
 static func _separer(mesh: Mesh) -> Dictionary:
 	var points := PackedVector3Array()
-	var normales := PackedVector3Array()
-	var couleurs := PackedColorArray()
 	var indices := PackedInt32Array()
+	var debuts: Array[Vector2i] = []  # par matière du modèle : son premier point, son premier indice
 	for s in mesh.get_surface_count():
 		var t := mesh.surface_get_arrays(s)
+		debuts.append(Vector2i(points.size(), indices.size()))
 		var base := points.size()
 		points.append_array(t[Mesh.ARRAY_VERTEX])
-		normales.append_array(t[Mesh.ARRAY_NORMAL])
-		couleurs.append_array(t[Mesh.ARRAY_COLOR])
 		for i: int in t[Mesh.ARRAY_INDEX]:
 			indices.append(base + i)
 	# Le tronc est la partie d'un seul tenant qui descend le plus bas.
@@ -119,25 +117,26 @@ static func _separer(mesh: Mesh) -> Dictionary:
 	var haut: float = profil[-1].x
 	# La couronne : les feuilles, et ce qui reste du bois au-dessus ou loin du tronc.
 	var mesure: Tronc = Tronc.new(profil, [], axe)
-	var gardes := PackedInt32Array()
 	var boules := AABB(Vector3(coeur.x, haut + 1.0, coeur.y), Vector3.ZERO)
-	for i in range(0, indices.size(), 3):
-		var m := (points[indices[i]] + points[indices[i + 1]] + points[indices[i + 2]]) / 3.0
-		if tete.call(indices[i]) != bois:
-			boules = boules.expand(m)
-		elif m.y < haut - 0.05 and Vector2(m.x, m.z).distance_to(mesure.axe_en(m.y)) < 1.5 * mesure.rayon_m(m.y) + 0.05:
-			continue
-		for k in 3:
-			gardes.append(indices[i + k])
-	var t := []
-	t.resize(Mesh.ARRAY_MAX)
-	t[Mesh.ARRAY_VERTEX] = points
-	t[Mesh.ARRAY_NORMAL] = normales
-	t[Mesh.ARRAY_COLOR] = couleurs
-	t[Mesh.ARRAY_INDEX] = gardes
 	var dessin := ArrayMesh.new()
-	dessin.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
-	dessin.surface_set_material(0, mesh.surface_get_material(0))
+	for s in debuts.size():
+		var gardes := PackedInt32Array()
+		var fin: int = debuts[s + 1].y if s + 1 < debuts.size() else indices.size()
+		for i in range(debuts[s].y, fin, 3):
+			var m := (points[indices[i]] + points[indices[i + 1]] + points[indices[i + 2]]) / 3.0
+			if tete.call(indices[i]) != bois:
+				boules = boules.expand(m)
+			elif m.y < haut - 0.05 and Vector2(m.x, m.z).distance_to(mesure.axe_en(m.y)) < 1.5 * mesure.rayon_m(m.y) + 0.05:
+				continue
+			for k in 3:
+				gardes.append(indices[i + k] - debuts[s].x)
+		if gardes.is_empty():
+			continue
+		# La matière garde tout ce qu'elle a : couleurs peintes, ou image et ses coordonnées.
+		var t := mesh.surface_get_arrays(s)
+		t[Mesh.ARRAY_INDEX] = gardes
+		dessin.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
+		dessin.surface_set_material(dessin.get_surface_count() - 1, mesh.surface_get_material(s))
 	var r3 := 0.5 * boules.size
 	return {"profil": profil, "axe": axe, "couronne": dessin, "centre": boules.get_center(), "rayon_m": (r3.x + r3.y + r3.z) / 3.0,
 			"kg": FEUILLAGE_KG_M3 * TAU * 2.0 / 3.0 * r3.x * r3.y * r3.z}

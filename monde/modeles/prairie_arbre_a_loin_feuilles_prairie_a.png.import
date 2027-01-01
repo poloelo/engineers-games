@@ -1,0 +1,47 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cr13kc2i0awir"
+path.s3tc="res://.godot/imported/prairie_arbre_a_loin_feuilles_prairie_a.png-1cdfb6f405780d4341150c21a4fc6b4f.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "54ab78f79b2ee74056990dee21680c29"
+}
+
+[deps]
+
+source_file="res://monde/modeles/prairie_arbre_a_loin_feuilles_prairie_a.png"
+dest_files=["res://.godot/imported/prairie_arbre_a_loin_feuilles_prairie_a.png-1cdfb6f405780d4341150c21a4fc6b4f.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/high_quality_mode=0
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0
