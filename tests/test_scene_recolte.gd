@@ -6,6 +6,7 @@ const Jeu := preload("res://monde/jeu.gd")
 const Bois := preload("res://monde/bois.gd")
 const Bloc := preload("res://monde/bloc.gd")
 const Blocs := preload("res://monde/blocs.gd")
+const Arbres := preload("res://monde/arbres.gd")
 
 var scene: Node
 var jeu: Jeu
@@ -50,6 +51,29 @@ func _regarder(p: Vector3) -> void:
 func _dire(nom: String, ok: bool, valeur: Variant) -> bool:
 	print("%s %s : %s" % ["ok    " if ok else "ECART ", nom, valeur])
 	return ok
+
+
+## L'entaille choisit la chute, quel que soit le côté, pour les trois arbres et trois tailles.
+## Ici et pas dans test_recolte.gd : lire un modèle demande le fil principal.
+func test_l_arbre_tombe_du_cote_de_l_entaille(_arbre: SceneTree) -> bool:
+	var pire := 0.0
+	var coups := []
+	for nom: String in Arbres.COUPABLES:
+		for taille: float in [0.8, 1.0, 1.3]:
+			for k in 8:
+				var vers := Vector2.from_angle(k * TAU / 8.0)
+				var t := Arbres.tronc(nom, taille)
+				var n := 0
+				var p := {"effort": 0.0}
+				while p.effort < 1.0 and n < 8 * 60:
+					n += 1
+					t.frapper(1.0, vers, 165.0 / 8.0)
+					p = t.pire_debout(Arbres.couronne(nom, taille))
+				pire = maxf(pire, absf(rad_to_deg(vers.angle_to(p.pli))))
+				if k == 0:
+					coups.append(ceili(n / 8.0))
+	print("       coups pour abattre : ", coups)
+	return _dire("Pire écart entre entaille et chute (degrés)", pire < 25.0, pire)
 
 
 ## Abattu à la hache par le joueur, l'arbre se couche du côté entaillé, et tout le bois est encore là.

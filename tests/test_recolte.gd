@@ -6,7 +6,6 @@ const Tronc := preload("res://sim/tronc.gd")
 const Roche := preload("res://sim/roche.gd")
 const Decoupe := preload("res://sim/decoupe.gd")
 const Blocs := preload("res://monde/blocs.gd")
-const Arbres := preload("res://monde/arbres.gd")
 
 
 func _proche(nom: String, valeur: float, attendu: float, tolerance: float) -> bool:
@@ -65,28 +64,6 @@ func test_tronc_couche() -> bool:
 	var bouts := t.separer(1.0)
 	ok = _proche("Premier bout (kg)", bouts[0].masse(0.0, 1.0).w, 50.2655, 1e-3) and ok
 	return _proche("Deuxième bout (kg)", bouts[1].masse(1.0, 3.0).w, 100.531, 1e-3) and ok
-
-
-## L'entaille choisit la chute, quel que soit le côté, pour les deux arbres et trois tailles.
-func test_l_arbre_tombe_du_cote_de_l_entaille() -> bool:
-	var pire := 0.0
-	var coups := []
-	for nom: String in Arbres.COUPABLES:
-		for taille: float in [0.8, 1.0, 1.3]:
-			for k in 8:
-				var vers := Vector2.from_angle(k * TAU / 8.0)
-				var t := Arbres.tronc(nom, taille)
-				var n := 0
-				var p := {"effort": 0.0}
-				while p.effort < 1.0 and n < 8 * 60:
-					n += 1
-					t.frapper(1.0, vers, 165.0 / 8.0)
-					p = t.pire_debout(Arbres.couronne(nom, taille))
-				pire = maxf(pire, absf(rad_to_deg(vers.angle_to(p.pli))))
-				if k == 0:
-					coups.append(ceili(n / 8.0))
-	print("       coups pour abattre : ", coups)
-	return _proche("Pire écart entre entaille et chute (degrés)", pire, 0.0, 25.0)
 
 
 # Une boîte de 2 x 2 x 2 coupée en deux par deux germes : 4 m³ chacune, un joint de 4 m².
