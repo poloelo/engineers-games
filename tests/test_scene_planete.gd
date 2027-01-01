@@ -128,16 +128,23 @@ func test_voyage_vers_les_autres_planetes(arbre: SceneTree) -> bool:
 			if planete.ici == i and planete.altitude_m(joueur.global_position) - maxf(0.0, planete.altitude_sol_m(joueur.global_position)) < 3.0:
 				break
 		_touche(KEY_W, false)
+		# Il tombe de dix mètres : sa gravité se lit dans la vitesse gagnée, une fois le sol calculé.
+		joueur.global_position += joueur.up_direction * 10.0
 		joueur.en_vol = false
-		for k in 400:
+		joueur.velocity = Vector3.ZERO
+		while joueur.velocity.length() < 0.5:
+			await arbre.physics_frame
+		var vitesse_m_s := joueur.velocity
+		await _attendre(arbre, 10)
+		var g := (joueur.velocity - vitesse_m_s) * Engine.physics_ticks_per_second / 10.0
+		for k in 900:
 			await arbre.physics_frame
 			if joueur.is_on_floor() or planete.altitude_m(joueur.global_position) < 0.0:
 				break
-		await _attendre(arbre, 5)
+		# Cette scène n'a pas de poussée de l'eau : on regarde l'instant où il touche le sol ou le liquide.
 		var haut := planete.altitude_m(joueur.global_position)
 		var sol := maxf(0.0, planete.altitude_sol_m(joueur.global_position))
-		var g := joueur.get_gravity()
-		print("  %s : %.0f s de vol, sol à %.0f m, pieds à %.2f m, %.2f m/s2, regard tourné de %.3f rad au pire" % [f.nom, pas / 60.0, sol, haut - sol, g.length(), pire_rotation])
+		print("  %s : %.0f s de vol, sol à %.0f m, corps à %.2f m, %.2f m/s2, regard tourné de %.3f rad au pire" % [f.nom, pas / 60.0, sol, haut - sol, g.length(), pire_rotation])
 		ok = planete.ici == i and pas < 60 * 120 and absf(g.length() / (f.g_m_s2 * pow(f.rayon_m / (f.rayon_m + haut), 2.0)) - 1.0) < 0.01 and ok
 		ok = joueur.up_direction.dot(planete.haut_en(joueur.global_position)) > 0.9999 and haut - sol > -1.0 and haut - sol < 4.0 and pire_rotation < 0.1 and ok
 	joueur.global_transform = Transform3D(base, planete.point_de(depart))

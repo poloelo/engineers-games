@@ -77,7 +77,7 @@ void fragment() {
 	vec2 cote = abs(n.x) > abs(n.y) ? vec2(v_plan.y, altitude_m) : vec2(v_plan.x, altitude_m);
 	int roche = ROCHE_CLAIRE;
 	vec3 teinte = mix(ecran(0.74, 0.69, 0.58), ecran(0.45, 0.52, 0.45), m.r);
-	teinte = mix(teinte, ecran(0.86, 0.81, 0.77), m.b);
+	teinte = mix(teinte, ecran(0.77, 0.73, 0.60), m.b);
 	teinte = mix(teinte, ecran(0.44, 0.40, 0.52), m2.r);
 	teinte = mix(teinte, ecran(0.93, 0.80, 0.80), m2.g);
 	// Le tuf des sources : des draperies blanches et ocre.

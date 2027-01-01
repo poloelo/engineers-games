@@ -192,6 +192,14 @@ func haut_en(point: Vector3) -> Vector3:
 	return (point - point_local(Position.new())).normalized()
 
 
+## La gravité ici, la même que celle donnée à Jolt. Pour un corps que Jolt ne fait pas tomber lui-même
+## (le joueur), get_gravity() garde la valeur du dernier recentrage, prise jusqu'à 1,5 km plus loin.
+func gravite_en(point: Vector3) -> Vector3:
+	var vers := point_local(Position.new()) - point
+	var f := astres[ici]
+	return vers.normalized() * f.g_m_s2 * f.rayon_m * f.rayon_m / maxf(vers.length_squared(), 1.0)
+
+
 ## Le haut selon la planète du départ, même quand on est ailleurs.
 func haut_depart_en(point: Vector3) -> Vector3:
 	return (point - point_de(Position.new())).normalized()

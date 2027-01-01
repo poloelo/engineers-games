@@ -175,9 +175,10 @@ func test_grottes_tournees_vers_l_interieur() -> bool:
 
 ## Le levier de chaque jardin : ses ballons portent plus que son poids.
 func test_jardins_portes() -> bool:
-	# Ellipsoïde de 13,3 m de rayon et 33 m de haut, comme la poche du modèle agrandie 2,4 fois.
-	# 4/3 pi x 13,3 x 13,3 x 16,5 = 12 226 m3. Air 1,2 kg/m3, hydrogène 0,085 : 1,115 kg portés par m3.
-	var porte_kg := Semis.BALLONS * 4.0 / 3.0 * PI * 13.3 * 13.3 * 16.5 * 1.115
-	var poids_kg := PI * 12.0 * 12.0 * 100.0
+	# Quatorze ellipsoïdes de 5,54 m de rayon et 13,75 m de haut, comme la poche du modèle.
+	# 4/3 pi x 5,54 x 5,54 x 6,875 = 883,9 m3. Air 1,2 kg/m3, hydrogène 0,085 : 1,115 kg portés par m3.
+	# 14 x 883,9 x 1,115 = 13 797 kg. Tapis : pi x 12 x 12 x 30 kg/m2 = 13 572 kg.
+	var porte_kg := Semis.BALLONS * 4.0 / 3.0 * PI * 5.54 * 5.54 * 6.875 * 1.115
+	var poids_kg := PI * 12.0 * 12.0 * 30.0
 	print("       jardin : %.0f kg portés, %.0f kg à porter" % [porte_kg, poids_kg])
-	return absf(porte_kg - 54527.0) < 100.0 and poids_kg < porte_kg
+	return absf(porte_kg - 13797.0) < 100.0 and poids_kg < porte_kg

@@ -137,7 +137,7 @@ func _physics_process(delta: float) -> void:
 	if eau_m > 0.3:
 		vitesse_m_s = minf(vitesse_m_s, lerpf(VITESSE_M_S, NAGE_M_S, clampf(eau_m / FLOTTE_M, 0.0, 1.0)))
 	marche = global_basis * marche.normalized() * vitesse_m_s
-	velocity = marche + velocity.project(up_direction) + get_gravity() * delta
+	velocity = marche + velocity.project(up_direction) + planete.gravite_en(global_position) * delta
 	if eau_m > FLOTTE_M - 0.1:
 		# Il flotte : le corps remonte jusqu'à ce que la tête dépasse, et l'eau l'emporte.
 		velocity = marche + up_direction * clampf(3.0 * (eau_m - FLOTTE_M), -1.0, 1.5) + jeu.pousser_nageur()
@@ -199,11 +199,9 @@ func _s_orienter(delta: float) -> void:
 	_camera.rotation.x = clampf(asin(clampf(regard.dot(global_basis.y), -1.0, 1.0)), -1.5, 1.5)
 
 
-## Garde les pieds vers le bas, sans changer la direction du regard. Sans gravité, rien ne tourne.
+## Garde les pieds vers le bas, sans changer la direction du regard.
 func _se_redresser() -> void:
-	var gravite := get_gravity()
-	if gravite.is_zero_approx():
-		return
+	var gravite: Vector3 = planete.gravite_en(global_position)
 	up_direction = -gravite.normalized()
 	var debout := Basis(Quaternion(global_basis.y.normalized(), up_direction)) * global_basis
 	global_basis = debout.orthonormalized()

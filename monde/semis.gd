@@ -26,7 +26,7 @@ const SEMIS := {
 			["prairie_buisson", 12.0, 0.6, 1.3, 0.8, 0.1, true], ["rocher_a", 1.6, 0.6, 1.5, 0.7, 0.5, false],
 			["rocher_b", 2.5, 0.5, 1.2, 0.7, 0.2, false], ["rocher_c", 0.5, 0.8, 1.4, 0.85, 0.3, false]],
 	Archipel.FORET: [["foret_arbre_a", 62.0, 0.65, 1.35, 0.72, 0.4, false], ["foret_arbre_b", 42.0, 0.7, 1.3, 0.75, 0.3, false],
-			["foret_tronc", 0.5, 0.6, 1.1, 0.85, 0.4, false], ["champi_petit", 9.0, 0.5, 1.1, 0.7, 0.03, true],
+			["foret_tronc", 0.5, 0.6, 1.1, 0.85, 0.4, false], ["champi_petit", 2.0, 0.5, 1.1, 0.7, 0.03, true],
 			["foret_fougere", 190.0, 0.7, 1.7, 0.6, 0.03, false], ["rocher_a", 3.0, 0.6, 1.8, 0.6, 0.7, false],
 			["rocher_c", 1.5, 0.8, 1.5, 0.8, 0.4, false]],
 	Archipel.ROUGE: [["desert_bloc_a", 1.1, 0.7, 1.4, 0.9, 0.8, false], ["desert_bloc_b", 0.45, 0.8, 1.5, 0.9, 1.2, false],
@@ -34,7 +34,8 @@ const SEMIS := {
 			["desert_aiguille", 0.10, 0.7, 1.4, 0.93, 1.0, false], ["desert_arche", 0.12, 0.8, 1.6, 0.95, 0.8, false],
 			["forme_anneau", 0.014, 0.6, 1.15, 0.94, 0.0, false], ["forme_vague", 0.03, 0.6, 1.15, 0.94, 0.4, false],
 			["forme_pont", 0.016, 0.7, 1.1, 0.93, 0.0, false], ["desert_plante", 9.0, 0.5, 1.2, 0.9, 0.05, true], ["rocher_b", 3.5, 0.4, 1.2, 0.8, 0.2, false]],
-	Archipel.CIEL: [["ciel_ballon", 0.9, 0.45, 1.6, 0.9, 0.1, false], ["prairie_arbre_b", 5.0, 0.7, 1.2, 0.85, 0.1, true],
+	Archipel.CIEL: [["ciel_ballon", 0.3, 0.3, 0.7, 0.9, 0.1, false], ["prairie_arbre_a", 4.0, 0.7, 1.2, 0.85, 0.1, true],
+			["prairie_fleurs", 24.0, 0.7, 1.4, 0.8, 0.02, true], ["prairie_arbre_b", 5.0, 0.7, 1.2, 0.85, 0.1, true],
 			["prairie_buisson", 16.0, 0.6, 1.4, 0.8, 0.1, true], ["rocher_a", 1.3, 0.6, 1.5, 0.7, 0.5, false],
 			["foret_fougere", 26.0, 0.7, 1.6, 0.8, 0.03, true]],
 	Archipel.FEU: [["feu_aiguille", 3.4, 0.35, 1.5, 0.75, 0.6, false], ["feu_orgues", 0.5, 0.5, 1.3, 0.85, 1.0, false],
@@ -64,7 +65,7 @@ const SEMIS := {
 ## Teinte des roches claires selon le milieu, en couleurs d'écran.
 const ROCHES := {
 	PRAIRIE: Color(0.76, 0.71, 0.60), Archipel.FORET: Color(0.50, 0.56, 0.49), Archipel.ROUGE: Color(0.84, 0.47, 0.32),
-	Archipel.CIEL: Color(0.82, 0.77, 0.72), Archipel.FEU: Color(0.27, 0.25, 0.29), Archipel.GLACE: Color(0.60, 0.70, 0.78),
+	Archipel.CIEL: Color(0.74, 0.72, 0.62), Archipel.FEU: Color(0.27, 0.25, 0.29), Archipel.GLACE: Color(0.60, 0.70, 0.78),
 	PLAGE: Color(0.80, 0.67, 0.52), Archipel.CHAMPI: Color(0.48, 0.44, 0.55), Archipel.SEL: Color(0.94, 0.84, 0.84),
 	Archipel.SOURCES: Color(0.92, 0.77, 0.57), Archipel.MARAIS: Color(0.45, 0.42, 0.34), Archipel.CORAIL: Color(0.92, 0.72, 0.62),
 }
@@ -79,13 +80,12 @@ const EMPRISES := {"forme_anneau": 22.0, "forme_vague": 22.0, "forme_pont": 34.0
 const A_TEINDRE := ["rocher_a", "rocher_b", "rocher_c", "desert_bloc_a", "desert_bloc_b", "desert_bloc_c", "desert_arche",
 		"desert_champignon", "desert_aiguille", "feu_orgues", "feu_aiguille", "prairie_menhir", "forme_anneau", "forme_vague", "forme_pont"]
 
-## Un jardin suspendu pèse environ 45 t : un panier de racines creux, 450 m2 à 100 kg/m2.
-## Quatre plantes-ballons de 27 m de large, pleines d'hydrogène, en soulèvent 13 t chacune : 12 800 m3 x 1,05 kg.
+## Un jardin suspendu pèse environ 13,6 t : un tapis de racines et de mousse sèche, 452 m2 à 30 kg/m2.
+## Quatorze plantes-ballons de 11 m de large, pleines d'hydrogène, en soulèvent 985 kg chacune : 884 m3 x 1,115 kg.
 const JARDIN_RAYON_M := 11.0
-const BALLONS := 4
-const BALLON_ECHELLE := 2.4
+const BALLONS := 14
 const GRAND_JARDIN := 1.5  # fois plus large, donc 2,25 fois plus lourd : il lui faut plus de ballons
-const GRAND_BALLONS := 9
+const GRAND_BALLONS := 32
 
 
 class Cellule:
@@ -255,7 +255,7 @@ func _lieux(c: Cellule, hasard: RandomNumberGenerator) -> void:
 func _jardin(c: Cellule, t: Vector4) -> void:
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = hash([t, _relief.reglages.graine])
-	if hasard.randf() > 0.62 * _relief.reglages.etrange:
+	if hasard.randf() > 0.9 * minf(1.0, _relief.reglages.etrange):
 		return
 	var tour := Vector2(t.x, t.y)
 	var d0 := Relief.direction(tour.x, tour.y)
@@ -269,7 +269,7 @@ func _jardin(c: Cellule, t: Vector4) -> void:
 	# Une file de jardins, chacun plus haut que le précédent, et qui tourne un peu.
 	var ici := tour
 	for k in 4:
-		if k > 0 and hasard.randf() > 0.45 + 0.15 * _relief.reglages.etrange:
+		if k > 0 and hasard.randf() > 0.55 + 0.15 * _relief.reglages.etrange:
 			return
 		var grand := hasard.randf() < 0.35
 		var echelle := GRAND_JARDIN if grand else 1.0
@@ -285,10 +285,11 @@ func _jardin(c: Cellule, t: Vector4) -> void:
 		c.pieces.append(["ciel_jardin", Transform3D(base * echelle, _point(c, d, haut)), Color.WHITE, 0.0, Archipel.CIEL])
 		var ballons := GRAND_BALLONS if grand else BALLONS
 		for i in ballons:
-			var a := TAU * (i + 0.5) / ballons
-			var penche := Basis(base.x * sin(a) - base.z * cos(a), 0.34)
-			var hausse := 1.0 + 0.22 * (i % 2) if grand else 1.0  # un sur deux plus long, pour qu'ils tiennent côte à côte
-			c.pieces.append(["ciel_ballon", Transform3D(penche.orthonormalized() * base * BALLON_ECHELLE * hausse, _point(c, d, haut - 0.3) + base * Vector3(cos(a), 0.0, sin(a)) * (rayon - 2.0)),
+			# En grappes autour du bord. Plus un ballon est droit, plus sa tige est longue : ils ne se touchent pas.
+			var a := 2.39996 * i
+			var droit := (i + 0.5) / ballons
+			var penche := Basis(base.x * sin(a) - base.z * cos(a), lerpf(1.05, 0.12, droit))
+			c.pieces.append(["ciel_ballon", Transform3D(penche.orthonormalized() * base, _point(c, d, haut - 0.3) + base * Vector3(cos(a), 0.0, sin(a)) * (rayon - 2.0)),
 					Color.WHITE, 0.0, Archipel.CIEL])
 		for i in (9 if grand else 4):
 			var a := hasard.randf_range(0.0, TAU)

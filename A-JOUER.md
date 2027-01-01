@@ -28,6 +28,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 « Nouvelle partie » ouvre les réglages du monde : une graine (un nombre ou un mot) et cinq curseurs, relief, densité, taille des biomes, étrangeté, danger. La même graine avec les mêmes curseurs redonne le même monde.
 
 - Onze milieux : prairie, forêt géante, désert rouge à canyons, jardins suspendus, champs de lave, glaciers, forêt de champignons, désert de sel, sources chaudes en terrasses, marais, corail sec. Ils s'emboîtent : les sources entourent la lave, le sel est au creux du désert. Des chaînes de collines et de falaises enferment des plaines. Un échantillon est sur l'île de départ, les grandes étendues sont sur les terres voisines et le reste de la planète.
+- Trois autres planètes, visibles au nord-ouest dans le ciel de l'atelier : feu (1 800 km, mers de lave, volcans avec leur lac), toxique (3 000 km, brume, marais acides, champignons géants) et glace (1 000 km, petite, gravité six fois plus faible, montagnes de plusieurs kilomètres). On y va avec F4, en visant la planète et en gardant W ; Maj va cinq fois plus vite. Sans Maj, compter une minute environ. La vitesse baisse toute seule à l'approche, puis F4 pour se poser. La partie se sauvegarde aussi là-bas, et H ramène à l'atelier. Chacune a sa taille, sa gravité et son relief réglables dans `monde/reglages.gd` (le menu de cette branche ne montre pas encore ces curseurs).
 - Trois étages : des grottes à filon de cuivre dans les parois, le sol, et des jardins portés par des plantes-ballons, reliés aux tours par des ponts.
 - Les rivières suivent la pente jusqu'à la mer. Elles se passent à gué, et le seau s'y remplit.
 - Espace : sauter. Le chapeau d'un champignon fait rebondir, un peu moins haut à chaque fois.
@@ -69,6 +70,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 ## Défauts connus
 
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
+- Les planètes ne bougent pas et n'attirent qu'une à la fois. Leur air, leur acide et leur froid sont sans danger. On n'y va qu'avec le vol de test, pas encore avec une machine.
 - Les rivières n'entraînent ni le joueur ni les objets : leur courant ne se voit qu'à la surface. Créer un monde prend environ cinq secondes.
 - Dans de rares mondes, la rampe d'une tour est trop étroite pour monter (une tour sur douze mondes essayés).
 - Les arbres du décor ne se coupent pas, seulement ceux près de l'atelier et de la plage.

@@ -58,8 +58,8 @@ vec3 teinte_sol(vec4 m, vec4 m2, float corail, float glace, float altitude_m, ve
 	vec3 foret = mix(ecran(0.18, 0.34, 0.22), ecran(0.33, 0.47, 0.24), smoothstep(0.42, 0.6, moyen));
 	vec3 rouge = mix(ecran(0.86, 0.59, 0.41), ecran(0.77, 0.47, 0.35), smoothstep(0.36, 0.64, moyen));
 	rouge = mix(rouge, ecran(0.93, 0.73, 0.50), 0.7 * smoothstep(0.54, 0.66, grand));
-	vec3 ciel = mix(ecran(0.38, 0.62, 0.52), ecran(0.55, 0.73, 0.56), smoothstep(0.42, 0.56, moyen));
-	ciel = mix(ciel, ecran(0.76, 0.54, 0.66), 0.8 * smoothstep(0.54, 0.62, grand));
+	vec3 ciel = mix(ecran(0.38, 0.55, 0.29), ecran(0.58, 0.70, 0.38), smoothstep(0.38, 0.60, moyen));
+	ciel = mix(ciel, ecran(0.72, 0.76, 0.46), 0.6 * smoothstep(0.52, 0.66, grand));
 	vec3 feu = mix(ecran(0.26, 0.24, 0.27), ecran(0.35, 0.31, 0.32), smoothstep(0.38, 0.64, moyen));
 	feu = mix(feu, ecran(0.52, 0.45, 0.30), 0.5 * smoothstep(0.58, 0.72, grand));
 	vec3 champi = mix(ecran(0.24, 0.37, 0.40), ecran(0.43, 0.34, 0.50), smoothstep(0.40, 0.60, moyen));
