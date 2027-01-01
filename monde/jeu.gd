@@ -161,7 +161,8 @@ func pieds_m() -> float:
 func immersion_m() -> float:
 	var pieds := joueur.global_position - joueur.up_direction * pieds_m()
 	var m := mine.immersion_m(mine.global_transform.affine_inverse() * pieds)
-	return maxf(m, -reperer(pieds).z)
+	var ici := reperer(pieds)
+	return maxf(maxf(m, -ici.z), planete.relief.rivieres.surface_m(ici.x, ici.y) - ici.z)
 
 
 ## Vitesse de l'eau à cet endroit : elle ramène toujours vers une terre où on peut monter.
@@ -558,6 +559,10 @@ func _lacher_ici(vise := {}) -> void:
 		ici = reperer(joueur.global_position - joueur.global_basis.z * 0.9 + joueur.up_direction * 0.2)
 		var dessous := _toucher(point(ici.x, ici.y, ici.z), -joueur.up_direction * 3.0)
 		ici.z = reperer(dessous.position).z if dessous else sol_m(ici.x, ici.y)
+	if porte.quoi == "seau" and porte.eau_kg < SEAU_EAU_KG and planete.relief.rivieres.ecart_m(ici.x, ici.y) < 0.3:
+		porte.eau_kg = SEAU_EAU_KG  # puisé dans la rivière
+		evenement.emit("pose")
+		return
 	var d := depot_pres(ici.x, ici.y, DEPOT_RAYON_M)
 	if ici.z < -1.0:
 		# Au large, la mer le rapporte sur la plage : rien ne se perd.

@@ -9,7 +9,7 @@ extends RefCounted
 const Reglages := preload("res://monde/reglages.gd")
 
 ## Parts d'un lieu, de 0 à 1. Ce qui manque pour faire 1 est de la prairie.
-enum { FORET, ROUGE, CIEL, FEU, GLACE, NB }
+enum { FORET, ROUGE, CIEL, FEU, GLACE, CHAMPI, SEL, SOURCES, MARAIS, CORAIL, NB }
 
 const RAYON_M := 30000.0  # au-delà, le reste de la planète revient peu à peu
 const RACCORD_M := 48000.0
@@ -50,6 +50,74 @@ const CHEMIN_LARGE_M := 4.0  # demi-largeur plate
 const CHEMIN_BORD_M := 24.0  # au-delà, le relief n'est plus touché
 const MAILLE_M := 50.0
 
+const ANNEAU_M := 210.0  # demi-épaisseur des sources chaudes autour d'un champ de lave
+
+## Ce qui s'installe au cœur d'un autre milieu, ou à sa porte : [milieu, demi-largeur, longueur] en parts de la terre.
+const VOISINS := {
+	ROUGE: [[SEL, 0.16, 0.9], [SEL, 0.08, 0.5], [CORAIL, 0.09, 0.9], [FORET, 0.05, 0.9], [FEU, 0.05, 0.7]],
+	GLACE: [[FEU, 0.05, 1.0], [SOURCES, 0.11, 0.5], [FORET, 0.10, 0.7], [CIEL, 0.11, 0.5]],
+	FORET: [[CHAMPI, 0.17, 0.9], [MARAIS, 0.16, 0.6], [CIEL, 0.14, 0.6], [ROUGE, 0.08, 1.0]],
+	CIEL: [[MARAIS, 0.15, 0.7], [CHAMPI, 0.13, 0.9], [CORAIL, 0.15, 0.8], [FORET, 0.10, 1.1]],
+	FEU: [[ROUGE, 0.12, 0.9], [CORAIL, 0.10, 0.8], [GLACE, 0.09, 0.5]],
+}
+
+
+## Un milieu n'est pas un rond : c'est une ligne courbe avec une épaisseur, ou un anneau autour d'une ligne.
+class Zone:
+	var milieu := 0
+	var ou := Vector2.ZERO
+	var rayon := 0.0  ## Demi-largeur.
+	var poids_m := 0.0  ## Avance sur ses voisins : ce qui est emboîté doit gagner sur ce qui l'entoure.
+	var anneau_m := 0.0  ## Pour un anneau : sa distance à la ligne.
+	var points := PackedVector2Array()
+	var portee_m := 0.0
+	var coeur := Vector2.ZERO  ## Où mène son sentier.
+
+	func _init(p_milieu: int, p_ou: Vector2, p_rayon: float, p_poids_m := 0.0) -> void:
+		milieu = p_milieu
+		ou = p_ou
+		rayon = p_rayon
+		poids_m = p_poids_m
+
+	## Une ligne courbe qui passe par ou, de chaque côté.
+	func allonger(cap: float, long_m: float, courbe: float) -> void:
+		var avant := PackedVector2Array()
+		var arriere := PackedVector2Array()
+		var a := ou
+		var b := ou
+		for i in 2:
+			a += Vector2.from_angle(cap + courbe * (i + 0.5)) * long_m / 4.0
+			b -= Vector2.from_angle(cap - courbe * (i + 0.5)) * long_m / 4.0
+			avant.append(a)
+			arriere.append(b)
+		points = PackedVector2Array([arriere[1], arriere[0], ou, avant[0], avant[1]])
+		_mesurer()
+
+	func _mesurer() -> void:
+		portee_m = 0.0
+		for p in points:
+			portee_m = maxf(portee_m, p.distance_to(ou))
+		portee_m += rayon + anneau_m + poids_m + 950.0
+
+	## Combien on est à l'intérieur, en mètres. Négatif dehors.
+	func dedans_m(est: float, nord: float) -> float:
+		var ex := est - ou.x
+		var ey := nord - ou.y
+		if ex * ex + ey * ey > portee_m * portee_m:
+			return -1e4
+		var mini := INF
+		for i in points.size() - 1:
+			var ax := points[i].x
+			var ay := points[i].y
+			var ux := points[i + 1].x - ax
+			var uy := points[i + 1].y - ay
+			var t := clampf(((est - ax) * ux + (nord - ay) * uy) / (ux * ux + uy * uy), 0.0, 1.0)
+			var dx := est - ax - t * ux
+			var dy := nord - ay - t * uy
+			mini = minf(mini, dx * dx + dy * dy)
+		return rayon + poids_m - absf(sqrt(mini) - anneau_m)
+
+
 var sommet := Vector2.ZERO
 var plage_azimut := 0.0
 var lagon_azimut := 0.0
@@ -60,16 +128,20 @@ var phare := Vector2.ZERO  ## Le rocher de la lumière : une bosse où un bateau
 var ile2 := Vector2.ZERO
 var pitons: Array[Vector4] = []  ## est, nord, hauteur, rayon
 var lacs: Array[Vector2] = []
-var regions: Array[Dictionary] = []  ## Sur l'île : {milieu, ou, rayon}
-var terres: Array[Dictionary] = []  ## Au large : {milieu, ou, rayon, haut, falaise, phase}
+var regions: Array[Zone] = []  ## Sur l'île, les grands milieux, chacun avec son sentier.
+var zones: Array[Zone] = []  ## Sur l'île, tous, avec ceux qui sont emboîtés.
+var terres: Array[Dictionary] = []  ## Au large : {milieu, ou, rayon, haut, falaise, phase, zones}
 
 ## Du sommet à l'atelier : est, nord, altitude.
 var chemin := PackedVector3Array()
 ## Tous les chemins, celui du sommet en premier.
 var traces: Array[PackedVector3Array] = []
 
+var _eau_en: Callable  ## Altitude de l'eau d'une rivière à cet endroit, ou -INF.
 var _caps: Array[Vector3] = []  ## Avancées et criques de la côte : longueur, azimut, largeur.
 var _sentiers: Array[PackedVector2Array] = []
+var _fin_sommet := 0  ## Les premiers segments sont ceux du chemin du sommet.
+var _prevus: Array[PackedVector2Array] = []
 
 var _segments: Dictionary[Vector2i, PackedInt32Array] = {}  ## Bouts de chemin proches de chaque maille.
 var _points := PackedVector3Array()  ## Tous les chemins bout à bout.
@@ -100,31 +172,105 @@ static func vers(azimut: float) -> Vector2:
 	return Vector2(sin(azimut), cos(azimut))
 
 
-## Quatre ou cinq milieux autour de la plaine, jamais devant la plage.
+## De grands milieux de tailles très inégales autour de la plaine, puis d'autres emboîtés dedans.
+## Jamais devant la plage.
 func _tirer_regions(hasard: RandomNumberGenerator, reglages: Reglages) -> void:
 	var milieux := [FORET, ROUGE, CIEL]
 	if reglages.hostile > 0.2:
 		milieux.append(FEU)
-	while milieux.size() < 4 or (milieux.size() < 5 and hasard.randf() < 0.5):
-		milieux.append([FORET, ROUGE, CIEL][hasard.randi_range(0, 2)])
+	var rares := [CHAMPI, CORAIL, FORET, CIEL]
+	_melanger(rares, hasard)
+	milieux.append(rares[0])
+	if hasard.randf() < 0.5:
+		milieux.append(rares[1])
 	_melanger(milieux, hasard)
+	var parts: Array[float] = []
+	var somme := 0.0
 	for i in milieux.size():
-		var azimut := plage_azimut + 0.75 + (TAU - 1.5) * (i + hasard.randf_range(0.35, 0.65)) / milieux.size()
-		var rayon := hasard.randf_range(1080.0, 1320.0) * reglages.milieux * sqrt(4.0 / milieux.size())
-		var ou := vers(azimut) * hasard.randf_range(1750.0, 2050.0)
-		regions.append({"milieu": milieux[i], "ou": ou, "rayon": rayon})
-		if milieux[i] == FORET and ou.distance_to(sommet) > 1100.0:
-			lacs.append(ou)
-		# Un sentier mène au cœur de chaque milieu. Il contourne la montagne.
-		var passages := PackedVector2Array([vers(azimut) * 30.0, vers(azimut) * 260.0])
-		var devant := wrapf(azimut - sommet_azimut(), -PI, PI)
-		if absf(devant) < 0.8:
-			passages.append(vers(sommet_azimut() + 0.95 * (1.0 if devant >= 0.0 else -1.0)) * 1350.0)
-		else:
-			for k in [0.33, 0.66]:
-				passages.append(vers(azimut) * ou.length() * k + vers(azimut + PI / 2.0) * hasard.randf_range(-170.0, 170.0))
-		passages.append(ou - vers(azimut) * 0.25 * rayon)
-		_sentiers.append(passages)
+		parts.append(hasard.randf_range(0.55, 1.5))
+		somme += parts[i]
+	var azimut := plage_azimut + 0.72
+	for i in milieux.size():
+		var angle := (TAU - 1.44) * parts[i] / somme
+		azimut += 0.5 * angle
+		var r := hasard.randf_range(1650.0, 2150.0)
+		if absf(wrapf(azimut - sommet_azimut(), -PI, PI)) < 0.5:
+			r = 2450.0  # derrière la montagne, pas dessus
+		var rayon := clampf(0.42 * angle * r, 330.0, 820.0) * reglages.milieux
+		var z := Zone.new(milieux[i], vers(azimut) * r, rayon)
+		# Une langue vers le large, une bande le long de la côte, ou n'importe quoi entre les deux.
+		z.allonger(PI / 2.0 - azimut + hasard.randf_range(-1.3, 1.3), hasard.randf_range(1.1, 2.6) * rayon + 500.0, hasard.randf_range(-0.9, 0.9))
+		regions.append(z)
+		zones.append(z)
+		z.coeur = z.ou - vers(azimut) * 0.25 * z.rayon
+		if z.milieu == FORET and z.ou.distance_to(sommet) > 1100.0:
+			lacs.append(z.ou)
+			z.coeur = z.ou - vers(azimut) * 2.5 * LAC_M
+		_sentier_vers(z, azimut, hasard)
+		azimut += 0.5 * angle
+	_emboiter(hasard, reglages)
+
+
+## Un sentier mène au cœur d'un milieu. Il contourne la montagne.
+func _sentier_vers(z: Zone, azimut: float, hasard: RandomNumberGenerator) -> void:
+	var passages := PackedVector2Array([vers(azimut) * 30.0, vers(azimut) * 260.0])
+	var devant := wrapf(azimut - sommet_azimut(), -PI, PI)
+	if absf(devant) < 0.8:
+		passages.append(vers(sommet_azimut() + 0.95 * (1.0 if devant >= 0.0 else -1.0)) * 1350.0)
+	else:
+		for k in [0.33, 0.66]:
+			passages.append(vers(azimut) * z.ou.length() * k + vers(azimut + PI / 2.0) * hasard.randf_range(-170.0, 170.0))
+	passages.append(z.coeur)
+	_sentiers.append(passages)
+
+
+## Des sources autour de la lave, du sel au fond du désert, des champignons sous la forêt, du corail sur
+## la côte, un marais dans un creux. Un passage relie chacun au grand milieu d'à côté.
+func _emboiter(hasard: RandomNumberGenerator, reglages: Reglages) -> void:
+	var k := reglages.milieux
+	for z in regions.duplicate():
+		var azimut := atan2(z.ou.x, z.ou.y)
+		var cap := PI / 2.0 - azimut
+		var n: Zone = null
+		match z.milieu:
+			FEU:
+				n = Zone.new(SOURCES, z.ou, ANNEAU_M * k, 30.0)
+				n.anneau_m = z.rayon + 0.6 * ANNEAU_M * k
+				n.points = z.points
+				n._mesurer()
+				zones.append(n)
+				continue
+			ROUGE:
+				n = Zone.new(SEL, z.ou + Vector2.from_angle(hasard.randf_range(0.0, TAU)) * 0.55 * z.rayon, 0.38 * z.rayon, 0.75 * z.rayon)
+			FORET:
+				n = Zone.new(CHAMPI, z.ou + vers(azimut + PI / 2.0) * z.rayon * (1.0 if hasard.randf() < 0.5 else -1.0), 0.36 * z.rayon, 0.6 * z.rayon)
+			CIEL:
+				n = Zone.new(CORAIL, vers(azimut + hasard.randf_range(-0.2, 0.2)) * 2750.0, 200.0 * k, 260.0 * k)
+				cap += PI / 2.0
+		if n and n.ou.distance_to(sommet) > 800.0:
+			n.allonger(cap + hasard.randf_range(-0.7, 0.7), hasard.randf_range(3.0, 6.0) * n.rayon, hasard.randf_range(-1.1, 1.1))
+			zones.append(n)
+			_sentiers.append(PackedVector2Array([z.coeur, 0.5 * (z.ou + n.ou) + vers(azimut) * 60.0, n.ou]))
+	# Le marais prend la place la plus loin de la montagne, à cheval sur deux milieux.
+	var mieux := 0.0
+	var creux := Vector2.ZERO
+	for i in 24:
+		var azimut := plage_azimut + 0.85 + (TAU - 1.7) * i / 23.0
+		var ou := vers(azimut) * 1950.0
+		var libre := ou.distance_to(sommet)
+		for z in regions:
+			if z.milieu == FEU:
+				libre = minf(libre, ou.distance_to(z.ou))
+		for lac in lacs:
+			libre = minf(libre, 600.0 + ou.distance_to(lac))
+		if libre > mieux:
+			mieux = libre
+			creux = ou
+	var marais := Zone.new(MARAIS, creux, 190.0 * k, 420.0 * k)
+	marais.allonger(hasard.randf_range(0.0, TAU), hasard.randf_range(700.0, 1100.0) * k, hasard.randf_range(-1.2, 1.2))
+	marais.coeur = creux
+	zones.append(marais)
+	_sentier_vers(marais, atan2(creux.x, creux.y), hasard)
 
 
 ## Au large, une terre de chaque milieu : elles se partagent l'horizon sans se toucher.
@@ -148,8 +294,31 @@ func _tirer_terres(hasard: RandomNumberGenerator, reglages: Reglages, ile2_azimu
 	for t: Dictionary in tirees:
 		azimut += t.demi
 		terres.append({"milieu": t.milieu, "ou": vers(azimut) * t.loin, "rayon": t.rayon, "haut": t.haut,
-				"falaise": t.falaise, "phase": hasard.randf_range(0.0, TAU)})
+				"falaise": t.falaise, "phase": hasard.randf_range(0.0, TAU), "zones": _zones_de(t.milieu, vers(azimut) * t.loin, t.rayon, hasard, reglages)})
 		azimut += t.demi + libre
+
+
+## Sur une terre du large, les voisins serpentent autour de son centre sans jamais le couvrir.
+func _zones_de(milieu: int, ou: Vector2, rayon: float, hasard: RandomNumberGenerator, reglages: Reglages) -> Array[Zone]:
+	var liste: Array[Zone] = []
+	var phase := hasard.randf_range(0.0, TAU)
+	var voisins: Array = VOISINS[milieu]
+	for i in voisins.size():
+		var v: Array = voisins[i]
+		if v[0] == FEU and reglages.hostile <= 0.2:
+			continue
+		var a := phase + TAU * (i + hasard.randf_range(-0.25, 0.25)) / voisins.size()
+		var loin := rayon * (0.66 if milieu == FEU else hasard.randf_range(0.42, 0.72))
+		var z := Zone.new(v[0], ou + Vector2.from_angle(a) * loin, v[1] * rayon * reglages.milieux, 0.0)
+		z.allonger(a + hasard.randf_range(0.5, 2.6), v[2] * rayon, hasard.randf_range(-1.1, 1.1))
+		liste.append(z)
+		if z.milieu == FEU:
+			var s := Zone.new(SOURCES, z.ou, 0.45 * z.rayon + 60.0, 0.0)
+			s.anneau_m = z.rayon + 60.0
+			s.points = z.points
+			s._mesurer()
+			liste.append(s)
+	return liste
 
 
 func sommet_azimut() -> float:
@@ -248,7 +417,7 @@ func _ile_m(est: float, nord: float, r: float, grain: float, large: float) -> fl
 		sable = lerpf(ouvert, ferme, lagon)
 	var sol := lerpf(falaise, sable, plage) + montagne_m(est, nord, grain) * smoothstep(0.0, 220.0, d)
 	for lac in lacs:
-		var vers_lac := Vector2(est, nord).distance_to(lac) + 0.8 * grain
+		var vers_lac := Vector2(est, nord).distance_to(lac) + 0.8 * grain + 0.2 * large
 		if vers_lac < 2.2 * LAC_M:
 			sol = lerpf(-9.0, sol, smoothstep(0.55 * LAC_M, 2.2 * LAC_M, vers_lac))
 	return sol
@@ -292,6 +461,10 @@ func tailler_m(est: float, nord: float, altitude: float) -> float:
 	var proche := INF
 	var somme := 0.0
 	var poids := 0.0
+	# Le chemin du sommet passe après les autres : un sentier qui le croise ne le déforme pas.
+	var sommet_proche := INF
+	var sommet_somme := 0.0
+	var sommet_poids := 0.0
 	for i in _segments[maille]:
 		var a := _points[i]
 		var b := _points[i + 1]
@@ -304,12 +477,19 @@ func tailler_m(est: float, nord: float, altitude: float) -> float:
 		if ecart < CHEMIN_BORD_M:
 			# Moyenne et non plus proche : sinon le sol sauterait entre deux lacets.
 			var p := pow((1.0 - ecart / CHEMIN_BORD_M), 2.0) / (ecart * ecart + 1.0)
-			somme += p * lerpf(a.z, b.z, t)
-			poids += p
-			proche = minf(proche, ecart)
-	if poids <= 0.0:
-		return altitude
-	return lerpf(somme / poids, altitude, smoothstep(CHEMIN_LARGE_M, CHEMIN_BORD_M, proche))
+			if i < _fin_sommet:
+				sommet_somme += p * lerpf(a.z, b.z, t)
+				sommet_poids += p
+				sommet_proche = minf(sommet_proche, ecart)
+			else:
+				somme += p * lerpf(a.z, b.z, t)
+				poids += p
+				proche = minf(proche, ecart)
+	if poids > 0.0:
+		altitude = lerpf(somme / poids, altitude, smoothstep(CHEMIN_LARGE_M, CHEMIN_BORD_M, proche))
+	if sommet_poids > 0.0:
+		altitude = lerpf(sommet_somme / sommet_poids, altitude, smoothstep(CHEMIN_LARGE_M, CHEMIN_BORD_M, sommet_proche))
+	return altitude
 
 
 ## Distance au chemin le plus proche, ou une trentaine de mètres s'il est loin.
@@ -324,14 +504,23 @@ func ecart_chemin_m(ou: Vector2) -> float:
 
 ## Le chemin descend du sommet à pente constante, en lacets sur la face qu'on voit de l'atelier.
 ## altitude_en : altitude du sol sans chemin, pour un point (est, nord).
-func tracer_chemins(altitude_en: Callable) -> void:
+func tracer_chemins(altitude_en: Callable, eau_en: Callable) -> void:
+	_eau_en = eau_en
 	var p := sommet
 	var vers_bas := sommet_azimut() + PI
 	var cap := vers(vers_bas)
 	var sens := 1.0
 	var points := PackedVector2Array([p])
+	var plus_bas := INF
+	var depuis := 0
+	var tourne := 0.0
+	var tout_droit := 0
 	for i in 2000:
 		var h: float = altitude_en.call(p.x, p.y)
+		depuis += 1
+		if h < plus_bas - 0.5:
+			plus_bas = h
+			depuis = 0
 		if h < PLAINE_M + 14.0:
 			break
 		var descente := -Vector2(altitude_en.call(p.x + 15.0, p.y) - altitude_en.call(p.x - 15.0, p.y),
@@ -349,9 +538,20 @@ func tracer_chemins(altitude_en: Callable) -> void:
 		# Azimut croissant : on tourne vers la gauche en regardant vers le bas.
 		var travers := Vector2(descente.y, -descente.x) * sens
 		var voulu := descente * part + travers * sqrt(1.0 - part * part)
-		cap = cap.rotated(clampf(cap.angle_to(voulu), -1.2, 1.2))
+		# Enfermé dans un creux : il en sort tout droit vers l'atelier, en remontant le bord.
+		tout_droit -= 1
+		if depuis > 12 or tout_droit > 0:
+			voulu = -p.normalized()
+		var virage := clampf(cap.angle_to(voulu), -1.2, 1.2)
+		cap = cap.rotated(virage)
+		# Un lacet fait un demi-tour. Au-delà, il s'enroule sur lui-même.
+		tourne = 0.88 * tourne + virage
+		if absf(tourne) > 3.6:
+			tourne = 0.0
+			tout_droit = 14
 		p += cap * CHEMIN_PAS_M
 		points.append(p)
+	points = _sans_boucles(points)
 	# Dans la plaine, jusqu'à côté de l'atelier.
 	var bas := p
 	var arrivee := vers(sommet_azimut() + 0.3) * 30.0
@@ -361,11 +561,67 @@ func tracer_chemins(altitude_en: Callable) -> void:
 		var t := float(i) / nb
 		points.append(bas.lerp(arrivee, t) + cote * 45.0 * sin(TAU * t) * sin(PI * t))
 	chemin = _inscrire(points, altitude_en)
+	_fin_sommet = _points.size()
 	for passages in _sentiers:
 		_inscrire(_courbe(passages), altitude_en)
 	var droite := rivage.orthogonal()
 	_inscrire(_courbe([rivage * 24.0, rivage * 420.0 + droite * 130.0, rivage * 950.0 - droite * 170.0,
 			rivage * 1550.0 + droite * 120.0, rivage * 2100.0 - droite * 60.0, cale - rivage * 45.0]), altitude_en)
+
+
+## Coupe les petites boucles, là où la descente a tourné dans un creux.
+static func _sans_boucles(points: PackedVector2Array) -> PackedVector2Array:
+	var nets := PackedVector2Array()
+	var i := 0
+	while i < points.size():
+		nets.append(points[i])
+		var suivant := i + 1
+		for j in range(i + 4, mini(i + 40, points.size())):
+			if points[j].distance_to(points[i]) < 11.0:
+				suivant = j
+		i = suivant
+	return nets
+
+
+## Un sentier du chemin le plus proche jusqu'à ce lieu, à l'altitude donnée. Faux si le terrain ne s'y prête pas :
+## trop raide, une tour ou un ravin en travers, ou un des lieux à éviter dessous.
+func relier(ou: Vector2, altitude: float, altitude_en: Callable, eviter: PackedVector2Array) -> bool:
+	var depart := Vector3.ZERO
+	var mieux := INF
+	for trace in traces:
+		for p in trace:
+			var e := ou.distance_to(Vector2(p.x, p.y))
+			if e < mieux:
+				mieux = e
+				depart = p
+	if mieux < 10.0:
+		return true
+	if absf(depart.z - altitude) > 0.3 * mieux:
+		return false
+	var d := Vector2(depart.x, depart.y)
+	var travers := (ou - d).orthogonal() * 0.08
+	var points := _courbe([d, d.lerp(ou, 0.35) + travers, d.lerp(ou, 0.7) - travers, ou])
+	for i in range(0, points.size(), 2):
+		var droite := lerpf(depart.z, altitude, float(i) / points.size())
+		if absf(altitude_en.call(points[i].x, points[i].y) - droite) > 14.0:
+			return false
+	for q in eviter:
+		if q.distance_to(Geometry2D.get_closest_point_to_segment(q, d, ou)) < 45.0:
+			return false
+	_inscrire(points, altitude_en, altitude)
+	return true
+
+
+## Distance au sentier prévu le plus proche, avant que les chemins ne soient tracés.
+func ecart_sentier_m(ou: Vector2) -> float:
+	if _prevus.is_empty():
+		for passages in _sentiers:
+			_prevus.append(_courbe(passages))
+	var mieux := INF
+	for ligne in _prevus:
+		for p in ligne:
+			mieux = minf(mieux, p.distance_to(ou))
+	return mieux
 
 
 ## Où la plage rencontre l'eau. À appeler avant tout le reste : la cale en dépend.
@@ -390,26 +646,46 @@ func _courbe(passages: PackedVector2Array) -> PackedVector2Array:
 
 
 ## Pose un chemin sur le sol, adoucit ses pentes et le range par mailles.
-func _inscrire(points: PackedVector2Array, altitude_en: Callable) -> PackedVector3Array:
+func _inscrire(points: PackedVector2Array, altitude_en: Callable, arrivee_m := NAN) -> PackedVector3Array:
 	var hauteurs := PackedFloat64Array()
+	# Là où un autre chemin passe déjà, le nouveau prend son niveau et n'y touche plus.
+	var fixes := PackedByteArray()
 	for q in points:
-		hauteurs.append(altitude_en.call(q.x, q.y))
+		fixes.append(int(ecart_chemin_m(q) < CHEMIN_LARGE_M))
+		hauteurs.append(maxf(0.9, tailler_m(q.x, q.y, altitude_en.call(q.x, q.y))))  # croise les autres chemins à leur niveau, et fait une digue dans les marais
+	if is_finite(arrivee_m):
+		hauteurs[-1] = arrivee_m
+		fixes[-1] = 1
 	var lisses := PackedFloat64Array()
 	for i in points.size():
 		var moyenne := 0.0
 		var n := mini(12, mini(i, points.size() - 1 - i))
 		for k in range(-n, n + 1):
 			moyenne += hauteurs[i + k]
-		lisses.append(moyenne / (2 * n + 1))
+		lisses.append(hauteurs[i] if fixes[i] else moyenne / (2 * n + 1))
 	# Là où ça reste trop raide, dans les lacets : le haut baisse et le bas monte d'autant.
 	for passe in 300:
 		for i in points.size() - 1:
 			var permis := CHEMIN_PENTE_MAX * points[i].distance_to(points[i + 1])
 			var trop := absf(lisses[i] - lisses[i + 1]) - permis
 			if trop > 0.0:
-				var part := 0.5 * trop * signf(lisses[i] - lisses[i + 1])
-				lisses[i] -= part
-				lisses[i + 1] += part
+				var part := trop * signf(lisses[i] - lisses[i + 1])
+				if fixes[i] and fixes[i + 1]:
+					continue
+				var haut := 0.0 if fixes[i] else (1.0 if fixes[i + 1] else 0.5)
+				lisses[i] -= haut * part
+				lisses[i + 1] += (1.0 - haut) * part
+	# Un gué à chaque rivière : le chemin y plonge de trente centimètres, et s'abaisse de part et d'autre.
+	for i in points.size():
+		var eau: float = _eau_en.call(points[i].x, points[i].y)
+		if eau > -1.0 and not fixes[i]:
+			lisses[i] = eau - 0.3
+	for i in range(1, points.size()):
+		if not fixes[i]:
+			lisses[i] = minf(lisses[i], lisses[i - 1] + CHEMIN_PENTE_MAX * points[i].distance_to(points[i - 1]))
+	for i in range(points.size() - 2, -1, -1):
+		if not fixes[i]:
+			lisses[i] = minf(lisses[i], lisses[i + 1] + CHEMIN_PENTE_MAX * points[i].distance_to(points[i + 1]))
 	var trace := PackedVector3Array()
 	for i in points.size():
 		trace.append(Vector3(points[i].x, points[i].y, lisses[i]))

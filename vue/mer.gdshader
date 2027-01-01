@@ -1,5 +1,5 @@
 shader_type spatial;
-// La mer en bandes, du bleu profond au turquoise, et son écume. UV.x : altitude du fond.
+// La mer en bandes, du bleu profond au turquoise, et son écume. UV : altitude du fond, part de marais.
 // Décor : pas de houle simulée.
 
 #include "res://vue/peinture.gdshaderinc"
@@ -14,6 +14,8 @@ void fragment() {
 	vec3 couleur = mix(ecran(0.42, 0.85, 0.80), ecran(0.24, 0.64, 0.73), smoothstep(1.8, 4.5, fond_m));
 	couleur = mix(couleur, ecran(0.15, 0.46, 0.63), smoothstep(8.0, 20.0, fond_m));
 	couleur = mix(couleur, ecran(0.05, 0.34, 0.62), smoothstep(45.0, 110.0, fond_m));
+	// Dans le marais, l'eau dort et la tourbe la teinte.
+	couleur = mix(couleur, mix(ecran(0.33, 0.42, 0.27), ecran(0.15, 0.27, 0.24), smoothstep(0.2, 1.3, fond_m)), UV.y);
 	float loin = length(VERTEX);
 	// Des vagues larges et calmes, qui se perdent au loin.
 	float vague = texture(bruit, v_plan / vec2(61.0, 23.0) + vec2(0.02, 0.012) * TIME).r;
@@ -21,7 +23,7 @@ void fragment() {
 	// Une ligne d'écume au bord, et une deuxième qui avance et recule.
 	float bord = -UV.x + 0.5 * ride + 0.18 * sin(0.7 * TIME + 5.0 * ride);
 	float ecume = smoothstep(0.42, 0.28, bord) + 0.6 * smoothstep(0.13, 0.05, abs(bord - 1.15 - 0.25 * sin(0.5 * TIME)));
-	couleur = mix(couleur, vec3(0.92, 0.97, 0.97), clamp(ecume, 0.0, 1.0) * smoothstep(2500.0, 800.0, loin));
+	couleur = mix(couleur, vec3(0.92, 0.97, 0.97), clamp(ecume, 0.0, 1.0) * (1.0 - UV.y) * smoothstep(2500.0, 800.0, loin));
 	ALBEDO = couleur;
 	ROUGHNESS = 0.45;
 	SPECULAR = 0.25;

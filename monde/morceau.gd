@@ -26,7 +26,9 @@ var sommets := PackedVector3Array()  ## Relatifs au centre. Le sol, puis la jupe
 var normales := PackedVector3Array()
 var altitudes := PackedVector2Array()  ## Altitude en x, part de glace en y, au format des coordonnées de texture.
 var milieux := PackedColorArray()  ## Parts de forêt, de désert rouge, de ciel et de feu.
-var laves := PackedVector2Array()  ## Part de lave en x.
+var milieux2 := PackedByteArray()  ## Champignons, sel, sources, marais : quatre octets par sommet.
+var laves := PackedVector2Array()  ## x : part de lave, ou d'eau de source si c'est négatif. y : part de corail.
+var fonds := PackedVector2Array()  ## Pour la mer : altitude du fond, part de marais.
 var mer := PackedVector3Array()  ## Le même carré au niveau zéro. Vide si tout est hors de l'eau.
 var normales_mer := PackedVector3Array()
 
@@ -69,6 +71,8 @@ func calculer(relief: Relief) -> void:
 	var h := PackedFloat64Array()
 	h.resize(large * large)
 	var plus_bas := INF
+	var connues: Array[Array] = []
+	connues.resize(large * large)
 	for j in large:
 		var v := vs[j]
 		for i in large:
@@ -76,16 +80,18 @@ func calculer(relief: Relief) -> void:
 			var x := n.x + u * a.x + v * b.x
 			var y := n.y + u * a.y + v * b.y
 			var z := n.z + u * a.z + v * b.z
+			var trouvees := []
 			var l := sqrt(x * x + y * y + z * z)
 			x /= l
 			y /= l
 			z /= l
-			var altitude := relief.altitude_m(x, y, z)
+			var altitude := relief.altitude_m(x, y, z, trouvees)
 			var r := Relief.RAYON_M + altitude
 			var k := j * large + i
 			points[k] = Vector3(x * r - cx, y * r - cy, z * r - cz)
 			hauts[k] = Vector3(x, y, z)
 			h[k] = altitude
+			connues[k] = trouvees
 			plus_bas = minf(plus_bas, altitude)
 			plus_haut_m = maxf(plus_haut_m, altitude)
 
@@ -95,10 +101,12 @@ func calculer(relief: Relief) -> void:
 	altitudes.resize(total)
 	milieux.resize(total)
 	laves.resize(total)
+	milieux2.resize(4 * total)
 	var baigne := plus_bas < 0.0
 	if baigne:
 		mer.resize(total)
 		normales_mer.resize(total)
+		fonds.resize(total)
 	for j in POINTS:
 		for i in POINTS:
 			var k := (j + 1) * large + i + 1
@@ -107,11 +115,17 @@ func calculer(relief: Relief) -> void:
 			normales[s] = (points[k + 1] - points[k - 1]).cross(points[k + large] - points[k - large]).normalized()
 			if h[k] > -3.0:
 				var d := hauts[k]
-				var parts := relief.milieux_en(d.x, d.y, d.z, h[k])
+				var parts := relief.milieux_en(d.x, d.y, d.z, h[k], connues[k])
 				altitudes[s] = Vector2(h[k], parts[Archipel.GLACE])
 				milieux[s] = Color(parts[Archipel.FORET], parts[Archipel.ROUGE], parts[Archipel.CIEL], parts[Archipel.FEU])
+				for i2 in 4:
+					milieux2[4 * s + i2] = int(255.0 * parts[Archipel.CHAMPI + i2])
+				var fondu := 0.0
 				if parts[Archipel.FEU] > 0.5:
-					laves[s] = Vector2(relief.lave(PackedFloat64Array([d.x, d.y, d.z]), h[k]), 0.0)
+					fondu = relief.lave(PackedFloat64Array([d.x, d.y, d.z]), h[k])
+				elif parts[Archipel.SOURCES] > 0.8:
+					fondu = -relief.bassin(PackedFloat64Array([d.x, d.y, d.z]), h[k])
+				laves[s] = Vector2(fondu, parts[Archipel.CORAIL])
 			else:
 				altitudes[s] = Vector2(h[k], 0.0)
 				milieux[s] = Color(0.0, 0.0, 0.0, 0.0)
@@ -120,11 +134,16 @@ func calculer(relief: Relief) -> void:
 				var haut := hauts[k]
 				mer[s] = points[k] - haut * h[k]
 				normales_mer[s] = haut
+				fonds[s] = Vector2(h[k], milieux2[4 * s + 3] / 255.0)
 	_ajouter_jupe(sommets, normales, hauts[large * milieu + milieu])
 	for c in 4 * POINTS:
 		altitudes[POINTS * POINTS + c] = altitudes[_bord(c)]
 		milieux[POINTS * POINTS + c] = milieux[_bord(c)]
 		laves[POINTS * POINTS + c] = laves[_bord(c)]
+		for i2 in 4:
+			milieux2[4 * (POINTS * POINTS + c) + i2] = milieux2[4 * _bord(c) + i2]
+		if baigne:
+			fonds[POINTS * POINTS + c] = fonds[_bord(c)]
 	if id.y >= NIVEAU_FIN - 2:
 		_percer(relief, hauts, h, large)
 	if baigne:

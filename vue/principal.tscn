@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://vue/panneau_dev.gd" id="panneau_dev"]
 [ext_resource type="Script" path="res://monde/decor.gd" id="decor"]
 [ext_resource type="Script" path="res://vue/decor.gd" id="vue_decor"]
+[ext_resource type="Script" path="res://vue/rivieres.gd" id="vue_rivieres"]
 
 [sub_resource type="FastNoiseLite" id="bruit_ciel"]
 frequency = 0.012
@@ -221,6 +222,11 @@ planete = NodePath("../Atelier/Planete")
 process_mode = 3
 script = ExtResource("vue_decor")
 decor = NodePath("../Decor")
+
+[node name="VueRivieres" type="Node3D" parent="." node_paths=PackedStringArray("planete")]
+process_mode = 3
+script = ExtResource("vue_rivieres")
+planete = NodePath("../Atelier/Planete")
 
 [node name="Eau" type="MeshInstance3D" parent="." node_paths=PackedStringArray("casserole")]
 material_override = SubResource("mat_eau")
