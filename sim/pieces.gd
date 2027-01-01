@@ -2,6 +2,7 @@ extends RefCounted
 ## Le catalogue des pièces : réglages, attaches, dimensions, et où elles se trouvent sur le plan.
 
 const Machine := preload("res://sim/machine_vapeur.gd")
+const Etagere := preload("res://sim/etagere.gd")
 
 ## Réglages : [valeur de départ, minimum, maximum]
 const REGLAGES := {
@@ -22,12 +23,14 @@ const REGLAGES := {
 	"trou_eau": {},
 	"trou_fumee": {},
 	"trou_axe": {},
+	"forgee": {},  # faite par le joueur : sa forme vient de l'atelier, elle ne se règle pas ici
 }
 
 ## Chaque attache a une nature. Voir COMPATIBLES.
 const ATTACHES := {
 	"foyer": {"charbon": "charbon", "fumee": "fumee"},
 	"chaudiere": {"vapeur": "gaz", "eau": "eau"},
+	"forgee": {"vapeur": "gaz", "eau": "eau"},
 	"cylindre": {"lumiere": "gaz", "tige": "pousse"},
 	"tiroir": {"admission": "gaz", "cylindre": "gaz", "echappement": "gaz", "tige": "pousse"},
 	"soupape": {"entree": "gaz"},
@@ -103,7 +106,18 @@ static func rayon_m(piece: Dictionary) -> float:
 
 
 static func longueur_chaudiere_m(piece: Dictionary) -> float:
-	return 3.2 * piece.rayon_m
+	return piece.get("longueur_m", 3.2 * piece.rayon_m)
+
+
+## Fermée et creuse, elle tient la pression : toute faite, ou forgée par le joueur.
+static func est_chaudiere(piece: Dictionary) -> bool:
+	return piece.type in ["chaudiere", "forgee"]
+
+
+## Une pièce faite par le joueur : son identifiant sur l'étagère, et ses dimensions. Vide si elle n'existe pas.
+static func forgee(forme: Variant) -> Dictionary:
+	var p: Etagere.PieceForgee = Etagere.prendre(forme) if forme is String else null
+	return {"forme": forme, "rayon_m": arrondir(p.rayon_m), "longueur_m": arrondir(p.longueur_m)} if p else {}
 
 
 ## L'autre bout du premier lien accroché à cette attache : [pièce, attache], ou rien.
@@ -148,9 +162,9 @@ static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0
 			return ici + Vector2(-0.5 * FOYER_M.x, -0.05)
 		["foyer", "fumee"]:
 			return ici + Vector2(0.5 * FOYER_M.x, 0.04)
-		["chaudiere", "vapeur"]:
+		["chaudiere", "vapeur"], ["forgee", "vapeur"]:
 			return ici + Vector2(0.5 * longueur_chaudiere_m(piece), 0.6 * piece.rayon_m)
-		["chaudiere", "eau"]:
+		["chaudiere", "eau"], ["forgee", "eau"]:
 			return ici + Vector2(-0.5 * longueur_chaudiere_m(piece), -0.5 * piece.rayon_m)
 		["cylindre", "lumiere"]:
 			return ici + u * 0.012 + n * (0.5 * piece.diametre_m + 0.028)

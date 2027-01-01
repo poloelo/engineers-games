@@ -10,6 +10,7 @@ uniform sampler2D chemin : filter_linear_mipmap, repeat_disable;
 uniform vec2 chemin_coin;
 uniform float chemin_cote_m = 1.0;
 uniform float vue_m = 85.0;
+uniform vec3 forge = vec3(0.0, 0.0, -1.0); // est, nord, rayon de son sol de dalles
 uniform vec2 vent = vec2(3.8, 1.3); // m/s, vers l'est et le nord
 
 varying vec3 v_teinte;
@@ -22,7 +23,7 @@ void vertex() {
 	float loin = length(pied - CAMERA_POSITION_WORLD);
 	float touffe = textureLod(bruit, v_plan / 13.0, 0.0).r;
 	float taille = (1.0 - smoothstep(0.1, 0.45, trace)) * (1.0 - smoothstep(0.55 * vue_m, vue_m, loin));
-	taille *= mix(0.45, 1.5, smoothstep(0.35, 0.65, touffe)) * smoothstep(0.05, 0.6, length(monde_depart - pied) - 3.0);
+	taille *= mix(0.45, 1.5, smoothstep(0.35, 0.65, touffe)) * smoothstep(0.05, 0.6, length(monde_depart - pied) - 3.0) * smoothstep(0.0, 0.5, length(v_plan - forge.xy) - forge.z);
 	if (all(equal(uv, clamp(uv, 0.0, 1.0)))) { taille *= 1.0 - smoothstep(0.55, 0.8, textureLod(chemin, uv, 0.0).g); }
 	VERTEX *= taille;
 	float autre = floor(INSTANCE_CUSTOM.w);

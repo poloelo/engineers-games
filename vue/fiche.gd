@@ -7,6 +7,7 @@ const MondeBleu := preload("res://monde/monde_bleu.gd")
 const Dessin := preload("res://vue/dessin.gd")
 const Textes := preload("res://vue/textes_bleu.gd")
 const Demonstration := preload("res://vue/demonstration.gd")
+const Etagere := preload("res://sim/etagere.gd")
 
 const LARGEUR_PX := 330.0
 const IMAGE_PX := 228.0  # hauteur de la petite machine
@@ -103,7 +104,8 @@ func _regarde() -> Array:
 	if bleu.survol.get("geste", MondeBleu.Geste.RIEN) == MondeBleu.Geste.MANETON:
 		vise = "maneton"
 	if bleu.plan.pieces.has(id):
-		return [bleu.plan.pieces[id].type, vise]
+		var piece: Dictionary = bleu.plan.pieces[id]
+		return ["forgee:" + piece.forme if piece.type == "forgee" else piece.type, vise]
 	if bleu.plan.liens.has(id):
 		var lien: Dictionary = bleu.plan.liens[id]
 		return ["lien " + bleu.plan.nature(lien.de, lien.port_de), vise]
@@ -112,7 +114,27 @@ func _regarde() -> Array:
 
 ## D'où vient le contenu d'une fiche : {nom, quoi, reglages, attaches}. Le reste du fichier ne connaît que ce format.
 func _fiche(cle: String) -> Dictionary:
+	if cle.begins_with("forgee:"):
+		return _forgee(Etagere.prendre(cle.trim_prefix("forgee:")))
 	return Textes.lien(cle.trim_prefix("lien ")) if cle.begins_with("lien ") else Textes.PIECES[cle]
+
+
+## Une pièce du joueur : ce qu'on voit d'elle en la tenant, sans chiffre.
+func _forgee(p: Etagere.PieceForgee) -> Dictionary:
+	var moyenne := 0.0
+	for h in p.epaisseur_m:
+		moyenne += h / p.epaisseur_m.size()
+	var phrases := ["Un tube de cuivre fermé, fait à la forge. Il tient la pression comme une chaudière."]
+	if p.fuite_m2 > 0.0:
+		phrases = ["Un tube de cuivre fait à la forge. Sa couture n'est pas finie : il fuit."]
+	var regularite := p.plus_mince_m() / maxf(1e-6, moyenne)
+	if regularite < 0.05:
+		phrases.append("Il est percé.")
+	elif regularite < 0.55:
+		phrases.append("Sa paroi est très mince par endroits.")
+	elif regularite > 0.8:
+		phrases.append("Sa paroi est bien régulière.")
+	return {"nom": p.nom.replace("[", "("), "quoi": " ".join(phrases), "attaches": Textes.PIECES.chaudiere.attaches}
 
 
 func _ecrire(fiche: Dictionary, vise: String) -> String:

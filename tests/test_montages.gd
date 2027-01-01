@@ -7,6 +7,8 @@ const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Exemples := preload("res://sim/exemples.gd")
 
+const Etagere := preload("res://sim/etagere.gd")
+
 const PAS_S := 1.0 / 60.0
 const NB_PAS := 1200
 const PAR_TEST := 25
@@ -26,6 +28,8 @@ static func monter(graine: int) -> Plan:
 		var reglages := {}
 		for nom: String in Pieces.REGLAGES[type]:
 			reglages[nom] = h.randf_range(Pieces.REGLAGES[type][nom][1], Pieces.REGLAGES[type][nom][2])
+		if type == "forgee":
+			reglages.forme = _martelee(h)
 		if plan.pieces and h.randf() < 0.7:
 			var autre: Dictionary = plan.pieces.values()[h.randi() % plan.pieces.size()]
 			if type in Pieces.TOURNANTES and autre.type in Pieces.TOURNANTES:
@@ -33,7 +37,7 @@ static func monter(graine: int) -> Plan:
 				if type == "engrenage" and autre.type == "engrenage":
 					var dents := Pieces.borner(type, "dents", reglages.dents)
 					ou += Vector2.from_angle(h.randf() * TAU) * 0.5 * Pieces.MODULE_M * (dents + autre.dents)
-			elif type == "foyer" and autre.type == "chaudiere":
+			elif type == "foyer" and Pieces.est_chaudiere(autre):
 				ou = Vector2(autre.x, autre.y - autre.rayon_m - 0.08)
 		plan.poser(type, ou.x, ou.y, reglages)
 	for i in 20:
@@ -44,6 +48,20 @@ static func monter(graine: int) -> Plan:
 				if h.randf() < 0.5:
 					plan.relier(a, port_a, b, port_b)
 	return plan
+
+
+## Une pièce forgée n'importe comment : mince, épaisse, percée, mal fermée.
+static func _martelee(h: RandomNumberGenerator) -> String:
+	var p := Etagere.PieceForgee.reguliere(h.randf_range(0.04, 0.12), h.randf_range(0.2, 0.5), h.randf_range(0.0004, 0.002))
+	for k in p.epaisseur_m.size():
+		p.epaisseur_m[k] *= h.randf_range(0.5, 1.5)
+		p.ecroui[k] = h.randf_range(0.0, 0.3)
+	if h.randf() < 0.2:
+		p.epaisseur_m[h.randi() % p.epaisseur_m.size()] = 0.0
+	if h.randf() < 0.3:
+		p.fuite_m2 = h.randf_range(0.0, 1e-4)
+	Etagere.ranger(p)
+	return p.id
 
 
 ## Vide si tout va bien, sinon ce qui cloche.

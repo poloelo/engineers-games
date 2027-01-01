@@ -91,7 +91,7 @@ func _process(duree: float) -> void:
 	camera.v_offset = _recul.y
 	_habiller()
 	for nom: String in _outils:
-		_outils[nom].visible = nom == recolte.en_main and not recolte.mains_prises()
+		_outils[nom].visible = nom == recolte.en_main and not recolte.mains_prises() and camera.current
 	if not recolte.en_main:
 		_pose = _repos().translated(Vector3(0.0, -0.4, 0.0))
 		return

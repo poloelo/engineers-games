@@ -3,6 +3,7 @@ extends "res://vue/dessin.gd"
 
 const Exemples := preload("res://sim/exemples.gd")
 const Textes := preload("res://vue/textes_bleu.gd")
+const Etagere := preload("res://sim/etagere.gd")
 const MARGE := 0.05
 const NOM := 0.22  # part de la case, en bas, pour le nom
 
@@ -24,12 +25,25 @@ func _ready() -> void:
 		_icones[type] = {"plan": p, "mecanisme": Mecanisme.new(p), "cadre": _cadre(type)}
 
 
+## Le dessin d'une pièce du joueur, fait la première fois qu'on la voit.
+func _icone(case: String) -> Dictionary:
+	if case not in _icones:
+		var p := Plan.new()
+		p.poser("forgee", 0.0, 0.0, {"forme": case.trim_prefix("forgee:")})
+		_icones[case] = {"plan": p, "mecanisme": Mecanisme.new(p), "cadre": _cadre("chaudiere")}
+	return _icones[case]
+
+
+func _nom(case: String) -> String:
+	return Etagere.prendre(case.trim_prefix("forgee:")).nom if case.begins_with("forgee:") else Textes.PIECES[case].court
+
+
 func _process(_delta: float) -> void:
 	(get_parent() as CanvasLayer).visible = bleu.visible
 	if not bleu.visible:
 		return
 	# Les dessins sont fixes : on ne les refait que si la souris change de case ou la fenêtre de taille.
-	var etat := [bleu.case_sous(bleu.souris_px) if bleu.geste == MondeBleu.Geste.RIEN else "", get_viewport_rect().size]
+	var etat := [bleu.case_sous(bleu.souris_px) if bleu.geste == MondeBleu.Geste.RIEN else "", get_viewport_rect().size, bleu.cases()]
 	if etat != _vu:
 		_vu = etat
 		queue_redraw()
@@ -57,15 +71,16 @@ func _draw() -> void:
 	var corps := roundi(0.165 * cote)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	draw_rect(Rect2(0.0, 0.0, bleu.largeur_bande_px(), get_viewport_rect().size.y), FOND.darkened(0.15))
-	for i in MondeBleu.BANDE.size():
-		var type: String = MondeBleu.BANDE[i]
+	var cases := bleu.cases()
+	for i in cases.size():
+		var type: String = cases[i]
 		var case := bleu.case(i)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 		var survolee := bleu.geste == MondeBleu.Geste.RIEN and case.has_point(bleu.souris_px)
 		if survolee:
 			draw_rect(case, Color(TRAIT, 0.12))
 		draw_rect(case, Color(TRAIT, 0.18), false, 1.0)
-		draw_string(police, Vector2(case.position.x, case.end.y - 0.09 * cote), Textes.PIECES[type].court,
+		draw_string(police, Vector2(case.position.x, case.end.y - 0.09 * cote), _nom(type),
 				HORIZONTAL_ALIGNMENT_CENTER, case.size.x, corps, TRAIT if survolee else Color(TRAIT, 0.75))
 		case.size.y *= 1.0 - NOM
 		var dessin := case.size.y * (1.0 - 2.0 * MARGE)
@@ -77,7 +92,7 @@ func _draw() -> void:
 			draw_polyline(PackedVector2Array([a, Vector2(b.x - pli, a.y), Vector2(b.x, a.y + pli), b, Vector2(a.x, b.y), a]), TRAIT, 1.5)
 			draw_polyline(PackedVector2Array([Vector2(b.x - pli, a.y), Vector2(b.x - pli, a.y + pli), Vector2(b.x, a.y + pli)]), TRAIT, 1.5)
 			continue
-		var icone: Dictionary = _icones[type]
+		var icone := _icone(type)
 		plan = icone.plan
 		mecanisme = icone.mecanisme
 		var px_par_m: float = dessin / icone.cadre.size.x

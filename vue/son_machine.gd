@@ -4,6 +4,7 @@ extends AudioStreamPlayer
 const Synthese := preload("res://vue/synthese.gd")
 const MondeBleu := preload("res://monde/monde_bleu.gd")
 const Chambre := preload("res://sim/chambre.gd")
+const Sons := preload("res://vue/sons_forge.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 
 const A_TRAVERS_LA_TOLE := 0.1  # part des bulles qu'on entend, la chaudière étant fermée
@@ -11,12 +12,16 @@ const A_TRAVERS_LA_TOLE := 0.1  # part des bulles qu'on entend, la chaudière é
 # À 1 bar, un jet fait des dizaines de décibels de plus que la fuite d'une casserole : sans
 # cette baisse, réglée à l'oreille, tout sature et on n'entend plus les coups d'échappement.
 const NIVEAU_JET := 7.0e-9
+const GRINCE_PAR_S := 0.002  # une paroi qui s'étire plus lentement ne s'entend pas
 
 @export var monde: MondeBleu
 
 var synthese := Synthese.new()
 var _sortie: AudioStreamGeneratorPlayback
 var _hauteurs_m := {}  # de chaque poids, à l'image d'avant
+var _entieres := {}
+var _rupture := AudioStreamPlayer.new()
+var _grince := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -25,9 +30,11 @@ func _ready() -> void:
 	generateur.buffer_length = 0.08
 	synthese.niveau_jet = NIVEAU_JET
 	stream = generateur
+	add_child(_rupture)
+	add_child(_grince)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if playing != monde.visible:
 		playing = monde.visible
 		_sortie = get_stream_playback() if playing else null
@@ -42,6 +49,7 @@ func _process(_delta: float) -> void:
 	for c: Dictionary in m.chaudieres.values():
 		synthese.puissance_bulles_w += c.chambre.puissance_bulles_w * A_TRAVERS_LA_TOLE
 		synthese.sous_ebullition_k = maxf(synthese.sous_ebullition_k, Chambre.temperature_ebullition_k(c.chambre.pression_pa()) - c.chambre.temperature_k)
+	_ecouter_parois(m, delta)
 	synthese.eau_qui_tombe_kg_s = 0.0
 	for p: Dictionary in m.pompes.values():
 		synthese.eau_qui_tombe_kg_s += p.debit_kg * Engine.physics_ticks_per_second
@@ -51,3 +59,23 @@ func _process(_delta: float) -> void:
 			synthese.frapper(absf(m.axes.vitesse_rad_s[m.treuils[id].axe]) * Machine.TAMBOUR_M)
 		_hauteurs_m[id] = hauteur
 	_sortie.push_buffer(synthese.generer(_sortie.get_frames_available()))
+
+
+## Une paroi forgée grince quand elle s'étire, et claque quand elle s'ouvre : plus il y a d'énergie, plus c'est fort.
+func _ecouter_parois(m: MondeBleu.Mecanisme, delta: float) -> void:
+	for id: String in m.chaudieres:
+		var paroi: MondeBleu.Mecanisme.Paroi = m.chaudieres[id].get("paroi")
+		if paroi == null:
+			continue
+		if not paroi.eclatee:
+			_entieres[id] = true
+			# De temps en temps d'abord, puis sans arrêt quand elle va céder.
+			if paroi.etirement_par_s > GRINCE_PAR_S and not _grince.playing and randf() < 40.0 * paroi.etirement_par_s * delta:
+				_grince.stream = Sons.prendre("grince")
+				_grince.volume_db = clampf(-26.0 + 9.0 * log(paroi.etirement_par_s / GRINCE_PAR_S), -26.0, -6.0)
+				_grince.pitch_scale = randf_range(0.8, 1.15)
+				_grince.play()
+		elif _entieres.erase(id):
+			_rupture.stream = Sons.prendre("boum")
+			_rupture.volume_db = clampf(-8.0 + 4.3 * log(paroi.plus_haute_pa * paroi.volume_m3 / 5000.0), -24.0, 0.0)
+			_rupture.play()

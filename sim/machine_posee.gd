@@ -12,6 +12,7 @@ const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Chambre := preload("res://sim/chambre.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
+const Etagere := preload("res://sim/etagere.gd")
 
 const RESTENT_AU_BLEU := ["puits", "pompe", "treuil", "trou_eau", "trou_charbon"]
 const BOIS_J_KG := 8.0e6  # bois sec : 16 MJ/kg, la moitié part en fumée
@@ -41,6 +42,8 @@ func _init(p_plan: Plan, etat := {}) -> void:
 		var e: Dictionary = etat.get("chaudieres", {}).get(id, {})
 		c.chambre = Chambre.new(c.chambre.volume_m3, 0.05, e.get("eau_kg", 0.0), e.get("temperature_k", EAU_K))
 		c.eclatee = e.get("eclatee", false)
+		if c.paroi and e.has("gonfle"):
+			c.paroi.reprendre(e)
 	for f: Dictionary in mecanisme.foyers.values():
 		f.charbon_kg = 0.0
 	mecanisme = Mecanisme.new(plan, mecanisme)
@@ -60,6 +63,8 @@ func etat() -> Dictionary:
 	for id: String in mecanisme.chaudieres:
 		var chaudiere: Dictionary = mecanisme.chaudieres[id]
 		c[id] = {"eau_kg": chaudiere.chambre.eau_kg, "temperature_k": chaudiere.chambre.temperature_k, "eclatee": chaudiere.eclatee}
+		if chaudiere.paroi:
+			c[id].merge(chaudiere.paroi.etat())
 	var restant := 0.0
 	for f: Dictionary in mecanisme.foyers.values():
 		restant += f.charbon_kg * Mecanisme.CHARBON_J_KG / BOIS_J_KG
@@ -84,6 +89,8 @@ static func cout_kg(p: Plan) -> Dictionary:
 				c.pierre += 15.0
 			"chaudiere":
 				c.cuivre += 12.0 * TAU * piece.rayon_m * (Pieces.longueur_chaudiere_m(piece) + piece.rayon_m)
+			"forgee":
+				c.cuivre += Etagere.prendre(piece.forme).masse_kg()
 			"cylindre":
 				c.cuivre += 30.0 * PI * piece.diametre_m * piece.course_m
 			"tiroir", "soupape":

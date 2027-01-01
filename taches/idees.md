@@ -15,3 +15,5 @@ Hors de la tâche en cours. À trier avec Paul.
 - Un arbre qui tombe sur le joueur lui fait mal.
 - Une roue à eau dans une rivière, et un courant qui pousse les bateaux.
 - Des geysers dans les sources chaudes, poussés par une vraie pression.
+- Forge : pinces visibles, soufflet à actionner, tremper dans l'eau pour garder l'écrouissage.
+- Forge : plaque qui se voile, plis, plusieurs plaques brasées ensemble, tôle épaisse de départ à choisir.

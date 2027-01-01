@@ -11,6 +11,9 @@ const Reseau := preload("res://sim/reseau_gaz.gd")
 const Chambre := preload("res://sim/chambre.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Feu := preload("res://sim/feu.gd")
+const Cuivre := preload("res://sim/cuivre.gd")
+const Etagere := preload("res://sim/etagere.gd")
+const Paroi := preload("res://sim/paroi.gd")
 
 const SOUS_PAS_S := Machine.SOUS_PAS_S
 const PAS_THERMIQUE := Machine.PAS_THERMIQUE
@@ -62,6 +65,7 @@ var pertes_j := 0.0
 var travail_piston_j := 0.0
 var travail_atmosphere_j := 0.0
 var travail_main_j := 0.0
+var travail_paroi_j := 0.0  ## Pris à la vapeur pour gonfler les pièces forgées.
 var travail_pompe_j := 0.0
 var eau_montee_kg := 0.0
 var travail_utile_pompe_j := 0.0  ## Masse x gravité x hauteur de l'eau montée.
@@ -163,7 +167,7 @@ func _monter_chambres(ancien: RefCounted) -> void:
 	for id: String in plan.pieces:
 		var piece: Dictionary = plan.pieces[id]
 		match piece.type:
-			"chaudiere":
+			"chaudiere", "forgee":
 				chaudieres[id] = _monter_chaudiere(piece, ancien.chaudieres.get(id) if ancien else null)
 			"cylindre":
 				cylindres[id] = _monter_bielle(id, piece)
@@ -198,6 +202,18 @@ func _mene_a(id: String, port: String) -> bool:
 func _monter_chaudiere(piece: Dictionary, ancienne: Variant) -> Dictionary:
 	var taille: float = piece.rayon_m / Machine.CHAUDIERE_RAYON_M
 	var volume := Machine.CHAUDIERE_VOLUME_M3 * pow(taille, 3.0)
+	var depart_kg := Machine.EAU_DEPART_KG * pow(taille, 3.0)
+	var flanc := taille * taille  # rapport des surfaces avec la chaudière d'origine
+	var metal := Machine.CHAUDIERE_METAL_J_K * flanc
+	var paroi: Paroi = null
+	if piece.type == "forgee":
+		# La même chaudière, mais sa paroi est celle que le joueur a martelée, et elle pèse ce qu'elle pèse.
+		var forme := Etagere.prendre(piece.forme)
+		paroi = ancienne.paroi if ancienne else Paroi.new(forme)
+		volume = paroi.volume_m3
+		depart_kg = 0.5 * forme.volume_m3() * Chambre.RHO_EAU_KG_M3
+		flanc = forme.rayon_m * forme.longueur_m / (Machine.CHAUDIERE_RAYON_M * Machine.CHAUDIERE_LONGUEUR_M)
+		metal = forme.masse_kg() * Cuivre.C_J_KG_K
 	var c: Chambre
 	if ancienne:
 		c = ancienne.chambre
@@ -208,11 +224,11 @@ func _monter_chaudiere(piece: Dictionary, ancienne: Variant) -> Dictionary:
 		else:
 			c.changer_volume(volume)
 	else:
-		c = _chambre_neuve(volume, Machine.EAU_DEPART_KG * pow(taille, 3.0), Machine.T_DEPART_K)
-	c.surface_m2 = Machine.CHAUDIERE_CHAUFFE_M2 * taille * taille
-	c.capacite_metal_j_k = Machine.CHAUDIERE_METAL_J_K * taille * taille
-	c.pertes_w_par_k = Machine.CHAUDIERE_PERTES_W_K * taille * taille
-	return {"chambre": c, "rayon_m": piece.rayon_m, "eclatee": ancienne.eclatee if ancienne else false, "trou": -1}
+		c = _chambre_neuve(volume, depart_kg, Machine.T_DEPART_K)
+	c.surface_m2 = Machine.CHAUDIERE_CHAUFFE_M2 * flanc
+	c.capacite_metal_j_k = metal
+	c.pertes_w_par_k = Machine.CHAUDIERE_PERTES_W_K * flanc
+	return {"chambre": c, "rayon_m": piece.rayon_m, "eclatee": ancienne.eclatee if ancienne else false, "trou": -1, "paroi": paroi}
 
 
 func _chambre_neuve(volume_m3: float, eau: float, temperature_k: float) -> Chambre:
@@ -360,6 +376,8 @@ func tiroir_m(id: String) -> float:
 
 func tenue_chaudiere_pa(id: String) -> float:
 	var c: Dictionary = chaudieres[id]
+	if c.paroi:
+		return c.paroi.tenue_pa(c.chambre.temperature_metal_k)
 	return Machine.tenue_pa(c.rayon_m, Machine.CHAUDIERE_PAROI_M, c.chambre.temperature_metal_k)
 
 
@@ -401,7 +419,7 @@ func _energie_corde_j(t: Dictionary, corde_m: float) -> float:
 ## Ce que energie_j() devrait valoir : le départ, plus ce qui est entré, moins ce qui est sorti.
 func energie_attendue_j() -> float:
 	return (depart_j + chaleur_j + travail_main_j + alimentation_j - pertes_j - gaz.energie_sortie_j
-			- travail_atmosphere_j - travail_pompe_j - axes.frottement_j - axes.refroidi_j)
+			- travail_atmosphere_j - travail_pompe_j - travail_paroi_j - axes.frottement_j - axes.refroidi_j)
 
 
 ## Eau et vapeur dans la machine et les puits, plus celle qui est partie, moins celle qui est venue.
@@ -424,6 +442,9 @@ func avancer(duree_s: float) -> void:
 	gaz.vider_debits()
 	for p: Dictionary in pompes.values():
 		p.debit_kg = 0.0
+	for c: Dictionary in chaudieres.values():
+		if c.paroi:
+			_gonfler(c, duree_s)
 	for i in nb:
 		if _compte % PAS_THERMIQUE == 0:
 			_chauffer(dt_s * PAS_THERMIQUE)
@@ -433,10 +454,22 @@ func avancer(duree_s: float) -> void:
 		_tourner(dt_s)
 		for id: String in chaudieres:
 			var c: Dictionary = chaudieres[id]
-			c.eclatee = c.eclatee or c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA > tenue_chaudiere_pa(id)
+			if c.paroi == null:
+				c.eclatee = c.eclatee or c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA > tenue_chaudiere_pa(id)
 		for id: String in cylindres:
 			var c: Dictionary = cylindres[id]
 			c.eclate = c.eclate or c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA > tenue_cylindre_pa(id)
+
+
+## La paroi cède lentement devant un sous-pas : elle avance une fois par appel.
+func _gonfler(c: Dictionary, duree_s: float) -> void:
+	var chambre: Chambre = c.chambre
+	var surpression := chambre.pression_pa() - Chambre.PRESSION_ATM_PA
+	if c.paroi.avancer(surpression, chambre.temperature_metal_k, duree_s):
+		var avant_j := chambre.energie_interne_j()
+		chambre.changer_volume(c.paroi.volume_m3)
+		travail_paroi_j += avant_j - chambre.energie_interne_j()
+	c.eclatee = c.paroi.eclatee
 
 
 func _chauffer(dt_s: float) -> void:
@@ -480,7 +513,10 @@ func _ouvrir_passages() -> void:
 		gaz.aire_m2[c.fuite] = PI * c.diametre_m * (Machine.JEU_PISTON_M + maxf(0.0, c.course_faite_m - c.course_m))
 		gaz.aire_m2[c.trou] = Machine.TROU_ECLATE_M2 if c.eclate else 0.0
 	for c: Dictionary in chaudieres.values():
-		gaz.aire_m2[c.trou] = Machine.TROU_ECLATE_M2 if c.eclatee else 0.0
+		if c.paroi:
+			gaz.aire_m2[c.trou] = c.paroi.trou_m2
+		else:
+			gaz.aire_m2[c.trou] = Machine.TROU_ECLATE_M2 if c.eclatee else 0.0
 
 
 ## Même calcul que dans machine_vapeur.gd : chaque piston pousse son axe, et ce que le gaz perd

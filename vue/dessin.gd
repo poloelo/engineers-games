@@ -17,11 +17,12 @@ const MAL := Color(1.0, 0.55, 0.2)
 const PRESSION_PLEINE_PA := 1.0e6  # surpression dessinée en blanc presque plein
 const JAUGE_MAX_PA := 1.2e6
 const JAUGE_RAYON_M := 0.045
+const JAUGE_FORGEE_PA := 2.4e6
 const PAROI_M := 0.008  # dessinée plus épaisse qu'en vrai, sinon on ne la verrait pas
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_axe", "puits", "foyer", "chaudiere", "volant", "poulie",
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_axe", "puits", "foyer", "chaudiere", "forgee", "volant", "poulie",
 		"engrenage", "treuil", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
 var plan: Plan
@@ -170,8 +171,8 @@ func _chaudiere(id: String, piece: Dictionary) -> void:
 	_ligne(centre, centre + _jauge(surpression) * 0.8, 2.0, MAL if surpression > 0.8 * tient else TRAIT)
 
 
-func _jauge(pression_pa: float) -> Vector2:
-	var part := clampf(pression_pa / JAUGE_MAX_PA, 0.0, 1.0)
+func _jauge(pression_pa: float, plein_pa := JAUGE_MAX_PA) -> Vector2:
+	var part := clampf(pression_pa / plein_pa, 0.0, 1.0)
 	return Vector2.from_angle(lerpf(1.25 * PI, -0.25 * PI, part)) * JAUGE_RAYON_M
 
 
@@ -547,3 +548,101 @@ func _fleches(a: Vector2, b: Vector2) -> void:
 	for cote: float in [-0.4, 0.4]:
 		_ligne(a, a + u.rotated(cote), 1.0)
 		_ligne(b, b - u.rotated(cote), 1.0)
+
+
+# --- Pièces forgées par le joueur ---
+
+const EPAISSEUR_X := 9.0  # une tôle de 1 mm dessinée à l'échelle ne se verrait pas
+const LEVRE_M := 0.05
+
+## La coupe passe par le point le plus faible, tourné vers le haut. Le bas montre le côté opposé.
+## L'épaisseur est grossie, le gonflement est à l'échelle.
+func _forgee(id: String, piece: Dictionary) -> void:
+	var etat: Dictionary = mecanisme.chaudieres[id]
+	var paroi: Mecanisme.Paroi = etat.paroi
+	var surpression: float = etat.chambre.pression_pa() - 101325.0
+	var r: float = piece.rayon_m
+	var demi := 0.5 * Pieces.longueur_chaudiere_m(piece)
+	var coupe := paroi.fente.x if paroi.eclatee else paroi.faible % Mecanisme.Paroi.NT
+	var haut := _profil(paroi, coupe, 1.0, demi)
+	var bas := _profil(paroi, (coupe + Mecanisme.Paroi.NT / 2) % Mecanisme.Paroi.NT, -1.0, demi)
+	var dedans := haut[0].duplicate()
+	var retour := bas[0].duplicate()
+	retour.reverse()
+	dedans.append_array(retour)
+	draw_colored_polygon(dedans, FOND)
+	draw_colored_polygon(dedans, _gaz(surpression))
+	# Le niveau d'eau d'un cylindre couché.
+	var part := clampf(etat.chambre.eau_kg / 1000.0 / etat.chambre.volume_m3, 0.0, 1.0)
+	var y0 := 0.0
+	var y1 := 2.0 * r
+	for i in 16:
+		var h := 0.5 * (y0 + y1)
+		var a := acos(1.0 - h / r)
+		if (a - sin(a) * cos(a)) / PI < part:
+			y0 = h
+		else:
+			y1 = h
+	if y0 > 0.002:
+		draw_rect(Rect2(-demi, -r, 2.0 * demi, y0), EAU)
+		_ligne(Vector2(-demi, y0 - r), Vector2(demi, y0 - r), 1.0)
+	var t_k: float = etat.chambre.temperature_metal_k
+	_tole(paroi, haut, coupe, surpression, t_k, paroi.eclatee, id)
+	_tole(paroi, bas, (coupe + Mecanisme.Paroi.NT / 2) % Mecanisme.Paroi.NT, surpression, t_k, false, id)
+	for x: float in [-demi, demi]:
+		_ligne(Vector2(x, -r - 0.006), Vector2(x, r + 0.006), _gras(id) + 2.5)
+	if etat.paroi.piece.fuite_m2 > 0.0:
+		for i in 5:
+			_ligne(Vector2(-0.05 + 0.025 * i, -r - 0.02), Vector2(-0.04 + 0.025 * i, -r - 0.02), 1.5, MAL)
+	# Le manomètre. L'aiguille fine reste à la pression la plus haute. Rien ne dit où est la limite.
+	var centre := Vector2(-demi + 0.03, r + 0.035 + JAUGE_RAYON_M)
+	_ligne(Vector2(centre.x, r), centre - Vector2(0.0, JAUGE_RAYON_M), 2.0)
+	draw_circle(centre, JAUGE_RAYON_M, Color(FOND, 0.85))
+	_cercle(centre, JAUGE_RAYON_M, 2.0)
+	for i in 9:
+		var bras := _jauge(i * JAUGE_FORGEE_PA / 8.0, JAUGE_FORGEE_PA)
+		_ligne(centre + bras * 0.85, centre + bras, 1.0, FIN)
+	_ligne(centre, centre + _jauge(paroi.plus_haute_pa, JAUGE_FORGEE_PA) * 0.92, 1.0, FIN)
+	_ligne(centre, centre + _jauge(surpression, JAUGE_FORGEE_PA) * 0.8, 2.0)
+
+
+## Les bords intérieur et extérieur de la paroi le long de la pièce, d'un fond à l'autre.
+func _profil(paroi: Mecanisme.Paroi, i: int, cote: float, demi: float) -> Array[PackedVector2Array]:
+	var nl := Mecanisme.Paroi.NL
+	var dedans := PackedVector2Array()
+	var dehors := PackedVector2Array()
+	for j in range(-1, nl + 1):
+		var k := clampi(j, 0, nl - 1) * Mecanisme.Paroi.NT + i
+		var x := clampf(((j + 0.5) / nl - 0.5) * 2.0 * demi, -demi, demi)
+		# Les fonds retiennent les bouts : la bosse s'y éteint.
+		var rayon: float = paroi.piece.rayon_m if j < 0 or j == nl else paroi.rayon_en(k)
+		dedans.append(Vector2(x, cote * rayon))
+		dehors.append(Vector2(x, cote * (rayon + paroi.epaisseur_en(k) * EPAISSEUR_X)))
+	return [dedans, dehors]
+
+
+func _tole(paroi: Mecanisme.Paroi, bords: Array[PackedVector2Array], i: int, surpression: float, t_k: float, fendue: bool, id: String) -> void:
+	var gras := _gras(id) - 0.5
+	for j in bords[0].size() - 1:
+		var rang := clampi(j, 0, Mecanisme.Paroi.NL - 1)
+		if fendue and rang >= paroi.fente.y and rang <= paroi.fente.z:
+			continue
+		var effort := paroi.effort_en(rang * Mecanisme.Paroi.NT + i, surpression, t_k) if not paroi.eclatee else 0.0
+		var couleur := TRAIT.lerp(MAL, smoothstep(0.7, 1.0, effort))
+		var q := PackedVector2Array([bords[0][j], bords[0][j + 1], bords[1][j + 1], bords[1][j]])
+		if absf(q[0].y - q[3].y) + absf(q[1].y - q[2].y) > 1e-4:
+			draw_colored_polygon(q, Color(couleur, 0.35 + 0.35 * smoothstep(0.7, 1.0, effort)))
+		_ligne(q[0], q[1], gras, couleur)
+		_ligne(q[3], q[2], gras, couleur)
+		# Hachures serrées : la matière coupée.
+		_ligne(q[0], q[2], 1.0, Color(couleur, 0.5))
+	if fendue:
+		# Les lèvres de la fente, retournées vers l'extérieur.
+		var large := minf(LEVRE_M, 0.3 * paroi.longueur_fente_m() + 0.01)
+		for bout: Array in [[paroi.fente.y, -1.0], [paroi.fente.z + 1, 1.0]]:
+			var a: Vector2 = bords[0][bout[0]]
+			var b: Vector2 = bords[1][bout[0]]
+			var sens: float = bout[1]
+			var levre := PackedVector2Array([a, a + Vector2(-sens * 0.25 * large, 0.5 * large), a + Vector2(sens * 0.05 * large, large),
+					b + Vector2(sens * 0.15 * large, large), b + Vector2(-sens * 0.05 * large, 0.45 * large), b])
+			_trait(levre, gras + 0.5, MAL)

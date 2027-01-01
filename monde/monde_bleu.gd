@@ -12,6 +12,7 @@ const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Exemples := preload("res://sim/exemples.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
+const Etagere := preload("res://sim/etagere.gd")
 
 enum Geste { RIEN, POSER, DEPLACER, RELIER, REGLER, MANETON, TOURNER, VUE }
 
@@ -25,6 +26,7 @@ const CASE_ALLONGEE := 1.25  # plus large que haute, pour que le nom tienne dess
 
 const VUE_DEPART := Rect2(-1.5, -1.12, 2.75, 1.95)
 const ZOOM_MIN := 0.6
+const ESSAI_ZOOM := 1.9
 const ZOOM_MAX := 8.0
 
 # Portée de la souris, en pixels
@@ -48,6 +50,7 @@ const POIDS_SOUS_TAMBOUR_M := 1.2
 const CALCUL_MAX_S := 0.011  # par image : au-delà, le temps du monde bleu ralentit
 
 var fichier := "user://plan.json"
+var fichier_etagere := "user://etagere.json"
 var plan := Plan.new()
 var mecanisme: Mecanisme
 var geste := Geste.RIEN
@@ -70,6 +73,8 @@ var _duree_s := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if FileAccess.file_exists(fichier_etagere):
+		Etagere.lire(JSON.parse_string(FileAccess.get_file_as_string(fichier_etagere)))
 	visible = false
 	set_physics_process(false)
 
@@ -101,6 +106,38 @@ func sauvegarder() -> void:
 	var f := FileAccess.open(fichier, FileAccess.WRITE)
 	if f:
 		f.store_string(plan.en_texte())
+	f = FileAccess.open(fichier_etagere, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(Etagere.en_liste(), "", true, true))
+
+
+## Ce que le joueur a fait de ses mains, dans l'ordre : "forgee:<identifiant>".
+func pieces_du_joueur() -> Array:
+	return Etagere.ids().map(func(id: String) -> String: return "forgee:" + id)
+
+
+func cases() -> Array:
+	return BANDE + pieces_du_joueur()
+
+
+## La pièce qui sort de l'atelier est posée sur un feu, à la place la plus dégagée, et la vue s'en approche.
+func essayer(piece: Etagere.PieceForgee) -> void:
+	if not visible:
+		basculer()
+	var mieux := Vector2.ZERO
+	var large := -1.0
+	for y: float in [0.45, 0.75, 0.1, -0.5]:
+		for x: float in [1.0, 1.4, 0.6, -0.1, -1.5]:
+			var libre := 0.9
+			for autre: Dictionary in plan.pieces.values():
+				libre = minf(libre, Pieces.position(autre).distance_to(Vector2(x, y - 0.1)) - (0.42 if autre.type == "volant" else 0.2))
+			if libre > large + 0.02:
+				large = libre
+				mieux = Vector2(x, y)
+	Exemples.sur_le_feu(plan, piece, mieux.x, mieux.y)
+	sauvegarder()
+	_zoom = ESSAI_ZOOM
+	_centre = mieux + Vector2(0.0, -0.02)
 
 
 func _ouvrir() -> void:
@@ -240,7 +277,8 @@ func _prendre_dans_la_bande(case: String) -> void:
 		_ecart = Pieces.position(plan.pieces[tenu.ids[0]]) - souris
 		tenu.id = tenu.ids[0]
 	else:
-		var id := plan.poser(case, souris.x, souris.y)
+		var type := case.get_slice(":", 0)
+		var id := plan.poser(type, souris.x, souris.y, {"forme": case.trim_prefix("forgee:")} if type == "forgee" else {})
 		tenu = {"geste": geste, "id": id, "ids": [id]}
 
 
@@ -356,13 +394,13 @@ func _aimanter(ids: Array, vers: Vector2) -> Vector2:
 	for autre: String in autres:
 		var a: Dictionary = plan.pieces[autre]
 		var place := vers
-		if type == "foyer" and a.type == "chaudiere":
+		if type == "foyer" and Pieces.est_chaudiere(a):
 			place = Vector2(a.x, a.y - a.rayon_m - 0.5 * Pieces.FOYER_M.y)
-		elif type == "chaudiere" and a.type == "foyer":
+		elif Pieces.est_chaudiere(piece) and a.type == "foyer":
 			place = Vector2(a.x, a.y + piece.rayon_m + 0.5 * Pieces.FOYER_M.y)
 		elif type == "tiroir" and a.type == "cylindre":
 			place = Pieces.attache(plan, autre, "lumiere") + Pieces.dessus(Pieces.direction(plan, autre)) * 0.02
-		elif type == "soupape" and a.type == "chaudiere":
+		elif type == "soupape" and Pieces.est_chaudiere(a):
 			place = Vector2(a.x, a.y + a.rayon_m)
 			if vers.distance_to(place) >= 2.0 * portee:
 				place = Pieces.attache(plan, autre, "vapeur")
@@ -398,7 +436,7 @@ func _accrocher(ids: Array) -> void:
 		elif port == "entree":
 			for autre: String in plan.pieces:
 				var a: Dictionary = plan.pieces[autre]
-				if a.type == "chaudiere" and Vector2(a.x, a.y + a.rayon_m).distance_to(Pieces.position(plan.pieces[id])) < Pieces.BRIDE_M:
+				if Pieces.est_chaudiere(a) and Vector2(a.x, a.y + a.rayon_m).distance_to(Pieces.position(plan.pieces[id])) < Pieces.BRIDE_M:
 					plan.relier(id, port, autre, "vapeur")
 
 
@@ -409,12 +447,12 @@ func _garder_colle(changer: Callable) -> void:
 		if lien.vers == "" or not lien.has("aire_m2") or not Pieces.est_bride(plan, lien):
 			continue
 		for sens: Array in [[lien.de, lien.port_de, lien.vers, lien.port_vers], [lien.vers, lien.port_vers, lien.de, lien.port_de]]:
-			if plan.pieces[sens[0]].type in ["tiroir", "soupape"] and plan.pieces[sens[2]].type in ["cylindre", "chaudiere"]:
+			if plan.pieces[sens[0]].type in ["tiroir", "soupape"] and plan.pieces[sens[2]].type in ["cylindre", "chaudiere", "forgee"]:
 				colles.append(sens)
 	var foyers: Array[Array] = []
 	for f: String in plan.pieces:
 		for c: String in plan.pieces:
-			if plan.pieces[f].type == "foyer" and plan.pieces[c].type == "chaudiere" and Pieces.chauffe(plan.pieces[f], plan.pieces[c]):
+			if plan.pieces[f].type == "foyer" and Pieces.est_chaudiere(plan.pieces[c]) and Pieces.chauffe(plan.pieces[f], plan.pieces[c]):
 				foyers.append([f, c, _sous(c) - Pieces.position(plan.pieces[f])])
 	changer.call()
 	for s: Array in colles:
@@ -520,7 +558,7 @@ func _zoomer(facteur: float) -> void:
 
 ## Hauteur d'une case.
 func case_px() -> float:
-	return minf(CASE_MAX_PX, get_viewport().get_visible_rect().size.y / ceilf(BANDE.size() / float(BANDE_COLONNES)))
+	return minf(CASE_MAX_PX, get_viewport().get_visible_rect().size.y / ceilf(cases().size() / float(BANDE_COLONNES)))
 
 
 func largeur_bande_px() -> float:
@@ -534,9 +572,10 @@ func case(i: int) -> Rect2:
 
 
 func case_sous(pixel: Vector2) -> String:
-	for i in BANDE.size():
+	var toutes := cases()
+	for i in toutes.size():
 		if case(i).has_point(pixel):
-			return BANDE[i]
+			return toutes[i]
 	return ""
 
 
@@ -722,7 +761,7 @@ func _taille_si_dedans(id: String, p: Vector2) -> float:
 			return bout if x > -0.03 and x < bout and absf(y) < 0.5 * piece.diametre_m else INF
 		"tiroir":
 			return 0.05 if x > -0.17 and x < 0.08 and absf(y) < 0.025 else INF
-		"chaudiere":
+		"chaudiere", "forgee":
 			return 0.3 if absf(ici.x) < 0.5 * Pieces.longueur_chaudiere_m(piece) and absf(ici.y) < piece.rayon_m else INF
 		"foyer":
 			return 0.25 if absf(ici.x) < 0.5 * Pieces.FOYER_M.x and absf(ici.y) < 0.5 * Pieces.FOYER_M.y else INF
