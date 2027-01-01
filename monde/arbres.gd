@@ -5,7 +5,7 @@ extends RefCounted
 const Modeles := preload("res://monde/modeles.gd")
 const Tronc := preload("res://sim/tronc.gd")
 
-const COUPABLES := ["prairie_arbre_a", "prairie_arbre_b"]
+const COUPABLES := ["prairie_arbre_a", "prairie_arbre_b", "prairie_arbre_c"]
 const FEUILLAGE_KG_M3 := 2.0  # branches et feuilles, air compris
 const PENCHE := 0.12
 const SOUS_TERRE_M := 0.5

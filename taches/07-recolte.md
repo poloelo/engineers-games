@@ -16,7 +16,7 @@ Savoir si frapper, abattre et détacher est amusant en soi, avant d'ajouter quoi
 ## Fini quand
 
 - [x] Test : énergie d'un coup, bois tranché, résistance du bois entamé, joint de roche, calculés à la main.
-- [x] Test : l'arbre tombe du côté entaillé, pour 8 directions, 2 arbres et 3 tailles.
+- [x] Test : l'arbre tombe du côté entaillé, pour 8 directions, 3 arbres et 3 tailles.
 - [x] Test : aucune matière perdue quand un bloc part en miettes ou qu'un tronc se débite.
 - [x] Test : un arbre du décor se coupe, et la sauvegarde s'en souvient.
 - [x] La partie automatique abat, débite et porte ses rondins.

@@ -103,7 +103,7 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 - La nuit du mode dev est approximative : les feuillages y restent trop clairs, car le jeu n'a pas encore de nuit.
 - Le personnage ne bouge pas les jambes. On ne le voit qu'au menu, par son ombre, et en mode dev.
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
-- Seuls les deux arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
+- Seuls les trois arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
 - Une seule main tient le manche, et le feuillage disparaît d'un coup quand les branches cassent.
 - Un rondin ne se fend pas dans la longueur, et on ne taille rien.
 - Les rivières n'entraînent ni le joueur ni les objets : leur courant ne se voit qu'à la surface. Créer un monde prend environ cinq secondes.
