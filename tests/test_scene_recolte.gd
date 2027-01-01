@@ -191,16 +191,16 @@ func test_decor_coupable_et_sauvegarde(p_arbre: SceneTree) -> bool:
 	var ailleurs: bool = recolte._cle(cible.id) not in recolte._enleves
 	jeu.planete.ici = 0
 	ok = _dire("Toujours là sur la planète voisine", ailleurs and recolte._cle(cible.id) in recolte._enleves, ailleurs) and ok
-	# Une partie d'avant les autres planètes, dont les cellules n'ont pas de numéro de planète.
+	# Une partie gardée avec « 0: » devant les cellules de la première planète.
 	var ancien: Dictionary = recolte.etat().enleves
 	var sans := {}
 	for cle: String in ancien:
-		sans[cle.trim_prefix("0:")] = ancien[cle]
+		sans["0:" + cle] = ancien[cle]
 	var texte := JSON.stringify(jeu.etat(), "", true, true)
 	var vieux: Dictionary = JSON.parse_string(texte)
 	vieux.recolte.enleves = JSON.parse_string(JSON.stringify(sans))
 	jeu.commencer(vieux)
-	ok = _dire("Ancienne partie : ce qui est coupé le reste", recolte._enleves == ancien, recolte._enleves == ancien) and ok
+	ok = _dire("Partie avec l'autre écriture : ce qui est coupé le reste", recolte._enleves == ancien, recolte._enleves == ancien) and ok
 	var ou: Vector3 = recolte.vivants[-1].global_position
 	var fond: float = recolte.vivants[-1].sim.entailles[0].fond
 	jeu.commencer(JSON.parse_string(texte))

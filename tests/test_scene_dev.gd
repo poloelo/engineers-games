@@ -191,3 +191,37 @@ func test_aller_partout(p_arbre: SceneTree) -> bool:
 			ok = false
 	_fermer()
 	return ok
+
+
+## Chaque bouton de planète pose debout sur la terre ferme, à deux endroits différents. Un endroit copié
+## là-bas puis collé depuis l'atelier y ramène, et la carte de la première planète remarche ensuite.
+func test_aller_sur_les_planetes(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var jeu: Node = scene.get_node("Jeu")
+	var outils: RefCounted = scene.get_node("PanneauDev").outils
+	var ok := true
+	for i in range(1, outils.PLANETES.size() + 1):
+		ok = outils.aller_planete(i, true) and ok
+		var premier: Array = outils.ou_suis_je().direction
+		ok = outils.aller_planete(i) and ok
+		await _attendre(40)
+		var ici: Dictionary = outils.ou_suis_je()
+		var pieds: float = ici.haut - jeu.pieds_m()
+		print("  %s : pieds à %.2f m du sol, debout à %.4f" % [outils.PLANETES[i - 1], pieds, jeu.joueur.up_direction.dot(jeu.planete.haut_en(jeu.joueur.global_position))])
+		ok = ici.astre == i and ici.direction != premier and absf(pieds) < 1.0 and ok
+		jeu.joueur.hausser(-0.3)
+		var la: Vector3 = jeu.joueur.global_position
+		var origine: RefCounted = jeu.planete.position_de(la)
+		var regard: Vector3 = -jeu.joueur.global_basis.z
+		var texte: String = outils.copier_endroit()
+		outils.aller_lieu("Atelier")
+		ok = jeu.planete.ici == 0 and ok
+		ok = not outils.coller_endroit(texte).is_empty() and ok
+		var ecart_m: float = la.distance_to(jeu.planete.point_de(origine) - jeu.planete.point_de(jeu.planete.position_de(jeu.joueur.global_position)) + la)
+		var tourne: float = regard.angle_to(-jeu.joueur.global_basis.z)
+		print("  écart au retour : %.1f mm, %.4f rad" % [1000.0 * ecart_m, tourne])
+		ok = jeu.planete.ici == i and ecart_m < 0.05 and tourne < 0.002 and absf(jeu.joueur.hausse_rad() + 0.3) < 0.002 and ok
+		outils.aller_lieu("Atelier")
+	ok = jeu.planete.ici == 0 and jeu.reperer(jeu.joueur.global_position).z > 1.0 and ok
+	_fermer()
+	return ok
