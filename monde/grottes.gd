@@ -36,6 +36,9 @@ func chercher(archipel: Archipel, graine: int, altitude_en: Callable, sur_une_to
 				for autre in liste:
 					for p: Vector3 in autre.points:
 						eviter.append(Vector2(p.x, p.y))
+				# Son propre sentier n'arrive pas par-dessus le couloir : il en creuserait le toit.
+				for k in range(26, g.points.size()):
+					eviter.append(Vector2(g.points[k].x, g.points[k].y))
 				if archipel.relier(g.ou - g.sens * 7.0, g.sol_m, altitude_en, eviter):
 					liste.append(g)
 					break

@@ -65,7 +65,8 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 
 « Nouvelle partie » ouvre les réglages du monde : une graine (un nombre ou un mot) et cinq curseurs, relief, densité, taille des biomes, étrangeté, danger. La même graine avec les mêmes curseurs redonne le même monde.
 
-- Onze milieux : prairie, forêt géante, désert rouge à canyons, jardins suspendus, champs de lave, glaciers, forêt de champignons, désert de sel, sources chaudes en terrasses, marais, corail sec. Ils s'emboîtent : les sources entourent la lave, le sel est au creux du désert. Des chaînes de collines et de falaises enferment des plaines. Un échantillon est sur l'île de départ, les grandes étendues sont sur les terres voisines et le reste de la planète.
+- La première planète est surtout faite de milieux classiques : prairie, forêt, désert rouge à canyons, montagnes et neige, côtes, un peu de marais. Sur l'île, la prairie couvre plus de la moitié des terres. Les milieux bizarres (jardins suspendus, champignons géants, sel, sources chaudes, corail sec) sont de petites poches, environ 1 % de l'île chacun, pas tous présents dans chaque monde. Le curseur étrangeté règle leur nombre et leur taille. Des chaînes de collines et de falaises enferment des plaines.
+- Trois autres planètes, visibles au nord-ouest dans le ciel de l'atelier : feu (1 800 km, mers de lave, volcans avec leur lac), toxique (3 000 km, brume, marais acides, champignons géants) et glace (1 000 km, petite, gravité six fois plus faible, montagnes de plusieurs kilomètres). On y va avec F4, en visant la planète et en gardant W ; Maj va cinq fois plus vite. Sans Maj, compter une minute environ. La vitesse baisse toute seule à l'approche, puis F4 pour se poser. La partie se sauvegarde aussi là-bas, et H ramène à l'atelier. Chacune a sa taille, sa gravité et son relief réglables dans `monde/reglages.gd` (le menu de cette branche ne montre pas encore ces curseurs).
 - Trois étages : des grottes à filon de cuivre dans les parois, le sol, et des jardins portés par des plantes-ballons, reliés aux tours par des ponts.
 - Les rivières suivent la pente jusqu'à la mer. Elles se passent à gué, et le seau s'y remplit.
 - Espace : sauter. Le chapeau d'un champignon fait rebondir, un peu moins haut à chaque fois.
@@ -124,6 +125,7 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 - Seuls les trois arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
 - Une seule main tient le manche, et le feuillage disparaît d'un coup quand les branches cassent.
 - Un rondin ne se fend pas dans la longueur, et on ne taille rien.
+- Les planètes ne bougent pas et n'attirent qu'une à la fois. Leur air, leur acide et leur froid sont sans danger. On n'y va qu'avec le vol de test, pas encore avec une machine.
 - Les rivières n'entraînent ni le joueur ni les objets : leur courant ne se voit qu'à la surface. Créer un monde prend environ cinq secondes.
 - Dans de rares mondes, la rampe d'une tour est trop étroite pour monter (une tour sur douze mondes essayés).
 - La fluidité sur une vraie carte graphique n'a pas été mesurée (1 à 2,5 millions de triangles, 600 à 1000 appels de dessin par image).

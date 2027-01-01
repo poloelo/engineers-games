@@ -483,24 +483,24 @@ def arbre_mort():
 
 
 def ballon():
-    """Une poche de gaz de 11 m à côtes, et ses racines qui pendent. L'attache est à l'origine, 18 m sous le sommet."""
-    g = Grille((-6.2, 4, -6.2), (6.2, 18.6, 6.2), 100, 95)
+    """Une poche de gaz de 11 m à côtes, au bout d'une longue tige. L'attache est à l'origine, 24 m sous le sommet."""
+    g = Grille((-6.2, 10, -6.2), (6.2, 24.6, 6.2), 100, 95)
     a = np.arctan2(g.z, g.x)
     r = np.hypot(g.x, g.z)
-    prof = np.interp(g.y, [4, 5, 6.2, 8, 10.5, 13, 15.5, 17.3, 18.2], [0.3, 0.55, 1.5, 3.7, 5.3, 5.6, 4.5, 2.3, 0])
+    prof = np.interp(g.y - 6, [4, 5, 6.2, 8, 10.5, 13, 15.5, 17.3, 18.2], [0.3, 0.55, 1.5, 3.7, 5.3, 5.6, 4.5, 2.3, 0])
     d = (r - prof * (1 + 0.055 * np.cos(9 * a))) * 0.7
 
     def peau(p, n):
-        t = np.clip((p[:, 1:2] - 5) / 13, 0, 1)
+        t = np.clip((p[:, 1:2] - 11) / 13, 0, 1)
         cote = 0.5 + 0.5 * np.cos(9 * np.arctan2(p[:, 2:3], p[:, 0:1]))
-        c = np.array([0.78, 0.36, 0.46]) * (1 - t) + np.array([0.98, 0.80, 0.62]) * t
-        return c * (0.80 + 0.22 * cote)
+        c = np.array([0.93, 0.66, 0.50]) * (1 - t) + np.array([1.0, 0.92, 0.74]) * t
+        return c * (0.86 + 0.14 * cote)
     poche = maille(g, d, 2600, peau, False)
-    g = Grille((-2.4, -0.3, -2.4), (2.4, 6.2, 2.4), 110, 96)
-    b = [((0, -0.2, 0), (0, 5.5, 0), 0.20, 0.42)]
-    for i in range(6):
-        k = i * 1.05
-        b.append(((0, 5.2, 0), (1.5 * np.cos(k), 2.2 + 0.5 * (i % 3), 1.5 * np.sin(k)), 0.15, 0.05))
+    g = Grille((-1.6, -0.3, -1.6), (1.6, 12.2, 1.6), 150, 96)
+    b = [((0, -0.2, 0), (0.25, 6, 0.1), 0.20, 0.16), ((0.25, 6, 0.1), (0, 11.5, 0), 0.16, 0.36)]
+    for i in range(4):
+        k = i * 1.57
+        b.append(((0, 11.2, 0), (1.1 * np.cos(k), 9.0 + 0.5 * (i % 3), 1.1 * np.sin(k)), 0.12, 0.05))
     return assembler(poche, maille(g, tronc(g, b), 900, np.array([0.45, 0.33, 0.27])))
 
 
@@ -509,12 +509,12 @@ def jardin():
     g = Grille((-13.5, -13, -13.5), (13.5, 2.2, 13.5), 130, 98)
     a = np.arctan2(g.z, g.x)
     r = np.hypot(g.x, g.z) * (1 + 0.09 * np.sin(3 * a) + 0.05 * np.sin(7 * a + 1))
-    fond = -11.5 * np.clip(1 - (r / 12.0) ** 1.5, 0, 1) - 1.1
+    fond = -4.5 * np.clip(1 - (r / 12.0) ** 1.5, 0, 1) - 1.1
     d = np.maximum(np.maximum(g.y - 0.25 * np.cos(r * 0.3), (fond - g.y) * 0.6), (r - 12.0) * 0.9) + 0.55 * g.bruit(2.6, (1, 2, 1)) * np.clip(-g.y, 0, 1)
     for i in range(14):
         b = i * 2.4
         q = 9.5 * np.sqrt((i + 0.5) / 14)
-        d = union(d, g.tige((q * np.cos(b), -1.5, q * np.sin(b)), (0.8 * q * np.cos(b + 0.3), -5.0 - 7.0 * (1 - q / 12), 0.8 * q * np.sin(b + 0.3)), 0.75, 0.16), 0.6)
+        d = union(d, g.tige((q * np.cos(b), -1.5, q * np.sin(b)), (0.8 * q * np.cos(b + 0.3), -3.5 - 4.5 * (1 - q / 12), 0.8 * q * np.sin(b + 0.3)), 0.75, 0.16), 0.6)
 
     def terre(p, n):
         dessus = np.clip(3 * n[:, 1:2] - 1.4, 0, 1) * (p[:, 1:2] > -1.5)

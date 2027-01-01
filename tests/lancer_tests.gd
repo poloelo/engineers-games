@@ -21,6 +21,7 @@ const SUITES := [
 	preload("res://tests/test_monde.gd"),
 	preload("res://tests/test_parties.gd"),
 	preload("res://tests/test_recolte.gd"),
+	preload("res://tests/test_astres.gd"),
 ]
 
 ## Ceux-là ont besoin de l'arbre de scène.

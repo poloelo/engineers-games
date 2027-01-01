@@ -10,6 +10,7 @@ extends Node3D
 
 signal recentre(decalage: Vector3)
 signal change  ## Un autre monde vient de remplacer celui-ci.
+signal astre_change  ## On vient de passer dans l'attraction d'une autre planète.
 
 const Joueur := preload("res://monde/joueur.gd")
 const Cube := preload("res://monde/cube.gd")
@@ -17,20 +18,27 @@ const Morceau := preload("res://monde/morceau.gd")
 const Position := preload("res://monde/position.gd")
 const Relief := preload("res://monde/relief.gd")
 const Reglages := preload("res://monde/reglages.gd")
+const Astres := preload("res://monde/astres.gd")
 
 const DISTANCE_RECENTRAGE_M := 1500.0
 const DISTANCE_ACTIVE_M := 2000.0  # avec le recentrage, tout reste à moins de 4 km de l'origine
 const DISTANCE_REPRISE_M := 1900.0
 const PORTEE_SOL_M := 15.0  # sol solide autour de chaque corps
 const PAS_SURVEILLANCE_M := 3.0
+const PRISE := 1.3  # une autre planète doit attirer plus fort de tant pour prendre le relais
 
 @export var graine := 8
 @export var joueur: Joueur
 @export var fixes: Array[Node3D]  ## Posés au départ, ils ne bougent plus.
 @export var objets: Array[RigidBody3D]
 
-var relief: Relief
-var origine := Position.new()
+var relief: Relief  ## Celui de la planète du départ.
+var origine := Position.new()  ## Depuis le centre de la planète du départ, où qu'on soit.
+
+var astres: Array[Astres.Fiche] = []
+var reliefs: Array[Relief] = []
+var ici := 0  ## La planète qui attire le joueur.
+var sol: Relief  ## Le relief de celle-là.
 
 var _base_depart := Basis()
 var _positions: Dictionary[Node3D, Position] = {}  ## En 64 bits : ce qui est fixe ou en pause.
@@ -43,7 +51,7 @@ var _besoins: Dictionary[Node3D, Array] = {}
 
 func _ready() -> void:
 	process_physics_priority = 100  # après les mouvements du joueur
-	relief = Relief.new(graine)
+	_tirer(Reglages.new(graine))
 	var haut := Vector3(Relief.DEPART_X, Relief.DEPART_Y, Relief.DEPART_Z).normalized()
 	_base_depart = Basis(Quaternion(Vector3.UP, haut))
 	var rayon_m := Relief.RAYON_M + relief.altitude_depart_m
@@ -62,6 +70,23 @@ func _ready() -> void:
 func refaire(reglages: Reglages) -> void:
 	if relief and reglages.en_texte() == relief.reglages.en_texte():
 		return
+	_oublier_sols()
+	_tirer(reglages)
+	_regler_gravite()
+	change.emit()
+
+
+func _tirer(reglages: Reglages) -> void:
+	relief = Relief.new(reglages.graine, reglages)
+	astres = Astres.systeme(reglages)
+	reliefs = [relief]
+	for i in range(1, astres.size()):
+		reliefs.append(Relief.new(0, Astres.reglages_de(astres[i], i, reglages), astres[i]))
+	ici = 0
+	sol = relief
+
+
+func _oublier_sols() -> void:
 	_attendre()
 	for id: Vector4i in _sols.keys():
 		_sols[id].free()
@@ -69,8 +94,39 @@ func refaire(reglages: Reglages) -> void:
 	_surveilles.clear()
 	_besoins.clear()
 	_demandes.clear()
-	relief = Relief.new(reglages.graine, reglages)
-	change.emit()
+
+
+## Change de planète si une autre attire bien plus fort ici. En vol, c'est à mi-chemin, loin de tout sol.
+func choisir_astre() -> void:
+	var p := position_de(joueur.global_position)
+	var fort := 0.0
+	var celui := ici
+	for i in astres.size():
+		var f := astres[i]
+		var d2 := (p.x_m - f.x_m) ** 2 + (p.y_m - f.y_m) ** 2 + (p.z_m - f.z_m) ** 2
+		var g := f.g_m_s2 * f.rayon_m * f.rayon_m / maxf(d2, 1.0) * (PRISE if i == ici else 1.0)
+		if g > fort:
+			fort = g
+			celui = i
+	if celui == ici:
+		return
+	_oublier_sols()
+	ici = celui
+	sol = reliefs[ici]
+	_regler_gravite()
+	astre_change.emit()
+
+
+## Pose le joueur sur une planète, debout, à cette hauteur au-dessus du sol. Direction : depuis le centre.
+func aller(numero: int, direction: Vector3, hauteur_m: float) -> void:
+	var d := direction.normalized()
+	var f := astres[numero]
+	var r := f.rayon_m + maxf(0.0, reliefs[numero].altitude_m(d.x, d.y, d.z)) + hauteur_m
+	joueur.velocity = Vector3.ZERO
+	var base := Basis(Quaternion(Vector3.UP, d))
+	joueur.global_transform = Transform3D(base, point_de(Position.new(f.x_m + d.x * r, f.y_m + d.y * r, f.z_m + d.z * r)))
+	recentrer(joueur.global_position.round())
+	choisir_astre()
 
 
 ## Le sol sous le joueur est prêt avant la première chute.
@@ -78,8 +134,8 @@ func _sol_tout_de_suite() -> void:
 	for id in _morceaux_autour(joueur):
 		if id in _sols:
 			continue
-		var morceau := Morceau.new(id)
-		morceau.calculer(relief)
+		var morceau := Morceau.new(id, sol.rayon_m)
+		morceau.calculer(sol)
 		_ajouter_sol(morceau, morceau.faces_collision())
 
 
@@ -96,6 +152,7 @@ func _attendre() -> void:
 func _physics_process(_delta: float) -> void:
 	if joueur.global_position.length() > DISTANCE_RECENTRAGE_M:
 		recentrer(joueur.global_position.round())
+		choisir_astre()
 	_mettre_en_pause()
 	_suivre_sols()
 
@@ -110,24 +167,48 @@ func point_de(position_64: Position) -> Vector3:
 	return Vector3(position_64.x_m - origine.x_m, position_64.y_m - origine.y_m, position_64.z_m - origine.z_m)
 
 
+## Position depuis le centre de la planète où l'on est.
+func locale_de(point: Vector3) -> Position:
+	var f := astres[ici]
+	return Position.new(origine.x_m - f.x_m + point.x, origine.y_m - f.y_m + point.y, origine.z_m - f.z_m + point.z)
+
+
+func point_local(locale: Position) -> Vector3:
+	var f := astres[ici]
+	return Vector3(locale.x_m + f.x_m - origine.x_m, locale.y_m + f.y_m - origine.y_m, locale.z_m + f.z_m - origine.z_m)
+
+
 func altitude_sol_m(point: Vector3) -> float:
-	var p := position_de(point)
+	var p := locale_de(point)
 	var r := p.rayon_m()
-	return relief.altitude_m(p.x_m / r, p.y_m / r, p.z_m / r)
+	return sol.altitude_m(p.x_m / r, p.y_m / r, p.z_m / r)
 
 
 func altitude_m(point: Vector3) -> float:
-	return position_de(point).rayon_m() - Relief.RAYON_M
+	return locale_de(point).rayon_m() - sol.rayon_m
 
 
 func haut_en(point: Vector3) -> Vector3:
+	return (point - point_local(Position.new())).normalized()
+
+
+## La gravité ici, la même que celle donnée à Jolt. Pour un corps que Jolt ne fait pas tomber lui-même
+## (le joueur), get_gravity() garde la valeur du dernier recentrage, prise jusqu'à 1,5 km plus loin.
+func gravite_en(point: Vector3) -> Vector3:
+	var vers := point_local(Position.new()) - point
+	var f := astres[ici]
+	return vers.normalized() * f.g_m_s2 * f.rayon_m * f.rayon_m / maxf(vers.length_squared(), 1.0)
+
+
+## Le haut selon la planète du départ, même quand on est ailleurs.
+func haut_depart_en(point: Vector3) -> Vector3:
 	return (point - point_de(Position.new())).normalized()
 
 
 ## Distance à l'atelier en suivant la courbe de la planète, au niveau zéro.
 func distance_depart_m(point: Vector3) -> float:
 	var depart := Vector3(Relief.DEPART_X, Relief.DEPART_Y, Relief.DEPART_Z)
-	return haut_en(point).angle_to(depart) * Relief.RAYON_M
+	return haut_depart_en(point).angle_to(depart) * Relief.RAYON_M
 
 
 ## Repère de l'atelier dans le monde affiché.
@@ -139,7 +220,7 @@ func repere_depart() -> Transform3D:
 
 ## Le sol sous ce corps est-il déjà solide ?
 func sol_pret(corps: Node3D) -> bool:
-	return _id_sous(position_de(corps.global_position)) in _sols
+	return _id_sous(locale_de(corps.global_position)) in _sols
 
 
 ## Déplace l'origine. Le décalage doit être en mètres entiers : la soustraction est alors exacte.
@@ -154,8 +235,9 @@ func recentrer(decalage: Vector3) -> void:
 	_regler_gravite()
 	for noeud in places:
 		_deplacer(noeud, Transform3D(noeud.global_basis, places[noeud]))
-	for sol: StaticBody3D in _sols.values():
-		sol.global_position = point_de(sol.get_meta("centre"))
+	for corps: StaticBody3D in _sols.values():
+		corps.global_position = point_local(corps.get_meta("centre"))
+		corps.force_update_transform()  # Jolt le sait tout de suite : sinon le joueur tombe pendant un pas
 	recentre.emit(decalage)
 
 
@@ -174,12 +256,13 @@ func _tous() -> Array[Node3D]:
 	return tous
 
 
-## Gravité vers le centre, en 1/r² comme une vraie planète, égale à celle du projet au niveau zéro.
+## Gravité vers le centre, en 1/r² comme une vraie planète, celle de la fiche au niveau zéro.
 func _regler_gravite() -> void:
 	var espace := get_world_3d().space
 	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY_IS_POINT, true)
-	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY_POINT_UNIT_DISTANCE, Relief.RAYON_M)
-	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, point_de(Position.new()))
+	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY_POINT_UNIT_DISTANCE, astres[ici].rayon_m)
+	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY, astres[ici].g_m_s2)
+	PhysicsServer3D.area_set_param(espace, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, point_local(Position.new()))
 
 
 ## Jolt ne téléporte pas un corps cinématique : il le fait glisser, et pousser ce qu'il touche.
@@ -240,7 +323,7 @@ func _suivre_sols() -> void:
 		_demandes = utiles
 		for id in utiles:
 			if id not in _sols and not _en_calcul(id):
-				var morceau := Morceau.new(id)
+				var morceau := Morceau.new(id, sol.rayon_m)
 				var faces := []
 				morceau.set_meta("faces", faces)
 				_taches[WorkerThreadPool.add_task(_calculer.bind(morceau, faces), true)] = morceau
@@ -255,7 +338,7 @@ func _suivre_sols() -> void:
 
 
 func _calculer(morceau: Morceau, faces: Array) -> void:
-	morceau.calculer(relief)
+	morceau.calculer(sol)
 	faces.append(morceau.faces_collision())
 
 
@@ -271,16 +354,16 @@ func _ajouter_sol(morceau: Morceau, faces: PackedVector3Array) -> void:
 	triangles.set_faces(faces)
 	var forme := CollisionShape3D.new()
 	forme.shape = triangles
-	var sol := StaticBody3D.new()
-	sol.add_child(forme)
-	sol.set_meta("centre", morceau.centre)
-	add_child(sol)
-	sol.global_position = point_de(morceau.centre)
-	_sols[morceau.id] = sol
+	var corps := StaticBody3D.new()
+	corps.add_child(forme)
+	corps.set_meta("centre", morceau.centre)
+	add_child(corps)
+	corps.global_position = point_local(morceau.centre)
+	_sols[morceau.id] = corps
 
 
 func _id_sous(p: Position) -> Vector4i:
-	return Cube.trouver(p.x_m, p.y_m, p.z_m, Morceau.NIVEAU_FIN)
+	return Cube.trouver(p.x_m, p.y_m, p.z_m, sol.niveau_fin)
 
 
 func _morceaux_autour(noeud: Node3D) -> Array[Vector4i]:
@@ -288,7 +371,7 @@ func _morceaux_autour(noeud: Node3D) -> Array[Vector4i]:
 	var base := Basis(Quaternion(Vector3.UP, haut_en(noeud.global_position)))
 	for i in range(-1, 2):
 		for j in range(-1, 2):
-			var id := _id_sous(position_de(noeud.global_position + base * Vector3(i * PORTEE_SOL_M, 0.0, j * PORTEE_SOL_M)))
+			var id := _id_sous(locale_de(noeud.global_position + base * Vector3(i * PORTEE_SOL_M, 0.0, j * PORTEE_SOL_M)))
 			if id not in ids:
 				ids.append(id)
 	return ids

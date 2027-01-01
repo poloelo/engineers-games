@@ -35,9 +35,9 @@ var normales_mer := PackedVector3Array()
 var _perces: Dictionary[int, bool] = {}  ## Carreaux ouverts par l'entrée d'une grotte.
 
 
-func _init(p_id: Vector4i) -> void:
+func _init(p_id: Vector4i, rayon_m := Relief.RAYON_M) -> void:
 	id = p_id
-	taille_m = TAILLE_FACE_M / (1 << id.y)
+	taille_m = 0.5 * PI * rayon_m / (1 << id.y)
 
 
 func calculer(relief: Relief) -> void:
@@ -56,7 +56,7 @@ func calculer(relief: Relief) -> void:
 	var my := n.y + us[milieu] * a.y + vs[milieu] * b.y
 	var mz := n.z + us[milieu] * a.z + vs[milieu] * b.z
 	var ml := sqrt(mx * mx + my * my + mz * mz)
-	var mr := (Relief.RAYON_M + relief.altitude_m(mx / ml, my / ml, mz / ml)) / ml
+	var mr := (relief.rayon_m + relief.altitude_m(mx / ml, my / ml, mz / ml)) / ml
 	var cx := mx * mr
 	var cy := my * mr
 	var cz := mz * mr
@@ -86,7 +86,7 @@ func calculer(relief: Relief) -> void:
 			y /= l
 			z /= l
 			var altitude := relief.altitude_m(x, y, z, trouvees)
-			var r := Relief.RAYON_M + altitude
+			var r := relief.rayon_m + altitude
 			var k := j * large + i
 			points[k] = Vector3(x * r - cx, y * r - cy, z * r - cz)
 			hauts[k] = Vector3(x, y, z)
@@ -144,7 +144,7 @@ func calculer(relief: Relief) -> void:
 			milieux2[4 * (POINTS * POINTS + c) + i2] = milieux2[4 * _bord(c) + i2]
 		if baigne:
 			fonds[POINTS * POINTS + c] = fonds[_bord(c)]
-	if id.y >= NIVEAU_FIN - 2:
+	if id.y >= NIVEAU_FIN - 2 and not relief.fiche:
 		_percer(relief, hauts, h, large)
 	if baigne:
 		_ajouter_jupe(mer, normales_mer, hauts[large * milieu + milieu])

@@ -54,7 +54,7 @@ func _cacher(id: Vector4i) -> void:
 
 func _replacer() -> void:
 	for id in _noeuds:
-		_noeuds[id].global_position = decor.planete.point_de(decor.cellules[id].centre)
+		_noeuds[id].global_position = decor.planete.point_local(decor.cellules[id].centre)
 
 
 func _montrer(c: Semis.Cellule) -> void:
@@ -91,7 +91,7 @@ func _montrer(c: Semis.Cellule) -> void:
 	for g in c.grottes:
 		_ajouter(noeud, Decor.mesh_grotte(c, g), _matiere("grotte", null, null))
 	add_child(noeud)
-	noeud.global_position = decor.planete.point_de(c.centre)
+	noeud.global_position = decor.planete.point_local(c.centre)
 	_noeuds[c.id] = noeud
 
 
