@@ -1,6 +1,6 @@
 extends RefCounted
 ## Les textes du monde bleu : le nom de chaque objet, à quoi il sert, ce que changent ses réglages.
-## Ils décrivent ce que fait la simulation. Ils ne disent pas comment réussir une machine, et ne donnent pas de chiffre.
+## Ils décrivent ce que fait la simulation, et ce qui manque à une machine qui ne marche pas. Ils ne donnent pas de chiffre.
 ##
 ## court : sous la case de la bande. reglages et attaches : [nom, explication], avec les clés de sim/pieces.gd.
 
@@ -168,17 +168,63 @@ const PIECES := {
 		"reglages": {},
 		"attaches": {},
 	},
-	"exemple": {
-		"nom": "Machine d'exemple", "court": "Exemple",
-		"quoi": "Une machine à vapeur complète qui vide un puits. À poser, à regarder tourner et à démonter.",
-		"reglages": {},
+	"robinet": {
+		"nom": "Robinet", "court": "Robinet",
+		"quoi": "Ouvre ou ferme un tuyau de vapeur. Un clic dessus suffit.",
+		"reglages": {
+			"ouverture": ["Le levier", "Le tirer pour n'ouvrir qu'un peu. Dans le sens du tuyau, il est ouvert ; en travers, fermé."],
+		},
+		"attaches": {
+			"entree": ["Un côté", "La vapeur peut venir d'ici."],
+			"sortie": ["L'autre côté", "Ou d'ici. Sans tuyau, elle part à l'air."],
+		},
+	},
+	"sifflet": {
+		"nom": "Sifflet à vapeur", "court": "Sifflet",
+		"quoi": "Un tube qui chante quand la vapeur y passe. Plusieurs sifflets et des robinets font un orgue.",
+		"reglages": {
+			"longueur_m": ["La longueur", "Tirer le haut du tube. Plus long, le son est plus grave."],
+		},
+		"attaches": {
+			"entree": ["Vapeur", "La vapeur qui le fait chanter. Il en mange un peu."],
+		},
+	},
+	"roue_pales": {
+		"nom": "Roue à pales", "court": "Roue à pales",
+		"quoi": "Le moteur le plus simple : un jet d'eau ou de vapeur pousse ses pales, et elle tourne. Elle démarre toute seule.",
+		"reglages": {
+			"rayon_m": ["Le rayon", "Tirer le bord. Plus grande, elle tourne moins vite, avec plus de force."],
+		},
+		"attaches": {
+			"jet": ["Jet de vapeur", "Relié à une chaudière. Le jet est très rapide mais léger : il aime les petites roues."],
+			"eau": ["Jet d'eau", "Relié à une chute d'eau. Lent et lourd, il pousse fort."],
+		},
+	},
+	"lampe": {
+		"nom": "Lampe à dynamo", "court": "Lampe",
+		"quoi": "À poser sur un axe. Quand il tourne, la bobine fait du courant et la lampe s'allume. Trop vite, elle grille. R la répare.",
+		"reglages": {
+			"tours": ["Le fil", "Tirer le bord de la bobine. Plus de fil, elle éclaire à plus petite vitesse, mais freine plus l'axe."],
+		},
 		"attaches": {},
 	},
-	"vide": {
-		"nom": "Feuille blanche", "court": "Effacer",
-		"quoi": "Retire toutes les pièces d'un coup. Ctrl+Z les fait revenir.",
-		"reglages": {},
+	"marteau": {
+		"nom": "Marteau-pilon", "court": "Marteau",
+		"quoi": "À poser sur un axe. À chaque demi-tour, une dent soulève la masse, puis la lâche sur l'enclume. Si l'axe va trop vite, elle n'a pas le temps de retomber.",
+		"reglages": {
+			"masse_kg": ["La masse", "Tirer son côté. Plus lourde, elle frappe plus fort, et il faut plus de force pour la lever."],
+		},
 		"attaches": {},
+	},
+	"trou_chute": {
+		"nom": "Chute d'eau", "court": "Chute d'eau",
+		"quoi": "De l'eau qui tombe de haut, sans limite. De quoi faire tourner une roue à pales sans feu.",
+		"reglages": {
+			"hauteur_m": ["La hauteur", "Tirer le haut de la colonne. De plus haut, l'eau sort plus vite et il en vient plus."],
+		},
+		"attaches": {
+			"eau": ["Eau", "À relier à une roue à pales."],
+		},
 	},
 }
 
@@ -192,6 +238,7 @@ const LIENS := {
 		},
 	},
 	"eau": {"nom": "Tuyau d'eau", "quoi": "Mène l'eau à une pompe, ou d'une pompe à une chaudière.", "reglages": {}},
+	"chute": {"nom": "Conduite forcée", "quoi": "Mène l'eau d'une chute aux pales d'une roue.", "reglages": {}},
 	"charbon": {"nom": "Goulotte à charbon", "quoi": "Apporte le charbon au foyer.", "reglages": {}},
 	"fumee": {"nom": "Conduit de fumée", "quoi": "Emmène la fumée du foyer.", "reglages": {}},
 	"courroie": {
@@ -207,11 +254,70 @@ const LIENS := {
 }
 
 const COMMANDES := [
-	["Clic maintenu", "poser, déplacer, régler, relier"], ["Clic droit", "retirer"], ["Molette", "zoom"],
-	["Ctrl+Z", "annuler"], ["R", "remettre à zéro"], ["Tab", "sortir"],
+	["Clic maintenu", "poser, déplacer, régler, relier"], ["Clic droit", "retirer"], ["Maj", "choisir plusieurs pièces"],
+	["Molette", "zoom"], ["Espace", "pause"], ["Tab", "sortir"],
 ]
+
+## Les modèles à calquer : [nom, à quoi ça ressemble].
+const MODELES := {
+	"roue_a_eau": ["Roue à eau", "De l'eau tombe sur une roue, et une lampe s'allume. Pour commencer."],
+	"marmite_qui_siffle": ["Marmite qui siffle", "Du feu, de l'eau, un robinet. Le premier pas avec la vapeur."],
+	"roue_a_vapeur": ["Roue à vapeur", "Un jet de vapeur sur une roue. Un vrai moteur, sans piston."],
+	"moteur": ["Machine à vapeur", "Piston, bielle, tiroir et volant. Plus forte, avec moins de charbon."],
+	"avec_marteau": ["Marteau-pilon", "La machine à vapeur soulève un marteau et le lâche."],
+	"avec_pompe": ["Vider un puits", "La machine à vapeur fait marcher une pompe."],
+}
+
+## Ce que dit sim/diagnostic.gd : ce qui manque, ou ce qui bloque.
+const CONSTATS := {
+	"cylindre_lumiere": "rien ne lui amène la vapeur. Il lui faut un tiroir, posé contre sa lumière.",
+	"cylindre_tige": "sa tige ne pousse rien. Relie-la au bout d'une manivelle.",
+	"tiroir_cylindre": "il n'est pas contre un cylindre.",
+	"tiroir_admission": "la vapeur ne lui arrive pas. Relie son entrée à la chaudière.",
+	"tiroir_tige": "rien ne le fait glisser. Relie sa tige à un excentrique, sur le même axe que la manivelle.",
+	"pompe_tige": "rien ne bouge son piston. Relie sa tige au bout d'une manivelle.",
+	"pompe_aspiration": "elle n'a pas d'eau à prendre. Relie-la à un puits ou à une arrivée d'eau.",
+	"soupape_entree": "elle ne surveille rien. Pose-la sur une chaudière.",
+	"sifflet_entree": "il n'a pas de vapeur.",
+	"robinet_entree": "un de ses côtés n'est relié à rien.",
+	"robinet_sortie": "un de ses côtés n'est relié à rien.",
+	"robinet_ferme": "il est fermé. Un clic l'ouvre.",
+	"poulie_gorge": "il lui manque une courroie vers une autre poulie.",
+	"manivelle_maneton": "rien n'est accroché à son bout.",
+	"excentrique_maneton": "il ne pousse aucun tiroir.",
+	"roue_sans_jet": "rien ne la pousse. Relie-la à une chute d'eau ou à une chaudière.",
+	"foyer_seul": "il ne chauffe rien. Une chaudière doit être posée juste au-dessus.",
+	"foyer_charbon": "sans arrivée de charbon, il s'éteindra quand son tas sera fini.",
+	"foyer_eteint": "il n'a plus de charbon.",
+	"foyer_fumee": "sans sortie de fumée, son feu étouffe.",
+	"chaudiere_vide": "elle n'a plus d'eau. R la remplit, une pompe aussi.",
+	"chaudiere_sans_feu": "rien ne la chauffe. Glisse un foyer dessous.",
+	"eclate": "la pression l'a fait éclater. R la répare.",
+	"trop_pres": "trop près de l'axe : la bielle est trop courte pour faire le tour. Éloigne-le.",
+	"piston_sort": "sa course est trop courte pour cette manivelle : le piston sort.",
+	"calage": "il va en même temps que la manivelle, la vapeur entre au mauvais moment. Fais tourner son rond autour de l'axe.",
+	"lampe_grillee": "trop de courant, le filament a fondu. R la répare.",
+	"engrenages_coinces": "ces roues se bloquent entre elles.",
+	"courroie_glisse": "l'effort est trop grand, elle glisse.",
+}
+
+const VIDE := "Feuille vide. Prends une pièce à gauche, ou ouvre « Modèles »."
+const ELAN := "Tout est prêt : lance la grande roue à la main, dans le sens de la flèche."
+const EN_PAUSE := "En pause. On peut construire, Espace pour reprendre."
+const CALQUE_FINI := "Le modèle est complet."
+const RELIER := "Lâche sur un point allumé, ou n'importe où sur la pièce à relier."
 
 
 ## Le texte d'un lien. Une bielle se relie dans les deux sens.
 static func lien(nature: String) -> Dictionary:
 	return LIENS["pousse" if nature == "tourne" else nature]
+
+
+static func attache(type: String, port: String) -> String:
+	return PIECES[type].attaches[port][0].to_lower()
+
+
+static func refus(type_de: String, port_de: String, type_vers: String) -> String:
+	if type_vers == "":
+		return "« %s » doit finir sur une autre pièce." % PIECES[type_de].attaches[port_de][0]
+	return "%s : aucune attache ne va avec « %s » de la pièce « %s »." % [PIECES[type_vers].nom, attache(type_de, port_de), PIECES[type_de].court]

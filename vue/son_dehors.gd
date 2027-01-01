@@ -18,3 +18,4 @@ func lire() -> void:
 	for c: Dictionary in m.chaudieres.values():
 		synthese.puissance_bulles_w += c.chambre.puissance_bulles_w * SonBleu.A_TRAVERS_LA_TOLE
 		synthese.sous_ebullition_k = maxf(0.0, Chambre.temperature_ebullition_k(c.chambre.pression_pa()) - c.chambre.temperature_k)
+	synthese.sifflets = SonBleu.lire_sifflets(machine.posee.plan, m)

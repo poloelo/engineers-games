@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Le monde bleu : une aire où on construit des machines, qui marchent pendant qu'on les construit.
 ## En mètres, y vers le haut. Le monde réel est en pause pendant ce temps.
 ##
-## Tab : entrer et sortir. R : remettre la machine à zéro. Ctrl+Z, Ctrl+Y : annuler, refaire.
+## Tab : entrer et sortir. R : remettre la machine à zéro. Espace : pause. Ctrl+Z, Ctrl+Y : annuler, refaire.
 ## Clic maintenu sur une pièce de la bande : en poser une. Sur un point d'attache : relier.
 ## Sur une poignée ou un bord : régler. Dans une roue : la faire tourner. Ailleurs sur une pièce : la déplacer.
 ## Clic sur un robinet : l'ouvrir ou le fermer. Clic droit ou Suppr : retirer. Molette : zoom.
@@ -37,6 +37,10 @@ const PIED_PX := 30.0
 ## Les modèles à calquer ou à poser, du plus simple au plus compliqué.
 const MODELES := ["roue_a_eau", "marmite_qui_siffle", "roue_a_vapeur", "moteur", "avec_marteau", "avec_pompe"]
 
+## Dans quel ordre calquer : du feu vers ce qu'il fait marcher. Les autres pièces viennent après.
+const ORDRE_CALQUE := ["trou_chute", "chaudiere", "foyer", "trou_charbon", "trou_fumee", "soupape", "robinet", "sifflet", "roue_pales",
+	"cylindre", "manivelle", "excentrique", "tiroir", "volant"]
+
 const VUE_DEPART := Rect2(-1.5, -1.12, 2.75, 1.95)
 const ZOOM_MIN := 0.6
 const ZOOM_MAX := 8.0
@@ -49,6 +53,8 @@ const PRES_POIGNEE_PX := 12.0
 const PRES_AIMANT_PX := 20.0
 const PRES_CALQUE_PX := 70.0
 const CLIC_PX := 4.0  # la main qui bouge moins que ça n'a fait que cliquer
+
+const MANETON_LOIN_M := 0.06  # tiré plus loin que ça hors de sa roue, un maneton libre se relie au lieu de se régler
 
 const RAPPEL_MAIN_S := 15.0
 const GLISSE_RAD := 1.2  # au-delà de cet écart, la main glisse sur la roue
@@ -73,6 +79,7 @@ const SIFFLET_PIED_M := 0.03
 const LEVIER_M := 0.055
 const CALQUE_JUSTE_M := 0.012
 
+const RALENTI := 0.2
 const DIAGNOSTIC_S := 0.2
 const CALCUL_MAX_S := 0.011  # par image : au-delà, le temps du monde bleu ralentit
 
@@ -94,6 +101,8 @@ var refus := {}  ## Le dernier lien refusé : {de, port, vers}. Effacé au geste
 var calque: Plan = null  ## Le modèle dessiné en transparence.
 var calque_nom := ""
 var calque_faits := {}  ## Pièce du modèle -> pièce posée à sa place.
+var calque_etape := 0  ## Combien de pièces et de liens du modèle sont en place.
+var calque_total := 0
 var suite := {}  ## Le prochain geste du modèle : {piece} ou {lien, de, port_de, vers, port_vers}.
 var defile_px := 0.0
 
@@ -247,6 +256,8 @@ func _touche(event: InputEventKey) -> void:
 		refaire()
 	elif event.ctrl_pressed and event.keycode == KEY_D:
 		copier()
+	elif event.keycode == KEY_SPACE and not event.echo:
+		pause()
 	elif event.keycode == KEY_ESCAPE:
 		_lacher()
 		choisis.clear()
@@ -271,6 +282,14 @@ func refaire() -> void:
 	_lacher()
 	plan.refaire()
 	_oublier_disparus()
+
+
+func pause() -> void:
+	rythme = 0.0 if rythme > 0.0 else 1.0
+
+
+func au_ralenti() -> void:
+	rythme = 1.0 if rythme == RALENTI else RALENTI
 
 
 func peut_annuler() -> bool:
@@ -377,6 +396,8 @@ func _prendre(avec_maj := false) -> void:
 			_ecart = Vector2.ZERO
 			_ecart.x = valeur(tenu.id, tenu.nom) - _demandee(tenu.id, tenu.nom)
 		Geste.MANETON:
+			tenu.libre = not _est_prise(tenu.id, "maneton")
+			tenu.avant = plan.pieces[tenu.id]
 			plan.commencer_geste()
 			var bras := souris - Pieces.position(plan.pieces[tenu.id])
 			_ecart.x = Pieces.rayon_m(plan.pieces[tenu.id]) - bras.length()
@@ -405,6 +426,10 @@ func _tirer() -> void:
 			_garder_colle(func() -> void: _regler(tenu.id, tenu.nom, _demandee(tenu.id, tenu.nom) + _ecart.x))
 		Geste.MANETON:
 			var bras := souris - Pieces.position(plan.pieces[tenu.id])
+			var max_m: float = Pieces.REGLAGES[plan.pieces[tenu.id].type].get("rayon_m", [0.0, 0.0, Machine.EXCENTRIQUE_M])[2]
+			if tenu.libre and bras.length() > max_m + MANETON_LOIN_M:
+				_relier_au_lieu_de_regler()
+				return
 			# L'axe tourne : seul compte de combien la main a fait glisser le maneton.
 			var glisse := wrapf(bras.angle() - _angle_souris, -PI, PI)
 			_angle_souris = bras.angle()
@@ -414,8 +439,17 @@ func _tirer() -> void:
 			aimant = _ou_relier()
 
 
+func _relier_au_lieu_de_regler() -> void:
+	for nom: String in Pieces.REGLAGES[tenu.avant.type]:
+		plan.regler(tenu.id, nom, tenu.avant[nom])
+	plan.finir_geste()
+	geste = Geste.RELIER
+	tenu = {"geste": geste, "id": tenu.id, "port": "maneton"}
+	aimant = _ou_relier()
+
+
 func _lacher() -> void:
-	if not _a_bouge and geste in [Geste.DEPLACER, Geste.REGLER] and plan.pieces.has(tenu.id) and plan.pieces[tenu.id].type == "robinet":
+	if not _a_bouge and geste in [Geste.DEPLACER, Geste.REGLER, Geste.RELIER] and plan.pieces.has(tenu.id) and plan.pieces[tenu.id].type == "robinet":
 		plan.regler(tenu.id, "ouverture", 0.0 if plan.pieces[tenu.id].ouverture > 0.5 else 1.0)
 	match geste:
 		Geste.POSER, Geste.DEPLACER:
@@ -633,26 +667,34 @@ func _comparer_au_calque() -> void:
 	suite = {}
 	if calque == null:
 		return
+	calque_total = calque.pieces.size() + calque.liens.size()
 	for g: String in calque.pieces:
 		for id: String in plan.pieces:
 			if (plan.pieces[id].type == calque.pieces[g].type and not (geste == Geste.POSER and id == tenu.id)
 					and Pieces.position(plan.pieces[id]).distance_to(Pieces.position(calque.pieces[g])) < CALQUE_JUSTE_M):
 				calque_faits[g] = id
 				break
+	calque_etape = calque_faits.size()
 	# D'abord relier ce qui est posé, puis la pièce suivante.
 	for l: String in calque.liens:
 		var lien: Dictionary = calque.liens[l]
 		if calque_faits.has(lien.de) and calque_faits.has(lien.vers):
 			var de: String = calque_faits[lien.de]
 			var vers: String = calque_faits[lien.vers]
-			if not plan.liens.values().any(func(r: Dictionary) -> bool:
+			if plan.liens.values().any(func(r: Dictionary) -> bool:
 					return Plan._touche(r, de, lien.port_de) and Plan._touche(r, vers, lien.port_vers)):
+				calque_etape += 1
+			elif suite.is_empty():
 				suite = {"lien": l, "de": de, "port_de": lien.port_de, "vers": vers, "port_vers": lien.port_vers}
-				return
+	if suite:
+		return
+	var rang := ORDRE_CALQUE.size() + 1
 	for g: String in calque.pieces:
-		if not calque_faits.has(g):
+		var ici := ORDRE_CALQUE.find(calque.pieces[g].type)
+		ici = ORDRE_CALQUE.size() if ici < 0 else ici
+		if not calque_faits.has(g) and ici < rang:
+			rang = ici
 			suite = {"piece": g}
-			return
 
 
 func calque_fini() -> bool:
@@ -1038,13 +1080,14 @@ func marteau_m(id: String) -> float:
 
 ## Ce que la souris prendrait ici.
 func viser(p: Vector2, pour_retirer := false) -> Dictionary:
-	if souris_px.x < largeur_bande_px():
+	if souris_px.x < largeur_bande_px() or souris_px.y < BARRE_PX:
 		return {}
 	var px := pixel_m()
 	var bord := PRES_BORD_PX * px
 	if not pour_retirer:
 		var attache := _attache_pres(p, PRES_ATTACHE_PX)
-		if attache:
+		# Au milieu d'une toute petite pièce, c'est elle qu'on veut prendre.
+		if attache and place_attache(attache.id, attache.port).distance_to(p) <= Pieces.position(plan.pieces[attache.id]).distance_to(p):
 			return {"geste": Geste.RELIER, "id": attache.id, "port": attache.port}
 		var poignee := _poignee_pres(p)
 		if poignee:

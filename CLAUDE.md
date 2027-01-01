@@ -12,7 +12,7 @@ Avant de toucher au décor, lire `STYLE.md` et regarder ses planches dans `docs/
 3. **Unités SI partout** dans la simulation : mètre, kilogramme, seconde, kelvin, pascal, joule. Le nom de la variable porte l'unité : `pression_pa`, `masse_kg`.
 4. **Une simplification est permise, un mensonge non.** On peut réduire un récipient à quelques valeurs. On ne peut pas créer d'énergie ou de matière. Toute simplification est notée en commentaire.
 5. **Une pièce mal réglée marche moins bien**, elle ne bloque pas tout.
-6. **Aucun texte d'aide pour le joueur**, sauf dans le monde bleu : un nom et une description par objet (demande de Paul, 01/01/2027). Ils disent à quoi sert la pièce, pas comment réussir. Les valeurs chiffrées ne s'affichent que dans la vue de debug (F3).
+6. **Aucun texte d'aide pour le joueur**, sauf dans le monde bleu : un nom et une description par objet (demande de Paul, 01/01/2027). Ils disent à quoi sert la pièce. Depuis la fiche 07, le monde bleu dit aussi ce qui manque ou bloque, et guide pas à pas quand on calque un modèle. Les valeurs chiffrées ne s'affichent que dans la vue de debug (F3).
 
 ## Organisation
 

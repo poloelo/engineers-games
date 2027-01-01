@@ -77,37 +77,35 @@ static func sifflet_hz(longueur_m: float) -> float:
 
 
 static func marteau_neuf(masse_kg: float) -> Dictionary:
-	return {"masse_kg": masse_kg, "prise": 0, "leve_rad": 0.0, "hauteur_m": 0.0, "chute_m_s": 0.0,
-			"coups": 0, "choc_m_s": 0.0, "couple_nm": 0.0, "reste_j": 0.0}
+	return {"masse_kg": masse_kg, "prise": 0, "hauteur_m": 0.0, "chute_m_s": 0.0, "coups": 0, "choc_m_s": 0.0, "retenue_nm": 0.0}
 
 
 static func energie_marteau_j(m: Dictionary, gravite_m_s2: float) -> float:
 	return m.masse_kg * (gravite_m_s2 * m.hauteur_m + 0.5 * m.chute_m_s * m.chute_m_s)
 
 
-## Le couple que le marteau oppose à la came, pour un trajet prévu.
-## Moyenne sur le pas : juste même s'il se pose au milieu.
-static func couple_marteau_nm(m: Dictionary, trajet_rad: float, gravite_m_s2: float) -> float:
-	if m.prise == 0:
-		return 0.0
-	var poids_nm: float = m.masse_kg * gravite_m_s2 * CAME_RAYON_M
-	var pas: float = trajet_rad * m.prise
-	if absf(pas) > 1e-9:
-		return -m.prise * poids_nm * (maxf(0.0, m.leve_rad + pas) - m.leve_rad) / pas
-	return -m.prise * poids_nm
+## Le couple que le marteau oppose à la came qui le lève. Positif : contre le sens positif.
+static func retenue_marteau_nm(m: Dictionary, gravite_m_s2: float) -> float:
+	return m.prise * m.masse_kg * gravite_m_s2 * CAME_RAYON_M
 
 
-## L'axe a tourné. angle_rad est sa position d'avant. Renvoie l'énergie perdue dans un choc.
+## L'axe a tourné. angle_rad est sa position d'avant, travail_j ce qu'il a donné pour lever le marteau.
+## Renvoie l'énergie perdue dans un choc.
 ## Simplifications : le marteau quitte la dent sans élan, et une dent qui arrive pendant qu'il tombe le rate.
-static func avancer_marteau(m: Dictionary, angle_rad: float, tour_rad: float, dt_s: float, gravite_m_s2: float) -> float:
+## Il retient la came mais ne la pousse jamais : s'il redescend avec elle, cette énergie est perdue.
+static func avancer_marteau(m: Dictionary, angle_rad: float, tour_rad: float, travail_j: float, dt_s: float, gravite_m_s2: float) -> float:
 	m.choc_m_s = 0.0
 	if m.prise != 0:
-		m.leve_rad = maxf(0.0, m.leve_rad + tour_rad * m.prise)
-		m.hauteur_m = m.leve_rad * CAME_RAYON_M
-		if m.leve_rad <= 0.0 or m.leve_rad >= CAME_LEVE_RAD:
+		m.hauteur_m += travail_j / (m.masse_kg * gravite_m_s2)
+		if m.hauteur_m >= MARTEAU_HAUT_M:
 			m.prise = 0
-			m.leve_rad = 0.0
-		return 0.0
+		if tour_rad * m.prise >= 0.0:
+			return 0.0
+		var descente_m := minf(m.hauteur_m, absf(tour_rad) * CAME_RAYON_M)
+		m.hauteur_m -= descente_m
+		if m.hauteur_m <= 0.0:
+			m.prise = 0
+		return m.masse_kg * gravite_m_s2 * descente_m
 	if m.hauteur_m > 0.0:
 		var energie := energie_marteau_j(m, gravite_m_s2)
 		m.hauteur_m -= m.chute_m_s * dt_s + 0.5 * gravite_m_s2 * dt_s * dt_s

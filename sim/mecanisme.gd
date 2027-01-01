@@ -139,6 +139,8 @@ func _monter_axes(ancien: RefCounted) -> void:
 		match piece.type:
 			"roue_pales":
 				var chute := Pieces.voisin(plan, id, "eau")
+				if chute and plan.pieces[chute[0]].type != "trou_chute":
+					chute = []  # deux roues reliées entre elles ne se donnent rien
 				roues[id] = {"axe": axe, "rayon_m": piece.rayon_m, "passage": -1, "deja_kg": 0.0, "couple_vapeur_nm": 0.0,
 						"couple_eau_nm": 0.0, "chute_m": plan.pieces[chute[0]].hauteur_m if chute else 0.0, "eau_kg_s": 0.0}
 			"lampe":
@@ -599,6 +601,9 @@ func _tourner(dt_s: float) -> void:
 		freins[p.axe] += Machine.FROTTEMENT_SEGMENTS_N_M * p.diametre_m * absf(levier)
 
 	_pousser_recepteurs(couples, dt_s)
+	for m: Dictionary in marteaux.values():
+		m.retenue_nm = Recepteurs.retenue_marteau_nm(m, gravite_m_s2)
+		retenues[2 * m.axe + (0 if m.retenue_nm > 0.0 else 1)] += absf(m.retenue_nm)
 
 	var axe_main: int = axe_de.get(main_piece, -1)
 	var couple_main := 0.0
@@ -652,9 +657,6 @@ func _pousser_recepteurs(couples: PackedFloat64Array, dt_s: float) -> void:
 	for l: Dictionary in lampes.values():
 		l.couple_nm = 0.0 if l.grillee else -Recepteurs.frein_dynamo_nm_s(l.tours) * axes.vitesse_rad_s[l.axe]
 		couples[l.axe] += l.couple_nm
-	for m: Dictionary in marteaux.values():
-		m.couple_nm = Recepteurs.couple_marteau_nm(m, axes.vitesse_rad_s[m.axe] * dt_s, gravite_m_s2)
-		couples[m.axe] += m.couple_nm
 
 
 func _bilan_recepteurs(angles: PackedFloat64Array, tours: PackedFloat64Array, dt_s: float) -> void:
@@ -671,12 +673,9 @@ func _bilan_recepteurs(angles: PackedFloat64Array, tours: PackedFloat64Array, dt
 		l.temperature_k += (filament_j - lumiere) / Recepteurs.FILAMENT_J_K
 		l.grillee = l.grillee or l.temperature_k > Recepteurs.T_GRILLE_K
 	for m: Dictionary in marteaux.values():
-		var avant_j := Recepteurs.energie_marteau_j(m, gravite_m_s2)
-		var choc_j := Recepteurs.avancer_marteau(m, angles[m.axe], tours[m.axe], dt_s, gravite_m_s2)
-		choc_marteau_j += choc_j
-		m.reste_j += Recepteurs.energie_marteau_j(m, gravite_m_s2) + choc_j - avant_j + m.couple_nm * tours[m.axe]
-		if m.reste_j != 0.0:
-			m.reste_j = axes.prendre_elan(m.axe, m.reste_j)
+		var travail_j := axes.retenue_exercee_nm(m.axe, m.retenue_nm) * tours[m.axe]
+		axes.frottement_j -= travail_j  # compté comme un frein par axes.gd, mais il lève le marteau
+		choc_marteau_j += Recepteurs.avancer_marteau(m, angles[m.axe], tours[m.axe], travail_j, dt_s, gravite_m_s2)
 
 
 # --- Pompes ---

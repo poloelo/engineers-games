@@ -32,11 +32,11 @@ func _process(_delta: float) -> void:
 		return
 	if monde_bleu.visible:
 		# À droite de la bande de pièces.
-		_texte.position.x = monde_bleu.largeur_bande_px() + 16.0
+		_texte.position = Vector2(monde_bleu.largeur_bande_px() + 16.0, MondeBleu.BARRE_PX + 8.0)
 		_texte.tab_stops = [130.0, 190.0, 130.0]  # largeurs des colonnes
 		_texte.text = _lire_machine()
 		return
-	_texte.position.x = 16.0
+	_texte.position = Vector2(16.0, 16.0)
 	var r := casserole.recipient
 	var ici := planete.camera.global_position
 	_texte.text = "\n".join([

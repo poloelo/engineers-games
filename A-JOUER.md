@@ -15,6 +15,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | E | se servir de ce qu'on regarde : fourneau, machine (allumer, puis lancer le volant), brouette, cale, bateau, tour |
 | Maj + E | éteindre la machine |
 | Tab | monde bleu : régler sa machine |
+| Dans le monde bleu | Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
 | B puis clic | poser sa machine dehors ou dans le bateau |
 | X | démonter la machine regardée, tout est rendu |
 | T maintenu | le temps des machines, de la mine et du bateau passe plus vite |
@@ -53,7 +54,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 
 ## Choix faits à ta place
 
-- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe ni son treuil. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
+- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, son treuil, sa lampe, son marteau ni sa chute d'eau. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
 - Ce qui tourne lourd se paie en pierre, ce qui tient la pression en cuivre, le reste en bois.
 - Dehors, le bois et l'eau descendent seuls dans la machine. Sans eau, le foyer se ferme : elle n'éclate pas à sec.
 - Un arbre donne 4 bûches de 10 kg. Une charge ralentit, la brouette porte 150 kg.
@@ -72,11 +73,10 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 - La fluidité sur une vraie carte graphique n'a pas été mesurée (1 à 2,5 millions de triangles, 600 à 1000 appels de dessin par image).
 - Allumée, la machine d'exemple met 3 min 20 à monter en pression (50 s avec T), et rien ne dit d'attendre.
 - La marche jusqu'à la plage est longue et vide, environ 7 minutes en courant.
-- Rien n'explique la courroie, la cale ou B : c'est peut-être trop caché.
+- Rien n'explique la cale ou B : c'est peut-être trop caché.
 - Ce qu'on pose ne roule pas et ne s'empile pas. La mer n'a pas de vagues.
 - Après un rechargement, une machine repart avec son eau, sa chaleur et sa vitesse, mais la vapeur en route dans les cylindres est perdue.
 - Les sons des gestes sont pauvres, et aucun son n'a été écouté, seulement calculé.
-- Refaire toute la machine d'exemple pièce par pièce à la souris n'a pas été vérifié : c'est la tâche 11.
 - La partie automatique (trois parties à la fois) prend 3 min 10, un peu plus que les 3 minutes visées.
 - Le robot de test saute les longues marches : la durée d'une heure est une estimation.
 

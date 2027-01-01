@@ -7,16 +7,30 @@ const RESONANCE_LIBRE_S := 0.25
 const RESONANCE_POSE_S := 0.08  # le bord de la casserole étouffe
 const MASSE_COUVERCLE_KG := 0.5
 
+# À ébullition le couvercle cogne 18 fois par seconde. Simplification de l'écoute, pas de la physique :
+# un choc en masque d'autres, sauf plus forts, et de moins en moins avec le temps.
+const MASQUE := 3.0  # juste après un choc, il en faut un tant de fois plus rapide pour l'entendre
+const OUBLI_S := 0.35
+
 @export var casserole: Casserole
+
+var _masque_m_s := 0.0
 
 
 func _ready() -> void:
 	super()
-	casserole.couvercle.choc.connect(synthese.frapper)
+	casserole.couvercle.choc.connect(_entendre)
+
+
+func _entendre(vitesse_m_s: float) -> void:
+	if vitesse_m_s > _masque_m_s:
+		_masque_m_s = MASQUE * vitesse_m_s
+		synthese.frapper(vitesse_m_s)
 
 
 func lire() -> void:
 	global_position = casserole.global_position
+	_masque_m_s *= exp(-get_process_delta_time() / OUBLI_S)
 	var r := casserole.recipient
 	synthese.debit_kg_s = casserole.debit_gaz_kg_s
 	synthese.surpression_pa = r.pression_pa() - r.PRESSION_ATM_PA

@@ -186,3 +186,26 @@ func test_montages_18() -> bool:
 
 func test_montages_19() -> bool:
 	return _lot(19)
+
+
+## Chaque pièce a sa petite machine, qui marche sans rien casser : c'est elle que montre la fiche au survol.
+func test_demonstrations() -> bool:
+	var ok := true
+	for type: String in Pieces.REGLAGES:
+		var plan := Exemples.demonstration(type)
+		var m := Mecanisme.new(plan)
+		var marche := false
+		for i in roundi(4.0 / PAS_S):
+			m.avancer(PAS_S)
+			for v: float in m.axes.vitesse_rad_s:
+				marche = marche or absf(v) > 3.0
+			for s: Dictionary in m.soupapes.values():
+				marche = marche or m.gaz.debit_kg[s.passage] > 0.0
+			for s: Dictionary in m.sifflets.values():
+				marche = marche or m.gaz.debit_kg[s.passage] > 0.0
+		var presente := plan.pieces.values().any(func(p: Dictionary) -> bool: return p.type == type)
+		var entiere := m.chaudieres.values().all(func(c: Dictionary) -> bool: return not c.eclatee)
+		if not (marche and presente and entiere):
+			print("ECHEC  démonstration de ", type, " : marche ", marche, ", présente ", presente, ", entière ", entiere)
+			ok = false
+	return ok

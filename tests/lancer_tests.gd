@@ -10,6 +10,7 @@ const SUITES := [
 	preload("res://tests/test_machine.gd"),
 	preload("res://tests/test_axes.gd"),
 	preload("res://tests/test_mecanisme.gd"),
+	preload("res://tests/test_recepteurs.gd"),
 	preload("res://tests/test_plan.gd"),
 	preload("res://tests/test_textes_bleu.gd"),
 	preload("res://tests/test_montages.gd"),
@@ -18,7 +19,11 @@ const SUITES := [
 	preload("res://tests/test_monde.gd"),
 ]
 
-const SUITE_SCENE := preload("res://tests/test_scene_planete.gd")
+## Ceux-là ont besoin de l'arbre de scène.
+const SUITES_SCENE := [
+	preload("res://tests/test_bleu_souris.gd"),
+	preload("res://tests/test_scene_planete.gd"),
+]
 const DELAI_SCENE_S := 60.0
 
 var _tests: Array[Callable] = []
@@ -41,13 +46,14 @@ func _initialize() -> void:
 		print("ECHEC  tests de scène trop longs ou interrompus")
 		quit(1))
 	var nb_tests := _tests.size()
-	for methode in SUITE_SCENE.new().get_method_list():
-		if methode.name.begins_with("test_"):
-			nb_tests += 1
-			if await SUITE_SCENE.new().call(methode.name, self) == true:
-				_reussis.append(methode.name)
-			else:
-				print("ECHEC  ", methode.name)
+	for suite in SUITES_SCENE:
+		for methode in suite.new().get_method_list():
+			if methode.name.begins_with("test_"):
+				nb_tests += 1
+				if await suite.new().call(methode.name, self) == true:
+					_reussis.append(methode.name)
+				else:
+					print("ECHEC  ", methode.name)
 	var nb_echecs := nb_tests - _reussis.size()
 	print("%d tests, %d échec(s)" % [nb_tests, nb_echecs])
 	quit(0 if _tests.size() > 0 and nb_echecs == 0 else 1)
