@@ -1,0 +1,180 @@
+extends RefCounted
+## La récolte dans le vrai monde, avec Jolt et le décor. L'affichage du paysage est coupé.
+
+const Recolte := preload("res://monde/recolte.gd")
+const Jeu := preload("res://monde/jeu.gd")
+const Bois := preload("res://monde/bois.gd")
+const Bloc := preload("res://monde/bloc.gd")
+const Blocs := preload("res://monde/blocs.gd")
+
+var scene: Node
+var jeu: Jeu
+var recolte: Recolte
+var arbre: SceneTree
+
+
+func _ouvrir(p_arbre: SceneTree) -> void:
+	arbre = p_arbre
+	scene = load("res://vue/principal.tscn").instantiate()
+	jeu = scene.get_node("Jeu")
+	jeu.fichier = "user://test_recolte.json"
+	scene.get_node("MondeBleu").fichier = "user://test_recolte_plan.json"
+	await arbre.process_frame
+	arbre.root.add_child(scene)
+	recolte = scene.get_node("Recolte")
+	scene.get_node("Planete").set_process(false)
+	scene.get_node("Decor").portee_m = 250.0
+	jeu.commencer({"monde": {"graine": 8}})
+	scene.get_node("Menu")._fermer()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await _attendre(30)
+
+
+func _fermer() -> void:
+	arbre.paused = false
+	scene.free()
+
+
+func _attendre(pas: int) -> void:
+	for i in pas:
+		await arbre.physics_frame
+
+
+func _regarder(p: Vector3) -> void:
+	var haut: Vector3 = jeu.joueur.up_direction
+	var v: Vector3 = p - jeu.joueur.oeil().origin
+	jeu.joueur.global_basis = Basis.looking_at((v - haut * v.dot(haut)).normalized(), haut)
+	jeu.joueur.get_node("Camera").rotation.x = asin(clampf((p - jeu.joueur.oeil().origin).normalized().dot(haut), -0.99, 0.99))
+
+
+func _dire(nom: String, ok: bool, valeur: Variant) -> bool:
+	print("%s %s : %s" % ["ok    " if ok else "ECART ", nom, valeur])
+	return ok
+
+
+## Abattu à la hache par le joueur, l'arbre se couche du côté entaillé, et tout le bois est encore là.
+func test_abattre_debiter_porter(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	recolte.donner_outils()
+	recolte.choisir("hache")
+	var b := recolte.poser_arbre(3.0, 30.0, "prairie_arbre_b", 0.9)
+	var total_kg: float = b.masse_bois_kg()
+	jeu.teleporter(3.0, 28.2, jeu.sol_m(3.0, 28.2) + 0.87)
+	await _attendre(5)
+	# Le tronc n'est pas droit : viser son axe à un mètre, pas l'aplomb du pied.
+	var axe: Vector2 = b.sim.axe_en(1.0)
+	var vise: Vector3 = b.global_transform * Vector3(axe.x, 1.0, axe.y)
+	var vers: Vector3 = jeu.joueur.global_position - vise
+	var coups := 0
+	var nb := recolte.vivants.size()
+	while recolte.vivants.size() == nb and coups < 30:
+		_regarder(vise)
+		recolte.appuyer()
+		await _attendre(28)
+		recolte.relacher()
+		await _attendre(28)
+		coups += 1
+	var ok := _dire("Coups pour l'abattre", coups >= 4 and coups <= 12, coups)
+	var tronc: Bois = recolte.vivants[-1]
+	# La direction se lit en pleine chute : au sol, l'arbre roule sur ses branches et pivote.
+	var haut: Vector3 = jeu.joueur.up_direction
+	for i in 400:
+		if tronc.global_basis.y.angle_to(haut) > deg_to_rad(50.0):
+			break
+		await _attendre(1)
+	var chute := tronc.global_basis.y - haut * tronc.global_basis.y.dot(haut)
+	var angle := rad_to_deg(chute.angle_to(vers - haut * vers.dot(haut)))
+	ok = _dire("Écart entre la chute et le côté d'où on frappe (degrés)", angle < 25.0, angle) and ok
+	await _attendre(360)
+	ok = _dire("Branches cassées", tronc.couronne.w == 0.0, tronc._casse_j) and ok
+	var reste := b.mass + tronc.mass
+	ok = _dire("Bois perdu en copeaux (kg sur %.0f)" % total_kg, total_kg - reste > 0.0 and total_kg - reste < 0.12 * total_kg, total_kg - reste) and ok
+	_fermer()
+	return ok
+
+
+## 27 kg se soulèvent. 400 kg ne quittent pas le sol. Le dépôt reçoit exactement ce qu'on lui donne.
+func test_mains_et_depot(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var place := jeu.repere(0.5, 9.0, jeu.sol_m(0.5, 9.0) + 0.05)
+	var entier := Blocs.neuf(1)
+	var leger := Bloc.creer(entier.extraire([3]), 1, false, Color.WHITE)
+	recolte._ajouter(leger, place)
+	await _attendre(60)
+	jeu.teleporter(0.5, 7.6, jeu.sol_m(0.5, 7.6) + 0.87)
+	await _attendre(3)
+	var centre := func(v: RigidBody3D) -> Vector3: return v.global_transform * v.center_of_mass
+	_regarder(centre.call(leger))
+	recolte.saisir(leger, centre.call(leger))
+	_regarder(jeu.joueur.oeil().origin - jeu.joueur.global_basis.z)
+	await _attendre(60)
+	var haut_m: float = jeu.reperer(centre.call(leger)).z - jeu.sol_m(0.5, 9.0)
+	var ok := _dire("Un morceau de %.0f kg monte à hauteur des yeux (m)" % leger.mass, recolte.tenu == leger and haut_m > 1.2, haut_m)
+	var d := jeu.depots[0]
+	var avant: float = d.stock.pierre
+	var kg := leger.mass
+	var tas: Node3D = d.tas.pierre
+	jeu.teleporter(jeu.reperer(tas.global_position).x, jeu.reperer(tas.global_position).y - 1.7, jeu.sol_m(d.est, d.nord) + 0.87)
+	_regarder(tas.global_position)
+	leger.global_position += jeu.joueur.oeil().origin - jeu.joueur.oeil().basis.z * 1.0 - centre.call(leger)
+	await _attendre(1)
+	recolte.appuyer()
+	ok = _dire("Reçu au dépôt (kg sur %.3f)" % kg, absf(d.stock.pierre - avant - kg) < 1e-3, d.stock.pierre - avant) and ok
+	var lourd := Bloc.creer(entier.extraire(range(14)), 1, false, Color.WHITE)
+	recolte._ajouter(lourd, place)
+	await _attendre(60)
+	jeu.teleporter(0.5, 7.4, jeu.sol_m(0.5, 7.4) + 0.87)
+	await _attendre(3)
+	var y0: float = jeu.reperer(centre.call(lourd)).z
+	recolte.saisir(lourd, centre.call(lourd))
+	await _attendre(60)
+	ok = _dire("Un bloc de %.0f kg se soulève de (m)" % lourd.mass, jeu.reperer(centre.call(lourd)).z - y0 < 0.15, jeu.reperer(centre.call(lourd)).z - y0) and ok
+	_fermer()
+	return ok
+
+
+## Un arbre du décor prend vie au premier coup, disparaît du décor, et la partie s'en souvient.
+func test_decor_coupable_et_sauvegarde(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	recolte.donner_outils()
+	recolte.choisir("hache")
+	var decor: Node3D = scene.get_node("Decor")
+	while decor.occupe():
+		await _attendre(5)
+	var cible := {}
+	for c: Object in decor.cellules.values():
+		for piece: Array in c.pieces:
+			if piece[0] == "prairie_arbre_b" and cible.is_empty():
+				cible = {"id": c.id, "numero": piece[-1], "ou": jeu.reperer(jeu.planete.point_de(c.centre) + piece[1].origin)}
+	var ok := _dire("Des blocs remplacent les rochers", decor.cellules.values().any(func(c: Object) -> bool: return c.pieces.any(func(p: Array) -> bool: return p[0].begins_with("bloc_"))), true)
+	jeu.teleporter(cible.ou.x, cible.ou.y - 1.5, jeu.sol_m(cible.ou.x, cible.ou.y - 1.5) + 0.87)
+	await _attendre(90)
+	while decor.occupe():
+		await _attendre(5)
+	await _attendre(5)
+	_regarder(jeu.point(cible.ou.x, cible.ou.y, cible.ou.z + 1.1))
+	await _attendre(2)
+	var nb := recolte.vivants.size()
+	recolte.appuyer()
+	await _attendre(28)
+	recolte.relacher()
+	await _attendre(28)
+	ok = _dire("L'arbre du décor est entaillé", recolte.vivants.size() == nb + 1 and recolte.vivants[-1] is Bois and recolte.vivants[-1].sim.entailles.size() == 1, recolte.vivants.size() - nb) and ok
+	var absent := func() -> bool: return cible.id in decor.cellules and not decor.cellules[cible.id].pieces.any(func(p: Array) -> bool: return p[-1] == cible.numero)
+	ok = _dire("Il n'est plus dans le décor", absent.call(), absent.call()) and ok
+	var texte := JSON.stringify(jeu.etat(), "", true, true)
+	var ou: Vector3 = recolte.vivants[-1].global_position
+	var fond: float = recolte.vivants[-1].sim.entailles[0].fond
+	jeu.commencer(JSON.parse_string(texte))
+	await _attendre(10)
+	while decor.occupe():
+		await _attendre(5)
+	var b: RigidBody3D = recolte.vivants[-1]
+	ok = _dire("Retrouvé au même endroit, avec son entaille", b is Bois and b.global_position.distance_to(ou) < 0.001 and is_equal_approx(b.sim.entailles[0].fond, fond), b.global_position.distance_to(ou)) and ok
+	ok = _dire("Toujours absent du décor", absent.call(), absent.call()) and ok
+	# Une nouvelle partie dans le même monde le fait repousser.
+	jeu.commencer({"monde": {"graine": 8}})
+	await _attendre(10)
+	ok = _dire("Nouvelle partie : rien de coupé", recolte._enleves.is_empty() and recolte.possedes.is_empty(), recolte.vivants.size()) and ok
+	_fermer()
+	return ok

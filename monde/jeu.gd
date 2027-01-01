@@ -40,8 +40,6 @@ const MOUILLAGE_M := 120.0  # du bateau au dépôt de la plage
 const MINE := Vector3(-22.0, 2.0, 0.3)  # est, nord, cap
 const POMPE_PORTEE_M := 9.0
 const MACHINES_MAX := 4
-const COUPS_ARBRE := 4
-const BUCHES := 4
 const BROUETTE_MAX_KG := 150.0
 const DISTANCE_ACTIVE_M := 1900.0
 
@@ -77,6 +75,8 @@ var pose_en_cours := false  ## Le joueur choisit où poser sa machine.
 var pose_ici := Vector4.ZERO  ## est, nord, altitude, cap
 var pose_a_bord := false
 var pas_par_image := 1
+var charge_kg := 0.0  ## Ce que le joueur porte ou tire en plus, hors de ce fichier.
+var annexes: Dictionary[String, Node] = {}  ## D'autres parties du jeu, gardées avec la partie : vider(), commencer(etat), etat().
 
 var _ancres: Dictionary[Node3D, Vector4] = {}  ## est, nord, altitude, cap
 var _origine_objets: Array[Dictionary] = []
@@ -181,7 +181,7 @@ func pousser_nageur() -> Vector3:
 
 ## Ce que le joueur traîne le ralentit.
 func lenteur() -> float:
-	var kg: float = porte.get("kg", 0.0) + porte.get("eau_kg", 0.0)
+	var kg: float = porte.get("kg", 0.0) + porte.get("eau_kg", 0.0) + charge_kg
 	var facteur := 1.0 / (1.0 + kg / 40.0)
 	if pousse_brouette:
 		facteur /= 1.0 + masse_brouette_kg() / 300.0
@@ -229,11 +229,15 @@ func commencer(etat: Dictionary) -> void:
 	teleporter(j.est, j.nord, j.alt, j.cap)
 	joueur.regarder_droit()
 	a_bord = etat.get("a_bord", false) and bateau != null
+	for nom in annexes:
+		annexes[nom].commencer(etat.get(nom, {}))
 	en_cours = true
 	_sauvee_s = 0.0
 
 
 func _vider() -> void:
+	for nom in annexes:
+		annexes[nom].vider()
 	for noeud: Node3D in _ancres.keys():
 		_oter(noeud)
 	if bateau:
@@ -263,8 +267,8 @@ func etat() -> Dictionary:
 		copie.erase("noeud")
 		e.poses.append(copie)
 	for i in arbres.size():
-		if arbres[i].coups > 0:
-			e.coupes[str(i)] = arbres[i].coups
+		if arbres[i].coupe:
+			e.coupes[str(i)] = 1
 	for d in depots:
 		e.depots[d.nom] = d.stock.duplicate()
 	for m in machines:
@@ -277,6 +281,8 @@ func etat() -> Dictionary:
 				"cargaison": bateau.cargaison.duplicate(true), "machine": bateau.machine.etat() if bateau.machine else null}
 	if bleu.mecanisme:
 		e.plan = bleu.plan.en_texte()
+	for nom in annexes:
+		e[nom] = annexes[nom].etat()
 	return e
 
 
@@ -312,6 +318,8 @@ func _notification(quoi: int) -> void:
 func _etat_objets() -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
 	for objet in planete.objets:
+		if objet.has_meta("annexe"):
+			continue
 		var p: Position = planete._positions.get(objet, planete.position_de(objet.global_position))
 		var q := objet.global_basis.get_rotation_quaternion()
 		var e := {"p": [p.x_m, p.y_m, p.z_m], "q": [q.x, q.y, q.z, q.w]}
@@ -375,8 +383,8 @@ func _semer(etat: Dictionary) -> void:
 			if not _libre(ou) or arbres.any(func(a: Dictionary) -> bool: return Vector2(a.est, a.nord).distance_to(ou) < 4.0):
 				continue
 			nb += 1
-			var a := {"est": ou.x, "nord": ou.y, "coups": int(coupes.get(str(arbres.size()), 0)), "noeud": null}
-			if a.coups < COUPS_ARBRE:
+			var a := {"est": ou.x, "nord": ou.y, "coupe": str(arbres.size()) in coupes, "noeud": null}
+			if not a.coupe:
 				var noeud := Formes.corps("arbre")
 				Formes.arbre(noeud, hasard.randf_range(0.8, 1.3))
 				noeud.set_meta("rang", arbres.size())
@@ -591,8 +599,6 @@ func cliquer() -> bool:
 				if p.noeud == corps:
 					_prendre(p)
 					break
-		"arbre":
-			_frapper(arbres[corps.get_meta("rang")])
 		"tas":
 			var d := depots[corps.get_meta("depot")]
 			var quoi: String = corps.get_meta("quoi")
@@ -653,19 +659,6 @@ func _donner(corps: Node, role: String, v: Dictionary) -> void:
 		_lacher_ici(v)
 	else:
 		evenement.emit("refus")
-
-
-func _frapper(a: Dictionary) -> void:
-	a.coups += 1
-	if a.coups < COUPS_ARBRE:
-		evenement.emit("coup")
-		return
-	_oter(a.noeud)
-	a.noeud = null
-	evenement.emit("chute")
-	for i in BUCHES:
-		var ou := Vector2(a.est, a.nord) + Vector2.from_angle(i * TAU / BUCHES) * 0.7
-		_poser_au_sol({"quoi": "bois", "kg": UNITE_KG.bois}, ou.x, ou.y, sol_m(ou.x, ou.y))
 
 
 # --- Brouette ---

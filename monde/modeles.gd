@@ -27,6 +27,13 @@ static func mesh(nom: String) -> Mesh:
 	return m
 
 
+## Un modèle fabriqué par le jeu, pas lu dans un fichier.
+static func ajouter(nom: String, m: Mesh) -> void:
+	_verrou.lock()
+	_meshes[nom] = m
+	_verrou.unlock()
+
+
 ## Jolt n'aime pas qu'on agrandisse une forme : chaque taille a la sienne, partagée par tous.
 static func forme(nom: String, echelle: float) -> Shape3D:
 	var cle := "%s %.2f" % [nom, echelle]

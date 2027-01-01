@@ -10,4 +10,8 @@ Hors de la tâche en cours. À trier avec Paul.
 - Escalade, comme autre façon de monter que les rampes.
 - Rivières en altitude, et vallées creusées par l'eau.
 - Éboulis au pied des falaises.
-- Couper les arbres du décor.
+- Couper les arbres des autres milieux : troncs plus gros, bois plus dur ou creux.
+- Fendre un rondin dans la longueur, avec des coins.
+- Assembler son outil : une tête et un manche, qui s'usent et se réparent.
+- Levier, coins et corde, pour bouger ce que deux bras ne soulèvent pas.
+- Un arbre qui tombe sur le joueur lui fait mal.
