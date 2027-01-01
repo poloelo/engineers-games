@@ -18,6 +18,7 @@ const TEINTES := ["2f5a3a", "c9714c", "6fb7a6", "4a4048", "dce9f4",
 const VOL_ARRIVEE_M := 60.0
 const PART_MIN := 0.8  # au cœur d'un milieu, pas sur son bord
 const PAS_RECHERCHE_M := 120.0
+const PAS_LOIN := [0.07, 0.02]  # part de la distance ; le second pas, plus fin, trouve les milieux rares et étroits
 const DEJA_VU_M := 1500.0
 const CHERCHE_MAX_M := 45000.0
 const RESERVE_KG := 1000.0
@@ -75,19 +76,20 @@ func chercher_milieu(milieu: int) -> Vector2:
 	if not ici.is_finite() or ici.length() > CHERCHE_MAX_M:
 		ici = Vector2.ZERO
 	var deja: PackedVector2Array = vus.get(milieu, PackedVector2Array())
-	var r := PAS_RECHERCHE_M
-	while r < CHERCHE_MAX_M:
-		var pas := maxf(PAS_RECHERCHE_M, 0.07 * r)
-		var nb := ceili(TAU * r / pas)
-		for i in nb:
-			var ou := ici + Vector2.from_angle(TAU * i / nb) * r
-			if ou.length() > CHERCHE_MAX_M or Array(deja).any(func(v: Vector2) -> bool: return v.distance_to(ou) < DEJA_VU_M):
-				continue
-			if part_de(milieu, ou) > PART_MIN:
-				deja.append(ou)
-				vus[milieu] = deja
-				return ou
-		r += pas
+	for part: float in PAS_LOIN:
+		var r := PAS_RECHERCHE_M
+		while r < CHERCHE_MAX_M:
+			var pas := maxf(PAS_RECHERCHE_M, part * r)
+			var nb := ceili(TAU * r / pas)
+			for i in nb:
+				var ou := ici + Vector2.from_angle(TAU * i / nb) * r
+				if ou.length() > CHERCHE_MAX_M or Array(deja).any(func(v: Vector2) -> bool: return v.distance_to(ou) < DEJA_VU_M):
+					continue
+				if part_de(milieu, ou) > PART_MIN:
+					deja.append(ou)
+					vus[milieu] = deja
+					return ou
+			r += pas
 	vus.erase(milieu)  # on a fait le tour : on recommence
 	return Vector2.INF
 

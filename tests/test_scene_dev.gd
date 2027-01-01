@@ -144,10 +144,33 @@ func test_copier_coller_un_endroit(p_arbre: SceneTree) -> bool:
 	return ok
 
 
+## Une partie gardée en plein vol reprend en vol. Une ancienne, qui ne le disait pas, ne tombe pas du ciel.
+func test_reprendre_en_vol(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var jeu: Node = scene.get_node("Jeu")
+	jeu.commencer({"monde": {"graine": 8}})
+	jeu.joueur.voler(true)
+	jeu.teleporter(400.0, 300.0, 900.0, 0.0)
+	var garde: Dictionary = JSON.parse_string(JSON.stringify(jeu.etat(), "", true, true))
+	jeu.commencer(garde)
+	var ok: bool = jeu.joueur.en_vol and absf(jeu.reperer(jeu.joueur.global_position).z - 900.0) < 1.0
+	# Une partie d'avant, gardée à 12 km de haut sans dire qu'on volait : posé au sol.
+	garde.joueur.erase("vol")
+	garde.joueur.alt = 12491.0
+	jeu.commencer(garde)
+	var p: Vector3 = jeu.reperer(jeu.joueur.global_position)
+	ok = ok and not jeu.joueur.en_vol and absf(p.z - jeu.sol_m(p.x, p.y)) < 2.0
+	print("  repris à %.1f m, sol à %.1f m" % [p.z, jeu.sol_m(p.x, p.y)])
+	_fermer()
+	return ok
+
+
 ## Chaque bouton de biome mène au cœur de ce biome, deux fois de suite à deux endroits ; chaque lieu est hors de l'eau.
 func test_aller_partout(p_arbre: SceneTree) -> bool:
 	await _ouvrir(p_arbre)
 	var jeu: Node = scene.get_node("Jeu")
+	# Un monde qui a au moins deux coins de chaque milieu rare : celui de la graine 8 n'a qu'un corail.
+	jeu.commencer({"monde": {"graine": 21}})
 	var outils: RefCounted = scene.get_node("PanneauDev").outils
 	var ok := true
 	for i: int in outils.MILIEUX.size() + 1:
