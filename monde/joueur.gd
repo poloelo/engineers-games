@@ -31,6 +31,7 @@ const VOL_MIN_M_S := 8.0
 const VOL_MAX_M_S := 50000.0
 const VOL_MAJ := 5.0
 const VOL_HAUTEUR_MIN_M := 2.0
+const VOL_LIBRE := 0.6  # à cette part du rayon de la planète, il n'y a plus ni haut ni bas
 const DECALAGE_VISEE_M := 0.01  # le guide du couvercle rattrape cet écart
 
 @export var feu: Feu
@@ -114,7 +115,10 @@ func accompagner(ou: Vector3, cap: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_se_redresser()
+	if en_vol:
+		_s_orienter(delta)
+	else:
+		_se_redresser()
 	var marche := Vector3.ZERO
 	marche.x = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	marche.z = float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
@@ -133,7 +137,7 @@ func _physics_process(delta: float) -> void:
 	if eau_m > 0.3:
 		vitesse_m_s = minf(vitesse_m_s, lerpf(VITESSE_M_S, NAGE_M_S, clampf(eau_m / FLOTTE_M, 0.0, 1.0)))
 	marche = global_basis * marche.normalized() * vitesse_m_s
-	velocity = marche + velocity.project(up_direction) + get_gravity() * delta
+	velocity = marche + velocity.project(up_direction) + planete.gravite_en(global_position) * delta
 	if eau_m > FLOTTE_M - 0.1:
 		# Il flotte : le corps remonte jusqu'à ce que la tête dépasse, et l'eau l'emporte.
 		velocity = marche + up_direction * clampf(3.0 * (eau_m - FLOTTE_M), -1.0, 1.5) + jeu.pousser_nageur()
@@ -167,17 +171,37 @@ func _voler(sens: Vector3, delta: float) -> void:
 	if Input.is_physical_key_pressed(KEY_SHIFT):
 		vitesse_m_s *= VOL_MAJ
 	var montee := float(Input.is_physical_key_pressed(KEY_SPACE)) - float(Input.is_physical_key_pressed(KEY_CTRL))
-	var direction := _camera.global_basis * sens + up_direction * montee
+	var direction := _camera.global_basis * sens + global_basis.y * montee
 	global_position += direction.limit_length(1.0) * vitesse_m_s * delta
 	var plancher_m: float = maxf(0.0, planete.altitude_sol_m(global_position)) + VOL_HAUTEUR_MIN_M
-	global_position += up_direction * maxf(0.0, plancher_m - planete.altitude_m(global_position))
+	global_position += planete.haut_en(global_position) * maxf(0.0, plancher_m - planete.altitude_m(global_position))
 
 
-## Garde les pieds vers le bas, sans changer la direction du regard. Sans gravité, rien ne tourne.
-func _se_redresser() -> void:
-	var gravite := get_gravity()
-	if gravite.is_zero_approx():
+## En vol, le corps se remet debout peu à peu en approchant d'une planète. Le regard ne bouge pas.
+func _s_orienter(delta: float) -> void:
+	var haut: Vector3 = planete.haut_en(global_position)
+	var part := 1.0 - smoothstep(0.3 * VOL_LIBRE, VOL_LIBRE, planete.altitude_m(global_position) / planete.sol.rayon_m)
+	if part <= 0.0:
 		return
+	var ecart := global_basis.y.angle_to(haut)
+	var pas := minf(ecart, 3.0 * part * delta) if ecart > 0.02 else ecart
+	if pas < 1e-7:
+		return
+	up_direction = haut
+	var regard := -_camera.global_basis.z
+	var axe := global_basis.y.cross(haut)
+	axe = axe.normalized() if axe.length() > 1e-6 else global_basis.x
+	var debout := Basis(axe, pas) * global_basis
+	var devant := regard - debout.y * regard.dot(debout.y)
+	if devant.length() > 0.05:
+		debout = Basis.looking_at(devant.normalized(), debout.y)
+	global_basis = debout.orthonormalized()
+	_camera.rotation.x = clampf(asin(clampf(regard.dot(global_basis.y), -1.0, 1.0)), -1.5, 1.5)
+
+
+## Garde les pieds vers le bas, sans changer la direction du regard.
+func _se_redresser() -> void:
+	var gravite: Vector3 = planete.gravite_en(global_position)
 	up_direction = -gravite.normalized()
 	var debout := Basis(Quaternion(global_basis.y.normalized(), up_direction)) * global_basis
 	global_basis = debout.orthonormalized()

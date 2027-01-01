@@ -15,3 +15,6 @@ Hors de la tâche en cours. À trier avec Paul.
 - Un arbre qui tombe sur le joueur lui fait mal.
 - Une roue à eau dans une rivière, et un courant qui pousse les bateaux.
 - Des geysers dans les sources chaudes, poussés par une vraie pression.
+- Une fusée fabriquée par le joueur pour aller sur les autres planètes, à la place du vol de test.
+- Air toxique, acide et froid qui agissent vraiment, et un équipement à fabriquer pour les supporter.
+- Des planètes qui tournent autour d'une autre, avec des jours de durées différentes.

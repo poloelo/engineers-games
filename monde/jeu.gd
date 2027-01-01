@@ -125,7 +125,7 @@ func sol_m(est: float, nord: float) -> float:
 func repere(est: float, nord: float, alt: float, cap := 0.0) -> Transform3D:
 	var p := point(est, nord, alt)
 	var depart := planete.repere_depart().basis
-	var haut := planete.haut_en(p)
+	var haut := planete.haut_depart_en(p)
 	var base := Basis(Quaternion(depart.y, haut)) * depart
 	return Transform3D(base.orthonormalized() * Basis(Vector3.UP, cap), p)
 
@@ -157,6 +157,8 @@ func pieds_m() -> float:
 func immersion_m() -> float:
 	var pieds := joueur.global_position - joueur.up_direction * pieds_m()
 	var m := mine.immersion_m(mine.global_transform.affine_inverse() * pieds)
+	if planete.ici != 0:
+		return -planete.altitude_m(pieds)
 	var ici := reperer(pieds)
 	return maxf(maxf(m, -ici.z), planete.relief.rivieres.surface_m(ici.x, ici.y) - ici.z)
 
@@ -173,6 +175,8 @@ func courant(est: float, nord: float, nageur := false) -> Vector2:
 
 
 func pousser_nageur() -> Vector3:
+	if planete.ici != 0:
+		return Vector3.ZERO
 	var ici := reperer(joueur.global_position)
 	if ici.z > 1.5:
 		return Vector3.ZERO  # l'eau de la mine est calme
@@ -228,6 +232,12 @@ func commencer(etat: Dictionary) -> void:
 		bleu.remettre_a_zero()
 	var j: Dictionary = etat.get("joueur", {"est": 0.5, "nord": 6.0, "alt": 30.0 + pieds_m() + 0.05, "cap": -archipel().plage_azimut})
 	teleporter(j.est, j.nord, j.alt, j.cap)
+	if j.has("loin"):
+		# Sur une autre planète : sa place en 64 bits, un peu plus haut pour retomber sur le sol.
+		joueur.global_position = planete.point_de(Position.new(j.loin[0], j.loin[1], j.loin[2]))
+		planete.recentrer(joueur.global_position.round())
+		planete.choisir_astre()
+		joueur.global_position += planete.haut_en(joueur.global_position) * 0.3
 	joueur.regarder_droit()
 	a_bord = etat.get("a_bord", false) and bateau != null
 	for nom in annexes:
@@ -263,6 +273,9 @@ func etat() -> Dictionary:
 		"poses": [], "coupes": {}, "depots": {}, "machines": [], "bateau": null,
 		"brouette": {"est": brouette.est, "nord": brouette.nord, "cap": brouette.cap, "contenu": brouette.contenu.duplicate(true)},
 	}
+	if planete.ici != 0:
+		var loin := planete.position_de(joueur.global_position)
+		e.joueur.loin = [loin.x_m, loin.y_m, loin.z_m]
 	for p in poses:
 		var copie := p.duplicate()
 		copie.erase("noeud")
@@ -358,6 +371,7 @@ func teleporter(est: float, nord: float, alt: float, cap := 0.0) -> void:
 	joueur.global_transform = repere(est, nord, alt, cap)
 	if joueur.global_position.length() > planete.DISTANCE_RECENTRAGE_M:
 		planete.recentrer(joueur.global_position.round())
+	planete.choisir_astre()
 
 
 ## La touche de secours : retour à pied sec, à l'atelier. Ce qu'on portait reste sur place.

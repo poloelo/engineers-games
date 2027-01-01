@@ -16,6 +16,7 @@ const SUITES := [
 	preload("res://tests/test_jeu.gd"),
 	preload("res://tests/test_monde.gd"),
 	preload("res://tests/test_recolte.gd"),
+	preload("res://tests/test_astres.gd"),
 ]
 
 const SUITES_SCENE := [preload("res://tests/test_scene_planete.gd"), preload("res://tests/test_scene_recolte.gd")]

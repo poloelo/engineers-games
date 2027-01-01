@@ -29,7 +29,8 @@ void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 haut = normalize(monde - monde_centre);
 	// Par rapport à l'atelier : la différence de deux grands nombres perdrait les centimètres.
-	float altitude = dot(monde - monde_depart, haut);
+	vec3 ecart = haut - normalize(monde_depart - monde_centre);
+	float altitude = dot(monde - monde_depart, haut) - 0.5 * monde_rayon_m * dot(ecart, ecart);
 	v_plan = plan_de(monde, 30.0 + altitude);
 	v_ou = vec3(v_plan, altitude);
 	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
@@ -85,6 +86,7 @@ void fragment() {
 		couleur = ecran(0.48, 0.44, 0.44) * mix(vec3(1.0), touche(ROCHE_CLAIRE, (n.z > 0.75 ? v_ou.xy : (abs(n.x) > abs(n.y) ? v_ou.yz : v_ou.xz)) / 4.0), 0.9);
 		AO = COLOR.a;
 	}
+	couleur *= pow(monde_teinte, vec3(2.2));
 	ALBEDO = couleur;
 	EMISSION = couleur * (lueur + (abs(v_milieu - 1.0) < 0.1 ? RENVOI_ROUGE : vec3(0.0)));
 	// Le dessous des feuilles reçoit la lumière qui traverse le feuillage.
