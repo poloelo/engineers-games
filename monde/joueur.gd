@@ -14,6 +14,8 @@ const Feu := preload("res://monde/feu.gd")
 const VITESSE_M_S := 2.5
 const COURSE_M_S := 6.5
 const NAGE_M_S := 1.2
+const SAUT_M_S := 3.6  # des jambes : environ 60 cm de haut
+const REBOND_MIN_M_S := 1.5
 const FLOTTE_M := 1.3  # eau au-dessus des pieds quand on nage
 const SENSIBILITE := 0.002
 const PORTEE_M := 2.2
@@ -135,9 +137,27 @@ func _physics_process(delta: float) -> void:
 	if eau_m > FLOTTE_M - 0.1:
 		# Il flotte : le corps remonte jusqu'à ce que la tête dépasse, et l'eau l'emporte.
 		velocity = marche + up_direction * clampf(3.0 * (eau_m - FLOTTE_M), -1.0, 1.5) + jeu.pousser_nageur()
+	var saute := Input.is_physical_key_pressed(KEY_SPACE) and jeu != null
+	if saute and is_on_floor() and eau_m < 0.6:
+		velocity += up_direction * SAUT_M_S
+	var avant := velocity
 	move_and_slide()
+	_rebondir(avant, saute)
 	if objet_tenu:
 		_porter(delta)
+
+
+## Un chapeau de champignon rend une part de la vitesse de chute. Pousser des jambes au bon moment en ajoute.
+func _rebondir(avant: Vector3, saute: bool) -> void:
+	for i in get_slide_collision_count():
+		var choc := get_slide_collision(i)
+		var corps := choc.get_collider() as StaticBody3D
+		if not corps or not corps.physics_material_override or choc.get_normal().dot(up_direction) < 0.5:
+			continue
+		var chute := -avant.dot(choc.get_normal())
+		if chute > REBOND_MIN_M_S:
+			velocity = avant + choc.get_normal() * (chute * (1.0 + corps.physics_material_override.bounce) + (SAUT_M_S if saute else 0.0))
+			return
 
 
 ## Plus on est haut, plus on va vite : le tour de la planète prend une minute ou deux.

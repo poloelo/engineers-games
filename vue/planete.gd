@@ -24,8 +24,11 @@ const RELIEF_MAX_M := 3000.0
 const FOND_CACHE_M := -10.0  # la mer est opaque : plus bas que ça, le fond ne se dessine pas
 const PAS_OEIL_M := 1.0  # on ne revoit le découpage que quand l'œil a bougé d'autant
 const PAS_OEIL_HAUTEUR := 0.01  # ou de cette part de sa hauteur, en vol
+const VOL_M := 3.0  # par image : au-delà, on vole vite
 const BRUME := 0.00016  # par mètre : à 4 km, la moitié de la couleur vient de l'air
 const HAUTEUR_AIR_M := 12000.0  # le ciel devient noir en quelques fois cette hauteur
+
+const FORMAT_SOL := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 
 enum Etat { VIDE, EN_CALCUL, PRET }
 
@@ -120,6 +123,8 @@ func _process(_delta: float) -> void:
 	if _oeil_vu and _taches.is_empty() and _voulus.is_empty() and _ecart_m(oeil, _oeil_vu) < _pas_oeil_m(oeil):
 		_taches_max = maxi(2, OS.get_processor_count() - 4)  # le paysage est prêt : le reste sert au jeu
 		return
+	if _oeil_vu and _ecart_m(oeil, _oeil_vu) > VOL_M:
+		_taches_max = maxi(2, OS.get_processor_count() - 1)  # en vol rapide, le sol passe avant le reste
 	_voulus.clear()
 	nb_montres = 0
 	_oeil_vu = oeil
@@ -223,7 +228,7 @@ func _calculer(noeud: Noeud) -> void:
 		if m.id.y == Morceau.NIVEAU_FIN:
 			noeud.herbe = Herbes.semer(m)
 	if not m.mer.is_empty():
-		noeud.surfaces.append([_surface(m.mer, m.normales_mer, m.altitudes), _mat_mer])
+		noeud.surfaces.append([_surface(m.mer, m.normales_mer, m.fonds), _mat_mer])
 
 
 ## Un grand morceau peut passer entre les mailles un piton de 100 m : on le découpe plus tôt.
@@ -241,7 +246,8 @@ func _ajouter_repere(est: float, nord: float, rayon_m: float, finesse := FINESSE
 	_reperes.append({position = Position.new(d[0] * Relief.RAYON_M, d[1] * Relief.RAYON_M, d[2] * Relief.RAYON_M), rayon_m = rayon_m, finesse = finesse})
 
 
-## Les chemins sont trop étroits pour les sommets vus de loin : on les peint dans une image.
+## Les chemins et les rivières sont trop étroits pour les sommets vus de loin : on les peint dans une
+## image, chemins en rouge, rivières en vert.
 func _peindre_chemins() -> void:
 	var cadre := Rect2()
 	for trace in planete.relief.archipel.traces:
@@ -251,9 +257,16 @@ func _peindre_chemins() -> void:
 	var coin := cadre.get_center() - Vector2.ONE * 0.5 * cote_m
 	var pixel_m := cote_m / CHEMIN_PIXELS
 	var octets := PackedByteArray()
-	octets.resize(CHEMIN_PIXELS * CHEMIN_PIXELS)
+	octets.resize(2 * CHEMIN_PIXELS * CHEMIN_PIXELS)
 	var rayon := ceili(TRACE_M / pixel_m)
+	var traits: Array[Array] = []
 	for trace in planete.relief.archipel.traces:
+		traits.append([trace, 0, 1.2])
+	for r in planete.relief.rivieres.liste:
+		if Vector2(r.points[0].x, r.points[0].y).length() < 1.4 * Archipel.ILE_M:
+			traits.append([r.points, 1, r.larges[r.larges.size() / 2]])
+	for trait_: Array in traits:
+		var trace: PackedVector3Array = trait_[0]
 		for i in trace.size() - 1:
 			var a := (Vector2(trace[i].x, trace[i].y) - coin) / pixel_m
 			var b := (Vector2(trace[i + 1].x, trace[i + 1].y) - coin) / pixel_m
@@ -263,10 +276,11 @@ func _peindre_chemins() -> void:
 				for x in range(maxi(0, debut.x), mini(CHEMIN_PIXELS, fin.x + 1)):
 					var q := Vector2(x + 0.5, y + 0.5)
 					var ecart := q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) * pixel_m
-					var force := int(255.0 * (1.0 - smoothstep(1.2, TRACE_M, ecart)))
-					if force > octets[y * CHEMIN_PIXELS + x]:
-						octets[y * CHEMIN_PIXELS + x] = force
-	var image := Image.create_from_data(CHEMIN_PIXELS, CHEMIN_PIXELS, false, Image.FORMAT_R8, octets)
+					var force := int(255.0 * (1.0 - smoothstep(trait_[2], TRACE_M, ecart)))
+					var k: int = 2 * (y * CHEMIN_PIXELS + x) + trait_[1]
+					if force > octets[k]:
+						octets[k] = force
+	var image := Image.create_from_data(CHEMIN_PIXELS, CHEMIN_PIXELS, false, Image.FORMAT_RG8, octets)
 	image.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(image)
 	for mat: ShaderMaterial in [_mat_sol, Herbes.matiere()]:
@@ -286,6 +300,7 @@ func _surface(sommets: PackedVector3Array, normales: PackedVector3Array, altitud
 	if sol:
 		tableaux[Mesh.ARRAY_COLOR] = sol.milieux
 		tableaux[Mesh.ARRAY_TEX_UV2] = sol.laves
+		tableaux[Mesh.ARRAY_CUSTOM0] = sol.milieux2
 	return tableaux
 
 
@@ -301,7 +316,8 @@ func _recevoir() -> void:
 			continue
 		var mesh := ArrayMesh.new()
 		for i in noeud.surfaces.size():
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, noeud.surfaces[i][0])
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, noeud.surfaces[i][0], [], {},
+					FORMAT_SOL if noeud.surfaces[i][1] == _mat_sol else 0)
 			mesh.surface_set_material(i, noeud.surfaces[i][1])
 		noeud.surfaces.clear()
 		noeud.affiche = MeshInstance3D.new()

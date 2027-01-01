@@ -16,8 +16,11 @@ const Relief := preload("res://monde/relief.gd")
 
 const SOLIDE_M := 130.0  # du centre d'une cellule au joueur
 const SOLIDE_LACHE_M := 170.0
+const RECOIT_USEC := 1500
 const PAS_M := 25.0  # on ne revoit la liste que quand le joueur a bougé d'autant
 const CELLULE_M := 122.0
+const FINE_M := 250.0  # portée des petites choses : fougères, fleurs, roseaux
+const REBOND := 0.85  # un chapeau de champignon rend 72 % de l'énergie
 const PONT_M := 1.5  # demi-largeur d'un pont de racines
 
 @export var planete: Planete
@@ -95,9 +98,12 @@ func _lister(ici: Position) -> void:
 				if e.length() > portee_m:
 					continue
 				var d := haut + (base.x * e.x + base.z * e.y) / Relief.RAYON_M
-				utiles[Cube.trouver(d.x, d.y, d.z, Semis.NIVEAU)] = e.length()
+				var id := Cube.trouver(d.x, d.y, d.z, Semis.NIVEAU)
+				utiles[id] = e.length()
+				if e.length() < FINE_M:
+					utiles[id + Vector4i(Semis.FINE, 0, 0, 0)] = e.length() + 60.0
 	for id: Vector4i in cellules.keys():
-		if id not in utiles and _ecart_m(cellules[id].centre, ici) > portee_m + 2.0 * CELLULE_M:
+		if id not in utiles and _ecart_m(cellules[id].centre, ici) > (portee_m if id.x < Semis.FINE else FINE_M) + 2.0 * CELLULE_M:
 			cellules.erase(id)
 			if id in _corps:
 				_corps[id].queue_free()
@@ -111,6 +117,7 @@ func _lister(ici: Position) -> void:
 
 
 func _recevoir() -> void:
+	var debut := Time.get_ticks_usec()
 	for tache: int in _taches.keys():
 		if WorkerThreadPool.is_task_completed(tache):
 			WorkerThreadPool.wait_for_task_completion(tache)
@@ -120,7 +127,8 @@ func _recevoir() -> void:
 			prete.emit(c)
 			if _vu:
 				_solidifier()
-			return  # une par pas, pour ne pas faire sauter l'image
+			if Time.get_ticks_usec() - debut > RECOIT_USEC:
+				return  # le reste au pas suivant, pour ne pas faire sauter l'image
 
 
 func _solidifier() -> void:
@@ -136,6 +144,7 @@ func _solidifier() -> void:
 
 func _creer_corps(c: Semis.Cellule) -> StaticBody3D:
 	var corps := Formes.corps("decor")
+	var souple: StaticBody3D
 	for piece: Array in c.pieces:
 		if Modeles.sans_corps(piece[0]):
 			continue
@@ -145,7 +154,15 @@ func _creer_corps(c: Semis.Cellule) -> StaticBody3D:
 		place.basis = place.basis.orthonormalized()
 		if forme is CylinderShape3D:
 			place.origin += place.basis.y * 0.5 * (forme as CylinderShape3D).height
-		Formes.solide(corps, forme, place)
+		if (piece[0] as String).begins_with("champi"):
+			if not souple:
+				souple = Formes.corps("champignon")
+				souple.physics_material_override = PhysicsMaterial.new()
+				souple.physics_material_override.bounce = REBOND
+				corps.add_child(souple)
+			Formes.solide(souple, forme, place)
+		else:
+			Formes.solide(corps, forme, place)
 	for pont in c.ponts:
 		Formes.solide(corps, mesh_pont(pont, _haut(c)).create_trimesh_shape())
 	for g in c.grottes:

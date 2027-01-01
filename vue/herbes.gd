@@ -22,7 +22,7 @@ static func matiere() -> ShaderMaterial:
 ## Douze nombres de place, quatre de couleur, quatre de milieu par touffe : le format de MultiMesh.
 static func semer(m: Morceau) -> PackedFloat32Array:
 	var tampon := PackedFloat32Array()
-	if m.plus_haut_m < 4.0:
+	if m.plus_haut_m < 0.12:
 		return tampon
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = hash(m.id)
@@ -36,8 +36,10 @@ static func semer(m: Morceau) -> PackedFloat32Array:
 		var j := int(v)
 		var k := j * N + i
 		var milieu := m.milieux[k]
-		var pousse := 1.0 - 0.45 * milieu.r - 0.985 * milieu.g - milieu.a - m.altitudes[k].y
-		if tirage > pousse or m.altitudes[k].x < 4.5 or m.altitudes[k].x > 660.0 or m.normales[k].dot(haut) < 0.80:
+		var marais := m.milieux2[4 * k + 3] / 255.0
+		var pousse := (1.0 - 0.45 * milieu.r - 0.985 * milieu.g - milieu.a - m.altitudes[k].y - 0.5 * m.milieux2[4 * k] / 255.0
+				- m.milieux2[4 * k + 1] / 255.0 - 0.96 * m.milieux2[4 * k + 2] / 255.0 - 0.88 * m.laves[k].y)
+		if tirage > pousse or m.altitudes[k].x < (4.5 if marais < 0.5 else 0.12) or m.altitudes[k].x > 660.0 or m.normales[k].dot(haut) < 0.80:
 			continue
 		u -= i
 		v -= j
@@ -49,12 +51,20 @@ static func semer(m: Morceau) -> PackedFloat32Array:
 			p = m.sommets[k + N + 1] + (m.sommets[k + N] - m.sommets[k + N + 1]) * (1.0 - u) + (m.sommets[k + 1] - m.sommets[k + N + 1]) * (1.0 - v)
 		var n := m.normales[k]
 		var cote := n.cross(Vector3(hasard.randf() - 0.5, hasard.randf() - 0.5, hasard.randf() - 0.5)).normalized()
-		var taille := hasard.randf_range(0.6, 1.25)
+		var taille := hasard.randf_range(0.6, 1.25) * (1.0 + 0.7 * marais)
+		# Un seul autre milieu, le plus fort : son numéro, puis sa part.
+		var autre := 0.0
+		var fort := 0.02
+		for q in 5:
+			var part := m.milieux2[4 * k + q] / 255.0 if q < 4 else m.laves[k].y
+			if part > fort:
+				fort = part
+				autre = q + 1.0 + minf(part, 0.99)
 		var x := cote * taille
 		var y := (n + haut).normalized() * taille * hasard.randf_range(0.7, 1.2)
 		var z := cote.cross(n) * taille
 		tampon.append_array([x.x, y.x, z.x, p.x, x.y, y.y, z.y, p.y, x.z, y.z, z.z, p.z,
-				milieu.r, milieu.g, milieu.b, milieu.a, m.altitudes[k].x, m.altitudes[k].y, hasard.randf(), 0.0])
+				milieu.r, milieu.g, milieu.b, milieu.a, m.altitudes[k].x, m.altitudes[k].y, hasard.randf(), autre])
 	return tampon
 
 
