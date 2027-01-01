@@ -20,7 +20,8 @@ const BANDE := ["foyer", "chaudiere", "tiroir", "cylindre", "soupape", "pompe", 
 		"volant", "engrenage", "poulie", "treuil", "puits", "trou_eau", "trou_charbon", "trou_fumee",
 		"trou_axe", "exemple", "vide"]
 const BANDE_COLONNES := 2
-const CASE_MAX_PX := 76.0
+const CASE_MAX_PX := 110.0
+const CASE_ALLONGEE := 1.25  # plus large que haute, pour que le nom tienne dessous
 
 const VUE_DEPART := Rect2(-1.5, -1.12, 2.75, 1.95)
 const ZOOM_MIN := 0.6
@@ -517,17 +518,19 @@ func _zoomer(facteur: float) -> void:
 	souris = _vers_plan(souris_px)
 
 
+## Hauteur d'une case.
 func case_px() -> float:
 	return minf(CASE_MAX_PX, get_viewport().get_visible_rect().size.y / ceilf(BANDE.size() / float(BANDE_COLONNES)))
 
 
 func largeur_bande_px() -> float:
-	return case_px() * BANDE_COLONNES
+	return case_px() * CASE_ALLONGEE * BANDE_COLONNES
 
 
 func case(i: int) -> Rect2:
 	var cote := case_px()
-	return Rect2(cote * (i % BANDE_COLONNES), cote * (i / BANDE_COLONNES), cote, cote)
+	var large := cote * CASE_ALLONGEE
+	return Rect2(large * (i % BANDE_COLONNES), cote * (i / BANDE_COLONNES), large, cote)
 
 
 func case_sous(pixel: Vector2) -> String:
