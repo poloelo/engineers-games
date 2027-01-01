@@ -8,10 +8,11 @@ const Relief := preload("res://monde/relief.gd")
 const Reglages := preload("res://monde/reglages.gd")
 
 ## Dans l'ordre des milieux de monde/archipel.gd. La prairie est ce qui reste : elle vient en dernier.
-const MILIEUX := ["Forêt géante", "Désert rouge", "Jardins suspendus", "Terres de feu", "Glacier"]
+const MILIEUX := ["Forêt géante", "Désert rouge", "Jardins suspendus", "Terres de feu", "Glacier",
+		"Bois de champignons", "Plaine de sel", "Sources chaudes", "Marais", "Jardin de corail"]
 const PRAIRIE := "Prairie"
 ## Teinte de chaque milieu sur la carte, prairie comprise.
-const TEINTES := ["2f5a3a", "c9714c", "6fb7a6", "4a4048", "dce9f4", "8fae57"]
+const TEINTES := ["2f5a3a", "c9714c", "6fb7a6", "4a4048", "dce9f4", "8a6fa8", "f0d9d4", "e0b070", "66704a", "e58f86", "8fae57"]
 
 const VOL_ARRIVEE_M := 60.0
 const PART_MIN := 0.8  # au cœur d'un milieu, pas sur son bord
@@ -90,12 +91,12 @@ func chercher_milieu(milieu: int) -> Vector2:
 	return Vector2.INF
 
 
-## Part de ce milieu à cet endroit, de 0 à 1. 0 dans l'eau.
+## Part de ce milieu à cet endroit, de 0 à 1. 0 dans l'eau. Le marais, lui, est au ras de l'eau.
 func part_de(milieu: int, ou: Vector2) -> float:
 	var d := Relief.direction(ou.x, ou.y)
 	var relief := jeu.planete.relief
 	var h := relief.altitude_m(d[0], d[1], d[2])
-	if h < 2.0:
+	if h < (0.3 if milieu == Archipel.MARAIS else 2.0):
 		return 0.0
 	var parts := relief.milieux_en(d[0], d[1], d[2], h)
 	if milieu < parts.size():

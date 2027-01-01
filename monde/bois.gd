@@ -63,7 +63,7 @@ func _ready() -> void:
 	ecorce.friction = 0.45  # bois sur herbe
 	ecorce.bounce = 0.08
 	physics_material_override = ecorce
-	_dessin.set_meta("modele", "rondin")
+	_dessin.set_meta("modele", "rondin " + nom)
 	_dessin.set_meta("teinte", Color.WHITE)
 	if couronne.w > 0.0:
 		Arbres.espece(nom)
