@@ -211,3 +211,4 @@ static func mesh_grotte(c: Semis.Cellule, g: Dictionary) -> ArrayMesh:
 func _replacer() -> void:
 	for id in _corps:
 		_corps[id].global_position = planete.point_local(cellules[id].centre)
+		_corps[id].force_update_transform()

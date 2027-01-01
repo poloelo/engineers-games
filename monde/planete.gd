@@ -237,6 +237,7 @@ func recentrer(decalage: Vector3) -> void:
 		_deplacer(noeud, Transform3D(noeud.global_basis, places[noeud]))
 	for corps: StaticBody3D in _sols.values():
 		corps.global_position = point_local(corps.get_meta("centre"))
+		corps.force_update_transform()  # Jolt le sait tout de suite : sinon le joueur tombe pendant un pas
 	recentre.emit(decalage)
 
 
