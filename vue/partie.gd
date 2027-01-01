@@ -17,6 +17,7 @@ const Herbes := preload("res://vue/herbes.gd")
 const VueForge := preload("res://vue/forge.gd")
 
 const LAMPE_M := 96.0
+const DEHORS := Vector3(0.45, 0.25, 2.8)  # la caméra derrière le personnage, depuis ses yeux
 const FIN_S := 14.0
 
 @export var jeu: Jeu
@@ -48,7 +49,7 @@ func _ready() -> void:
 	jeu.aspect_change.connect(_habiller_joueur)
 	_habiller_joueur()
 	camera.add_child(_camera_dehors)
-	_camera_dehors.position = Vector3(0.45, 0.25, 2.8)
+	_camera_dehors.position = DEHORS
 	_fantome = Formes.boite(self, Vector3.ONE, Color(0.6, 0.85, 1.0, 0.35), Transform3D(), false)
 	_fantome.material_override = _fantome.material_override.duplicate()
 	_fantome.mesh = _fantome.mesh.duplicate()  # sa taille change, les autres boîtes gardent la leur
@@ -107,6 +108,11 @@ func _process(delta: float) -> void:
 		_camera_dehors.near = camera.near
 		_camera_dehors.far = camera.far
 		_camera_dehors.fov = camera.fov
+		# Contre une paroi, elle se rapproche au lieu de passer à travers.
+		var d := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_transform * (DEHORS * 1.15), 1, [jeu.joueur.get_rid()])
+		var mur := get_world_3d().direct_space_state.intersect_ray(d)
+		var part := 1.0 if mur.is_empty() else camera.global_position.distance_to(mur.position) / (DEHORS.length() * 1.15) - 0.1
+		_camera_dehors.position = DEHORS * maxf(0.2, part)
 	for m in jeu.machines:
 		_habiller(m)
 	if jeu.bateau and jeu.bateau.machine:
