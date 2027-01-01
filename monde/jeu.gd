@@ -11,6 +11,7 @@ extends Node3D
 
 signal evenement(nom: String)  ## Pour les sons : prise, pose, coup, chute, refus, construit, lumiere
 signal finie
+signal aspect_change  ## Le personnage a changé d'allure.
 
 const Planete := preload("res://monde/planete.gd")
 const Joueur := preload("res://monde/joueur.gd")
@@ -26,6 +27,7 @@ const Bateau := preload("res://monde/bateau.gd")
 const Coque := preload("res://sim/coque.gd")
 const Reglages := preload("res://monde/reglages.gd")
 const Plan := preload("res://sim/plan.gd")
+const Aspect := preload("res://monde/aspect.gd")
 
 const PORTEE_M := 3.2
 const UNITE_KG := {"bois": 10.0, "pierre": 15.0, "cuivre": 2.0}
@@ -58,7 +60,9 @@ const SAUVEGARDE_S := 60.0
 @export var joueur: Joueur
 @export var bleu: MondeBleu
 
-var fichier := "user://monde.json"  # les parties d'avant les mondes au hasard sont dans partie.json : leur île n'existe plus
+var fichier := ""  ## Où cette partie se garde. Vide : nulle part. Voir monde/parties.gd.
+var nom := ""
+var personnage := Aspect.lire({})  ## Voir monde/aspect.gd.
 var en_cours := false
 
 var porte := {}  ## Ce que le joueur a en main : {quoi, kg}, et eau_kg pour un seau.
@@ -196,6 +200,8 @@ func commencer(etat: Dictionary) -> void:
 	var neuf := not etat.has("joueur")
 	if etat.has("monde"):
 		planete.refaire(Reglages.lire(etat.monde))
+	nom = etat.get("nom", "")
+	habiller(etat.get("personnage", {}))
 	duree_s = etat.get("duree_s", 0.0)
 	lumiere_allumee = etat.get("lumiere_allumee", false)
 	_semer(etat)
@@ -226,6 +232,7 @@ func commencer(etat: Dictionary) -> void:
 		bleu.plan = Plan.lire(etat.plan)
 		bleu.remettre_a_zero()
 	var j: Dictionary = etat.get("joueur", {"est": 0.5, "nord": 6.0, "alt": 30.0 + pieds_m() + 0.05, "cap": -archipel().plage_azimut})
+	joueur.en_vol = false
 	teleporter(j.est, j.nord, j.alt, j.cap)
 	joueur.regarder_droit()
 	a_bord = etat.get("a_bord", false) and bateau != null
@@ -252,6 +259,7 @@ func _vider() -> void:
 func etat() -> Dictionary:
 	var j := reperer(joueur.global_position)
 	var e := {
+		"nom": nom, "personnage": personnage.duplicate(),
 		"monde": planete.relief.reglages.en_texte(), "duree_s": duree_s, "lumiere_allumee": lumiere_allumee, "mine_eau_kg": mine.galerie.eau_kg,
 		"porte": porte.duplicate(), "a_bord": a_bord, "objets": _etat_objets(),
 		"joueur": {"est": j.x, "nord": j.y, "alt": j.z, "cap": joueur.cap_rad(repere(j.x, j.y, j.z).basis)},
@@ -280,8 +288,13 @@ func etat() -> Dictionary:
 	return e
 
 
+func habiller(aspect: Dictionary) -> void:
+	personnage = Aspect.lire(aspect)
+	aspect_change.emit()
+
+
 func sauvegarder() -> void:
-	if not en_cours:
+	if not en_cours or fichier.is_empty():
 		return
 	_sauvee_s = 0.0
 	# D'abord à côté : une coupure pendant l'écriture ne détruit pas la partie.
@@ -293,7 +306,7 @@ func sauvegarder() -> void:
 
 
 func partie_gardee() -> bool:
-	return FileAccess.file_exists(fichier)
+	return not fichier.is_empty() and FileAccess.file_exists(fichier)
 
 
 func charger() -> bool:

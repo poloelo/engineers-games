@@ -1,9 +1,10 @@
 extends CanvasLayer
-## F3 : valeurs de la simulation.
+## F3, en mode dev : valeurs de la simulation.
 
 const Casserole := preload("res://monde/casserole.gd")
 const Feu := preload("res://monde/feu.gd")
 const Jeu := preload("res://monde/jeu.gd")
+const ModeDev := preload("res://monde/mode_dev.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
 const MondeBleu := preload("res://monde/monde_bleu.gd")
 const Planete := preload("res://vue/planete.gd")
@@ -23,11 +24,12 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and not event.echo and event.keycode == KEY_F3:
+	if event.pressed and not event.echo and event.keycode == KEY_F3 and ModeDev.actif:
 		_texte.visible = not _texte.visible
 
 
 func _process(_delta: float) -> void:
+	_texte.visible = _texte.visible and ModeDev.actif
 	if not _texte.visible:
 		return
 	if monde_bleu.visible:

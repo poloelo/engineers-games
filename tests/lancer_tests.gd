@@ -15,10 +15,11 @@ const SUITES := [
 	preload("res://tests/test_archipel.gd"),
 	preload("res://tests/test_jeu.gd"),
 	preload("res://tests/test_monde.gd"),
+	preload("res://tests/test_parties.gd"),
 ]
 
-const SUITE_SCENE := preload("res://tests/test_scene_planete.gd")
-const DELAI_SCENE_S := 60.0
+const SUITES_SCENE := [preload("res://tests/test_scene_planete.gd"), preload("res://tests/test_scene_dev.gd")]
+const DELAI_SCENE_S := 90.0
 
 var _tests: Array[Callable] = []
 var _reussis: Array[String] = []
@@ -26,7 +27,10 @@ var _verrou := Mutex.new()
 
 
 func _init() -> void:
+	var voulue := OS.get_cmdline_user_args()  # sans argument : tout ; « -- test_parties » : ce seul fichier
 	for suite in SUITES:
+		if voulue and suite.resource_path.get_file().get_basename() not in voulue:
+			continue
 		for methode in suite.new().get_method_list():
 			if methode.name.begins_with("test_"):
 				_tests.append(_lancer.bind(suite, methode.name))
@@ -40,16 +44,20 @@ func _initialize() -> void:
 		print("ECHEC  tests de scène trop longs ou interrompus")
 		quit(1))
 	var nb_tests := _tests.size()
-	for methode in SUITE_SCENE.new().get_method_list():
-		if methode.name.begins_with("test_"):
-			nb_tests += 1
-			if await SUITE_SCENE.new().call(methode.name, self) == true:
-				_reussis.append(methode.name)
-			else:
-				print("ECHEC  ", methode.name)
+	var voulue := OS.get_cmdline_user_args()
+	for suite: GDScript in SUITES_SCENE:
+		if voulue and suite.resource_path.get_file().get_basename() not in voulue:
+			continue
+		for methode in suite.new().get_method_list():
+			if methode.name.begins_with("test_"):
+				nb_tests += 1
+				if await suite.new().call(methode.name, self) == true:
+					_reussis.append(methode.name)
+				else:
+					print("ECHEC  ", methode.name)
 	var nb_echecs := nb_tests - _reussis.size()
 	print("%d tests, %d échec(s)" % [nb_tests, nb_echecs])
-	quit(0 if _tests.size() > 0 and nb_echecs == 0 else 1)
+	quit(0 if nb_tests > 0 and nb_echecs == 0 else 1)
 
 
 func _lancer(suite: GDScript, nom: String) -> void:
