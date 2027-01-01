@@ -26,6 +26,7 @@ const PONT_M := 1.5  # demi-largeur d'un pont de racines
 @export var planete: Planete
 
 var portee_m := 200.0  ## Réglée par l'affichage.
+var filtre := Callable()  ## Reçoit chaque cellule neuve, pour en changer les pièces avant qu'on la voie.
 var cellules: Dictionary[Vector4i, Semis.Cellule] = {}
 
 var _semis: Semis
@@ -123,6 +124,8 @@ func _recevoir() -> void:
 			WorkerThreadPool.wait_for_task_completion(tache)
 			var c: Semis.Cellule = _taches[tache][1][0]
 			_taches.erase(tache)
+			if filtre.is_valid():
+				filtre.call(c)
 			cellules[c.id] = c
 			prete.emit(c)
 			if _vu:
@@ -170,6 +173,31 @@ func _creer_corps(c: Semis.Cellule) -> StaticBody3D:
 	add_child(corps)
 	corps.global_position = planete.point_de(c.centre)
 	return corps
+
+
+## La pièce qu'un rayon a touchée : [cellule, rang dans ses pièces], ou rien.
+func piece_touchee(corps: Node, forme: int) -> Array:
+	var id: Variant = _corps.find_key(corps)
+	if id == null:
+		return []
+	var rang := 0
+	for i in cellules[id].pieces.size():
+		var nom: String = cellules[id].pieces[i][0]
+		if Modeles.sans_corps(nom) or nom.begins_with("champi"):
+			continue  # les champignons ont leur propre corps
+		if rang == forme:
+			return [cellules[id], i]
+		rang += 1
+	return []
+
+
+## Enlève une pièce du décor : la cellule est refaite sans elle.
+func retirer(c: Semis.Cellule, rang: int) -> void:
+	c.pieces.remove_at(rang)
+	if c.id in _corps:
+		_corps[c.id].free()
+		_corps[c.id] = _creer_corps(c)
+	prete.emit(c)
 
 
 static func _haut(c: Semis.Cellule) -> Vector3:

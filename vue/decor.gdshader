@@ -17,6 +17,7 @@ uniform bool plante = false;
 uniform bool cadre = false; // entrée de grotte : sa roche prend la teinte du lieu, pas son bois
 uniform float translucide = 0.0;
 instance uniform vec3 teinte = vec3(1.0); // pour un modèle posé seul
+uniform bool rondin = false; // bois qu'on coupe : UV.x, profondeur sous l'écorce ; UV.y, distance au coeur
 uniform bool abri = false; // dans une grotte : COLOR.a dit combien de ciel on voit
 
 varying vec3 v_ou; // est, nord, altitude
@@ -49,6 +50,11 @@ void vertex() {
 
 void fragment() {
 	vec3 couleur = a_image ? texture(image, UV).rgb * pow(COLOR.rgb, vec3(0.6)) : pow(COLOR.rgb * teinte, vec3(2.2));
+	if (rondin) {
+		float cernes = 0.5 + 0.5 * sin(UV.y * 34.0 + 1.5 * sin(UV.y * 9.0));
+		vec3 aubier = mix(ecran(0.80, 0.58, 0.37), ecran(0.95, 0.79, 0.55), smoothstep(0.15, 0.75, UV.y)) * (0.90 + 0.12 * cernes);
+		couleur = mix(couleur, aubier, smoothstep(0.003, 0.006, UV.x));
+	}
 	vec3 n = normalize(v_normale);
 #ifdef DECOUPE
 	vec4 feuille = texture(image, UV);

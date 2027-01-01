@@ -24,6 +24,8 @@
 [ext_resource type="Script" path="res://vue/panneau_dev.gd" id="panneau_dev"]
 [ext_resource type="Script" path="res://monde/decor.gd" id="decor"]
 [ext_resource type="Script" path="res://vue/decor.gd" id="vue_decor"]
+[ext_resource type="Script" path="res://monde/recolte.gd" id="recolte"]
+[ext_resource type="Script" path="res://vue/recolte.gd" id="vue_recolte"]
 [ext_resource type="Script" path="res://vue/rivieres.gd" id="vue_rivieres"]
 
 [sub_resource type="FastNoiseLite" id="bruit_ciel"]
@@ -386,6 +388,17 @@ mouse_filter = 2
 [node name="Partie" type="Node3D" parent="." node_paths=PackedStringArray("jeu", "camera", "calque")]
 script = ExtResource("partie")
 jeu = NodePath("../Jeu")
+camera = NodePath("../Atelier/Joueur/Camera")
+calque = NodePath("../Calque/Dessin")
+
+[node name="Recolte" type="Node3D" parent="." node_paths=PackedStringArray("jeu", "decor")]
+script = ExtResource("recolte")
+jeu = NodePath("../Jeu")
+decor = NodePath("../Decor")
+
+[node name="VueRecolte" type="Node3D" parent="." node_paths=PackedStringArray("recolte", "camera", "calque")]
+script = ExtResource("vue_recolte")
+recolte = NodePath("../Recolte")
 camera = NodePath("../Atelier/Joueur/Camera")
 calque = NodePath("../Calque/Dessin")
 
