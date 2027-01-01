@@ -20,6 +20,7 @@ func _complete(fiche: Dictionary, reglages: Array, attaches: Array) -> bool:
 
 func test_textes_des_pieces() -> bool:
 	var types: Array = []
+	types.append("forgee")  # celle du joueur, sans case fixe
 	for g: Array in MondeBleu.GROUPES:
 		types.append_array(g[1])
 	var ok := _verifier("une case et une fiche par pièce de la simulation",

@@ -12,7 +12,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 |---|---|
 | ZQSD, Maj | marcher, courir. Sur le bateau : Q et D tiennent la barre, Z et S poussent sur le fond avec une gaffe |
 | Clic gauche | ramasser, poser, donner à ce qu'on regarde, frapper un arbre (4 coups) |
-| E | se servir de ce qu'on regarde : fourneau, machine (allumer, puis lancer le volant), brouette, cale, bateau, tour |
+| E | se servir de ce qu'on regarde : fourneau, machine (allumer, puis lancer le volant), brouette, cale, bateau, tour, forge |
 | Maj + E | éteindre la machine |
 | Tab | monde bleu : régler sa machine |
 | Dans le monde bleu | Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
@@ -21,8 +21,22 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | T maintenu | le temps des machines, de la mine et du bateau passe plus vite |
 | H | rentrer à l'atelier si on est coincé |
 | Échap | menu. La partie se garde seule |
+| À la forge, souris | cliquer un poste y porte la plaque, clic droit : du feu à l'enclume et retour |
 | F3 | valeurs chiffrées |
 | F4 | voler, pour visiter vite (outil de test) |
+
+## La forge
+
+C'est le premier test des pièces faites à la main. L'abri de planches est à 8 m du départ. E pour s'y installer, E ou Échap pour en sortir.
+
+1. La plaque de cuivre attend dans le feu, à gauche. Elle rougit puis jaunit. Oubliée plus d'une minute, elle fond.
+2. Clic droit : sur l'enclume. Maintenir le clic lève la masse, lâcher frappe. Le cuivre s'étale et s'amincit sous le coup. Froid, il durcit et la masse rebondit : clic droit pour le remettre au feu.
+3. Cliquer la forme, à droite. Tenir la plaque et pousser la souris vers le haut pour la rouler.
+4. Une fois roulée, tenir le clic et suivre la couture au chalumeau : une perle dorée par morceau fermé.
+5. Cliquer l'anneau bleu, donner un nom, Entrée. La pièce arrive dans le monde bleu, posée sur un feu.
+6. La regarder monter en pression. Elle cède là où elle est la plus mince. Elle reste dans la bande, à côté des autres.
+
+Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore là : rien d'autre ne change dans la partie.
 
 ## Le monde
 
@@ -66,6 +80,10 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 - Une machine éteinte, froide et arrêtée n'est plus calculée. Elle reprend dès qu'on y touche.
 
 ## Défauts connus
+
+- Forge : la plaque en cours n'est pas gardée si on quitte le jeu, seules les pièces nommées le sont. On ne peut pas encore jeter une pièce de la bande.
+- Forge : le métal reste à plat sous le marteau, il ne se voile pas, et il n'y a qu'une forme, le tube fermé par deux fonds.
+- Forge : les sons sont fabriqués par calcul et n'ont pas été écoutés.
 
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
 - Pas de rivières : l'eau n'existe qu'au niveau de la mer, et dans le lac de la forêt.

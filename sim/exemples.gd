@@ -4,6 +4,7 @@ extends RefCounted
 const Plan := preload("res://sim/plan.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
+const Etagere := preload("res://sim/etagere.gd")
 
 const CALAGE_RAD := 1.15  # avance de l'excentrique sur la manivelle
 const DEPART_RAD := 0.6  # le piston a déjà passé le fond, comme dans machine_vapeur.gd
@@ -105,6 +106,17 @@ static func avec_pompe() -> Plan:
 	plan.relier(pompe, "tige", manivelle, "maneton")
 	plan.relier(pompe, "aspiration", puits, "eau")
 	return plan
+
+
+## Un banc d'essai pour une pièce forgée : un foyer dessous, son charbon et sa fumée. Renvoie la pièce.
+static func sur_le_feu(plan: Plan, piece: Etagere.PieceForgee, x: float, y: float) -> String:
+	plan.commencer_geste()
+	var id := plan.poser("forgee", x, y, {"forme": piece.id})
+	var foyer := plan.poser("foyer", x, y - piece.rayon_m - 0.5 * Pieces.FOYER_M.y, {"feu": 10.0})
+	plan.relier(foyer, "charbon", plan.poser("trou_charbon", Pieces.AIRE.position.x, y - 0.3), "charbon")
+	plan.relier(foyer, "fumee", plan.poser("trou_fumee", x + 0.5 * piece.longueur_m + 0.18, Pieces.AIRE.end.y), "fumee")
+	plan.finir_geste()
+	return id
 
 
 ## Trois cylindres en étoile sur la même manivelle, à 120° l'un de l'autre.
