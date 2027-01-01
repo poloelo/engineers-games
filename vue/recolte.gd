@@ -71,6 +71,11 @@ func _ready() -> void:
 
 # --- L'outil en main ---
 
+## Vue d'une autre caméra, derrière le personnage ou à la forge, la main flotterait dans l'air.
+func _main_montree() -> bool:
+	return camera.current and not recolte.mains_prises()
+
+
 func _ganter() -> void:
 	for n in _main.get_children():
 		n.queue_free()
@@ -126,8 +131,8 @@ func _process(duree: float) -> void:
 	camera.v_offset = _recul.y
 	_habiller()
 	for nom: String in _outils:
-		_outils[nom].visible = nom == recolte.en_main and not recolte.mains_prises()
-	_main.visible = recolte.en_main != "" and not recolte.mains_prises()
+		_outils[nom].visible = nom == recolte.en_main and _main_montree()
+	_main.visible = recolte.en_main != "" and _main_montree()
 	if not recolte.en_main:
 		_pose = _repos().translated(Vector3(0.0, -0.4, 0.0))
 		return
