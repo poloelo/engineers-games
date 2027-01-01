@@ -11,11 +11,11 @@ const FREQUENCE_HZ := 22050.0
 # Plaque ronde à bord libre, acier, 20 cm, 0,5 kg donc 2 mm d'épaisseur :
 # f = lambda / (2 pi a²) x racine(D / masse surfacique) = 48,4 Hz x lambda.
 const MODES_HZ: Array[float] = [259.0, 435.0, 600.0, 992.0, 1055.0, 1621.0, 1708.0]
-const COUPURE_CHOC_HZ := 1500.0  # un choc à 0,1 m/s excite peu au-delà
-const NIVEAU_CHOC := 3.0
+const COUPURE_CHOC_HZ := 800.0  # un choc à 0,1 m/s excite peu au-delà
+const NIVEAU_CHOC := 1.2
 
 const RHO_JET_KG_M3 := 0.6
-const NIVEAU_JET := 9.0e-7
+const NIVEAU_JET := 6.0e-7
 
 # Minnaert : f = 3,26 / rayon, donc des bulles de 7 à 0,7 mm de rayon.
 const BULLES_HZ: Array[float] = [450.0, 720.0, 1150.0, 1850.0, 2950.0, 4700.0]
@@ -24,7 +24,7 @@ const TAILLE_FROIDE := 3.6  # elles s'écrasent avant de grandir
 const DISPERSION_TAILLE := 1.1
 const RESONANCE_BULLE := 0.96
 const BULLES_PAR_J := 0.12
-const NIVEAU_BULLE := 0.03
+const NIVEAU_BULLE := 0.02
 const BULLES_PAR_KG := 6000.0  # bulles d'air enfermées par l'eau qui tombe
 const NIVEAU_SIFFLEMENT := 0.9
 const INAUDIBLE := 1e-5  # sous le dernier bit d'un son 16 bits
