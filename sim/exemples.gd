@@ -74,3 +74,40 @@ static func en_etoile(tourne_rad := 0.0) -> Plan:
 		plan.relier(tiroir, "tige", excentrique, "maneton")
 		plan.relier(chaudiere, "vapeur", tiroir, "admission")
 	return plan
+
+
+## La plus petite machine où cette pièce sert à quelque chose. Elle marche pour de vrai : on n'y triche sur rien.
+static func demonstration(type: String) -> Plan:
+	match type:
+		"soupape":
+			# Un grand feu sous une chaudière fermée : sans elle, la pression monterait jusqu'à l'éclatement.
+			var plan := Plan.new()
+			var chaudiere := plan.poser("chaudiere", 0.0, 0.0)
+			var foyer := plan.poser("foyer", 0.0, -0.18, {"feu": 10.0})
+			plan.relier(chaudiere, "vapeur", plan.poser("soupape", 0.17, 0.07, {"pression_pa": 1.0e5}), "entree")
+			plan.relier(foyer, "charbon", plan.poser("trou_charbon", -0.4, -0.23), "charbon")
+			plan.relier(foyer, "fumee", plan.poser("trou_fumee", 0.3, 0.3), "fumee")
+			return plan
+		"pompe", "puits", "engrenage", "exemple":
+			return avec_pompe()
+		"treuil":
+			return avec_treuil()
+		"trou_eau":
+			# Une petite pompe sur le même axe tire l'eau de la ville.
+			var plan := moteur()
+			var pompe := plan.poser("pompe", 0.55, -0.3, {"diametre_m": 0.03, "course_m": 0.06})
+			plan.relier(pompe, "tige", plan.poser("manivelle", 0.0, 0.0, {"rayon_m": 0.03}), "maneton")
+			plan.relier(pompe, "aspiration", plan.poser("trou_eau", 0.8, -0.6), "eau")
+			return plan
+		"poulie":
+			var plan := moteur()
+			var menante := plan.poser("poulie", 0.0, 0.0, {"rayon_m": 0.05})
+			var menee := plan.poser("poulie", 0.55, 0.0, {"rayon_m": 0.2})
+			plan.poser("treuil", 0.55, 0.0, {"poids_kg": 40.0})
+			plan.relier(menante, "gorge", menee, "gorge")
+			return plan
+		"trou_axe":
+			var plan := moteur()
+			plan.poser("trou_axe", 0.0, 0.0)
+			return plan
+	return moteur()

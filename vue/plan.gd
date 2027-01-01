@@ -102,6 +102,14 @@ func _draw() -> void:
 	if plan == null:
 		return
 	_papier()
+	_machine()
+	_attaches()
+	_cote()
+	_dessiner_bouffees()
+
+
+## Toutes les pièces et leurs liens, du fond vers l'avant.
+func _machine() -> void:
 	var par_type := {}
 	for id: String in plan.pieces:
 		var type: String = plan.pieces[id].type
@@ -118,8 +126,9 @@ func _draw() -> void:
 	for id: String in plan.liens:
 		if plan.nature(plan.liens[id].de, plan.liens[id].port_de) in ["pousse", "tourne"]:
 			_lien(id)
-	_attaches()
-	_cote()
+
+
+func _dessiner_bouffees() -> void:
 	for b in _bouffees:
 		var usure: float = b.age / BOUFFEE_VIE_S
 		if b.eau:

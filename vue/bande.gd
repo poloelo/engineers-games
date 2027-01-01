@@ -2,6 +2,7 @@ extends "res://vue/dessin.gd"
 ## La bande de pièces, sur le côté, en pixels. Des dessins, sans texte.
 
 const Exemples := preload("res://sim/exemples.gd")
+const Fiche := preload("res://vue/fiche.gd")
 const MARGE := 0.14
 
 @export var bleu: MondeBleu
@@ -11,6 +12,9 @@ var _icones := {}  # pour chaque case : un petit plan, son mécanisme et son cad
 
 
 func _ready() -> void:
+	var fiche := Fiche.new()
+	fiche.vrai = bleu
+	add_child(fiche)
 	for type: String in MondeBleu.BANDE:
 		if type == "vide":
 			continue
