@@ -31,6 +31,7 @@ var eclatee := false
 var fente := Vector3i(-1, 0, 0)  ## Rang autour, puis premier et dernier rang sur la longueur.
 var trou_m2 := 0.0
 var volume_m3 := 0.0
+var faible := 0  ## Le point qui cédera en premier.
 var force := 0.0  ## Là où elle force le plus : 1, elle commence à s'étirer.
 var etirement_par_s := 0.0  ## Au dernier pas, le plus rapide. Pour le son.
 var travail_j := 0.0  ## Pris à la vapeur pour gonfler.
@@ -57,6 +58,7 @@ func _init(p: PieceForgee) -> void:
 		else:
 			_plie_pa = minf(_plie_pa, Cuivre.contrainte_pa(p.ecroui[k], Cuivre.T_FROID_K) * _epaisseur[k] / p.rayon_m)
 	trou_m2 += p.fuite_m2
+	faible = plus_faible()
 	_mesurer()
 
 
@@ -88,6 +90,13 @@ func plus_faible() -> int:
 			mieux = tient
 			ou = k
 	return ou
+
+
+## 1 : plus rien ne l'arrête, ce point va s'ouvrir.
+func effort_en(k: int, surpression_pa: float, t_k: float) -> float:
+	if piece.epaisseur_m[k] < PieceForgee.PERCEE_M:
+		return 1.0
+	return surpression_pa / maxf(1.0, tenue_anneau_pa(piece.rayon_m, _epaisseur[k], piece.ecroui[k], t_k))
 
 
 func rayon_en(k: int) -> float:

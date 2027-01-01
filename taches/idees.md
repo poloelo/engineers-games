@@ -11,3 +11,6 @@ Hors de la tâche en cours. À trier avec Paul.
 - Rivières en altitude, et vallées creusées par l'eau.
 - Éboulis au pied des falaises.
 - Couper les arbres du décor.
+- Forge : pinces visibles, soufflet à actionner, tremper dans l'eau pour garder l'écrouissage.
+- Forge : plaque qui se voile, plis, plusieurs plaques brasées ensemble, tôle épaisse de départ à choisir.
+- Jeter ou renommer une pièce forgée, et la refaire à partir de sa fiche (v2, v3).

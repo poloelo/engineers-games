@@ -26,6 +26,8 @@ const Bateau := preload("res://monde/bateau.gd")
 const Coque := preload("res://sim/coque.gd")
 const Reglages := preload("res://monde/reglages.gd")
 const Plan := preload("res://sim/plan.gd")
+const Forge := preload("res://monde/forge.gd")
+const Etagere := preload("res://sim/etagere.gd")
 
 const PORTEE_M := 3.2
 const UNITE_KG := {"bois": 10.0, "pierre": 15.0, "cuivre": 2.0}
@@ -40,6 +42,8 @@ const MOUILLAGE_M := 120.0  # du bateau au dépôt de la plage
 const MINE := Vector3(-22.0, 2.0, 0.3)  # est, nord, cap
 const POMPE_PORTEE_M := 9.0
 const MACHINES_MAX := 4
+const FORGE_M := 8.5  # de l'atelier
+const FORGE_DOS := Vector2(0.5, -0.87)  # dos au soleil : il y fait sombre, on voit le métal rougir
 const COUPS_ARBRE := 4
 const BUCHES := 4
 const BROUETTE_MAX_KG := 150.0
@@ -69,6 +73,7 @@ var brouette := {}
 var pousse_brouette := false
 var machines: Array[Machine] = []
 var mine: Mine
+var forge: Forge
 var bateau: Bateau
 var a_bord := false
 var lumiere_allumee := false
@@ -206,6 +211,7 @@ func commencer(etat: Dictionary) -> void:
 	_ancrer(mine, MINE.x, MINE.y, sol_m(MINE.x, MINE.y), MINE.z)
 	_creer_phare()
 	_creer_cale()
+	_creer_forge()
 	for ou: Vector2 in [Vector2(-3.0, 0.5), plage(-9.0, 12.0)]:
 		var bassin := Formes.corps("bassin")
 		Formes.rond(bassin, 0.8, 0.6, Formes.PIERRE, Formes.en(0.0, 0.3, 0.0))
@@ -222,6 +228,7 @@ func commencer(etat: Dictionary) -> void:
 	if etat.get("bateau"):
 		_creer_bateau(etat.bateau)
 	_remettre_objets(etat.get("objets", _origine_objets))
+	Etagere.lire(etat.get("etagere"))
 	if etat.has("plan"):
 		bleu.plan = Plan.lire(etat.plan)
 		bleu.remettre_a_zero()
@@ -234,6 +241,8 @@ func commencer(etat: Dictionary) -> void:
 
 
 func _vider() -> void:
+	if forge:
+		forge.sortir()
 	for noeud: Node3D in _ancres.keys():
 		_oter(noeud)
 	if bateau:
@@ -277,6 +286,7 @@ func etat() -> Dictionary:
 				"cargaison": bateau.cargaison.duplicate(true), "machine": bateau.machine.etat() if bateau.machine else null}
 	if bleu.mecanisme:
 		e.plan = bleu.plan.en_texte()
+	e.etagere = Etagere.en_liste()
 	return e
 
 
@@ -449,6 +459,27 @@ func _creer_cale() -> void:
 	Formes.solide(volume, f, Formes.en(0.0, 0.45, 0.0))
 	_cale.add_child(volume)
 	_ancrer(_cale, plage(0.0, 0.0).x, plage(0.0, 0.0).y, sol_m(plage(0.0, 0.0).x, plage(0.0, 0.0).y), -archipel().plage_azimut)
+
+
+## L'atelier de forge, ouvert vers le point de départ, sans cacher le large ni gêner le reste.
+func _creer_forge() -> void:
+	forge = Forge.new()
+	var ou := Vector2.ZERO
+	var mieux := -INF
+	for i in 24:
+		var essai := Vector2.from_angle(i * TAU / 24.0) * FORGE_M
+		var note := -20.0 * absf(sol_m(essai.x, essai.y) - sol_m(0.0, 0.0))
+		note += minf(2.0, absf(essai.angle_to(archipel().rivage)))
+		note += 1.5 * essai.normalized().dot(FORGE_DOS)
+		for gene: Array in [[ATELIER, 7.0], [Vector2(-3.0, 0.5), 5.0], [Vector2(3.0, 6.0), 4.0], [Vector2(MINE.x, MINE.y), 16.0]]:
+			note -= 3.0 * maxf(0.0, gene[1] - essai.distance_to(gene[0]))
+		if note > mieux:
+			mieux = note
+			ou = essai
+	_ancrer(forge, ou.x, ou.y, sol_m(ou.x, ou.y), atan2(-ou.x, ou.y))
+	forge.faite.connect(func(p: Forge.PieceForgee) -> void:
+		forge.sortir()
+		bleu.essayer(p))
 
 
 # --- Dépôts ---
@@ -929,6 +960,12 @@ func utiliser() -> bool:
 	match corps.get_meta("role", "") if corps else "":
 		"machine":
 			(corps as Machine).utiliser()
+			return true
+		"forge":
+			if joueur.objet_tenu:
+				joueur.poser()
+			pose_en_cours = false
+			forge.entrer(joueur)
 			return true
 		"brouette":
 			if porte:

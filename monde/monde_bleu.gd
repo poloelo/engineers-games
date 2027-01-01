@@ -12,6 +12,7 @@ const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Exemples := preload("res://sim/exemples.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
+const Etagere := preload("res://sim/etagere.gd")
 
 enum Geste { RIEN, POSER, DEPLACER, RELIER, REGLER, MANETON, TOURNER, VUE }
 
@@ -25,6 +26,7 @@ const CASE_ALLONGEE := 1.25  # plus large que haute, pour que le nom tienne dess
 
 const VUE_DEPART := Rect2(-1.5, -1.12, 2.75, 1.95)
 const ZOOM_MIN := 0.6
+const ESSAI_ZOOM := 1.9
 const ZOOM_MAX := 8.0
 
 # Portée de la souris, en pixels
@@ -48,6 +50,7 @@ const POIDS_SOUS_TAMBOUR_M := 1.2
 const CALCUL_MAX_S := 0.011  # par image : au-delà, le temps du monde bleu ralentit
 
 var fichier := "user://plan.json"
+var fichier_etagere := "user://etagere.json"
 var plan := Plan.new()
 var mecanisme: Mecanisme
 var geste := Geste.RIEN
@@ -70,6 +73,8 @@ var _duree_s := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if FileAccess.file_exists(fichier_etagere):
+		Etagere.lire(JSON.parse_string(FileAccess.get_file_as_string(fichier_etagere)))
 	visible = false
 	set_physics_process(false)
 
@@ -101,6 +106,38 @@ func sauvegarder() -> void:
 	var f := FileAccess.open(fichier, FileAccess.WRITE)
 	if f:
 		f.store_string(plan.en_texte())
+	f = FileAccess.open(fichier_etagere, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(Etagere.en_liste(), "", true, true))
+
+
+## Ce que le joueur a fait de ses mains, dans l'ordre : "forgee:<identifiant>".
+func pieces_du_joueur() -> Array:
+	return Etagere.ids().map(func(id: String) -> String: return "forgee:" + id)
+
+
+func cases() -> Array:
+	return BANDE + pieces_du_joueur()
+
+
+## La pièce qui sort de l'atelier est posée sur un feu, à la place la plus dégagée, et la vue s'en approche.
+func essayer(piece: Etagere.PieceForgee) -> void:
+	if not visible:
+		basculer()
+	var mieux := Vector2.ZERO
+	var large := -1.0
+	for y: float in [0.45, 0.75, 0.1, -0.5]:
+		for x: float in [1.0, 1.4, 0.6, -0.1, -1.5]:
+			var libre := 0.9
+			for autre: Dictionary in plan.pieces.values():
+				libre = minf(libre, Pieces.position(autre).distance_to(Vector2(x, y - 0.1)) - (0.42 if autre.type == "volant" else 0.2))
+			if libre > large + 0.02:
+				large = libre
+				mieux = Vector2(x, y)
+	Exemples.sur_le_feu(plan, piece, mieux.x, mieux.y)
+	sauvegarder()
+	_zoom = ESSAI_ZOOM
+	_centre = mieux + Vector2(0.0, -0.02)
 
 
 func _ouvrir() -> void:
@@ -240,7 +277,8 @@ func _prendre_dans_la_bande(case: String) -> void:
 		_ecart = Pieces.position(plan.pieces[tenu.ids[0]]) - souris
 		tenu.id = tenu.ids[0]
 	else:
-		var id := plan.poser(case, souris.x, souris.y)
+		var type := case.get_slice(":", 0)
+		var id := plan.poser(type, souris.x, souris.y, {"forme": case.trim_prefix("forgee:")} if type == "forgee" else {})
 		tenu = {"geste": geste, "id": id, "ids": [id]}
 
 
@@ -520,7 +558,7 @@ func _zoomer(facteur: float) -> void:
 
 ## Hauteur d'une case.
 func case_px() -> float:
-	return minf(CASE_MAX_PX, get_viewport().get_visible_rect().size.y / ceilf(BANDE.size() / float(BANDE_COLONNES)))
+	return minf(CASE_MAX_PX, get_viewport().get_visible_rect().size.y / ceilf(cases().size() / float(BANDE_COLONNES)))
 
 
 func largeur_bande_px() -> float:
@@ -534,9 +572,10 @@ func case(i: int) -> Rect2:
 
 
 func case_sous(pixel: Vector2) -> String:
-	for i in BANDE.size():
+	var toutes := cases()
+	for i in toutes.size():
 		if case(i).has_point(pixel):
-			return BANDE[i]
+			return toutes[i]
 	return ""
 
 
