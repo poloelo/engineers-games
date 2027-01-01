@@ -1,11 +1,63 @@
 extends RefCounted
-## Des plans tout faits : la machine de l'étape 1, avec un treuil ou avec une pompe.
+## Des plans tout faits, du plus simple au plus compliqué. Les entrées et sorties restent dans la vue de départ.
 
 const Plan := preload("res://sim/plan.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 
+const CALAGE_RAD := 1.15  # avance de l'excentrique sur la manivelle
 const DEPART_RAD := 0.6  # le piston a déjà passé le fond, comme dans machine_vapeur.gd
+
+
+## De l'eau tombe sur une roue, et la roue allume une lampe.
+static func roue_a_eau() -> Plan:
+	var plan := Plan.new()
+	var roue := plan.poser("roue_pales", 0.0, 0.0, {"rayon_m": 0.25})
+	plan.poser("lampe", 0.0, 0.0)
+	var chute := plan.poser("trou_chute", 1.1, 0.45)
+	plan.relier(chute, "eau", roue, "eau")
+	return plan
+
+
+## Une chaudière, son foyer et ce qu'il faut autour. La vapeur sort en haut à droite.
+static func _feu(plan: Plan, x: float, y: float, feu: float) -> String:
+	var chaudiere := plan.poser("chaudiere", x, y)
+	var foyer := plan.poser("foyer", x, y - 0.1 - 0.5 * Pieces.FOYER_M.y, {"feu": feu})
+	plan.relier(foyer, "charbon", plan.poser("trou_charbon", -1.42, y - 0.23), "charbon")
+	plan.relier(foyer, "fumee", plan.poser("trou_fumee", x + 0.3, 0.76), "fumee")
+	return chaudiere
+
+
+static func marmite_qui_siffle() -> Plan:
+	var plan := Plan.new()
+	var chaudiere := _feu(plan, -0.75, 0.0, 4.0)
+	plan.relier(plan.poser("soupape", -0.75, 0.1), "entree", chaudiere, "vapeur")
+	var robinet := plan.poser("robinet", -0.2, 0.3)
+	plan.relier(chaudiere, "vapeur", robinet, "entree")
+	plan.relier(robinet, "sortie", plan.poser("sifflet", 0.25, 0.4), "entree")
+	return plan
+
+
+## Le moteur à vapeur le plus simple : un jet sur une roue.
+static func roue_a_vapeur() -> Plan:
+	var plan := Plan.new()
+	var chaudiere := _feu(plan, -0.85, 0.0, 4.0)
+	var robinet := plan.poser("robinet", -0.3, 0.35)
+	plan.relier(chaudiere, "vapeur", robinet, "entree")
+	var roue := plan.poser("roue_pales", 0.4, 0.0)
+	plan.poser("lampe", 0.4, 0.0, {"tours": 60.0})
+	plan.relier(robinet, "sortie", roue, "jet")
+	return plan
+
+
+## Le moteur à piston soulève un marteau et le lâche.
+static func avec_marteau() -> Plan:
+	var plan := moteur()
+	plan.poser("engrenage", 0.0, 0.0, {"dents": 24.0})
+	var y := -72.0 * Pieces.MODULE_M
+	plan.poser("engrenage", 0.0, y, {"dents": 120.0})
+	plan.poser("marteau", 0.0, y)
+	return plan
 
 
 ## Chaudière, tiroir, cylindre, manivelle et volant. L'axe est à l'origine.
@@ -14,14 +66,14 @@ static func moteur() -> Plan:
 	var plan := Plan.new()
 	var x := -(0.08 + Machine.BIELLE_M + 1.1 * 0.16 + Pieces.TIGE_M)
 	var manivelle := plan.poser("manivelle", 0.0, 0.0, {"phase_rad": PI - DEPART_RAD})
-	var excentrique := plan.poser("excentrique", 0.0, 0.0, {"phase_rad": PI - DEPART_RAD + 1.15})
+	var excentrique := plan.poser("excentrique", 0.0, 0.0, {"phase_rad": PI - DEPART_RAD + CALAGE_RAD})
 	plan.poser("volant", 0.0, 0.0)
 	var cylindre := plan.poser("cylindre", x, 0.0)
 	var tiroir := plan.poser("tiroir", x + 0.012, 0.098)
 	var chaudiere := plan.poser("chaudiere", x - 0.153, 0.5)
 	var foyer := plan.poser("foyer", x - 0.153, 0.32)
-	var charbon := plan.poser("trou_charbon", Pieces.AIRE.position.x, 0.27)
-	var fumee := plan.poser("trou_fumee", x + 0.3, Pieces.AIRE.end.y)
+	var charbon := plan.poser("trou_charbon", -1.42, 0.27)
+	var fumee := plan.poser("trou_fumee", x + 0.3, 0.76)
 	plan.relier(cylindre, "tige", manivelle, "maneton")
 	plan.relier(tiroir, "tige", excentrique, "maneton")
 	plan.relier(tiroir, "cylindre", cylindre, "lumiere")
