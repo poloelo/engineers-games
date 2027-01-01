@@ -21,6 +21,8 @@
 [ext_resource type="Script" path="res://vue/recolte.gd" id="vue_recolte"]
 [ext_resource type="Script" path="res://vue/rivieres.gd" id="vue_rivieres"]
 
+[ext_resource type="Script" path="res://vue/reperes.gd" id="reperes"]
+
 [sub_resource type="FastNoiseLite" id="bruit_ciel"]
 frequency = 0.012
 fractal_octaves = 4
@@ -199,6 +201,15 @@ script = ExtResource("vue_recolte")
 recolte = NodePath("../Recolte")
 camera = NodePath("../Atelier/Joueur/Camera")
 calque = NodePath("../Calque/Dessin")
+
+[node name="Reperes" type="Control" parent="Calque" node_paths=PackedStringArray("recolte")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("reperes")
+recolte = NodePath("../../Recolte")
 
 [node name="Menu" type="CanvasLayer" parent="." node_paths=PackedStringArray("jeu")]
 layer = 5

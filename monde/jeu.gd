@@ -29,6 +29,7 @@ const Bateau := preload("res://monde/bateau.gd")
 const Coque := preload("res://sim/coque.gd")
 const Reglages := preload("res://monde/reglages.gd")
 const Plan := preload("res://sim/plan.gd")
+const ModeDev := preload("res://monde/mode_dev.gd")
 const Aspect := preload("res://monde/aspect.gd")
 const Forge := preload("res://monde/forge.gd")
 const Etagere := preload("res://sim/etagere.gd")
@@ -49,6 +50,7 @@ const POMPE_PORTEE_M := 9.0
 const MACHINES_MAX := 4
 const FORGE_M := 8.5  # du départ
 const FORGE_DOS := Vector2(0.5, -0.87)  # dos au soleil : il y fait sombre, on voit le métal rougir
+const CHUTE_MAX_M := 1000.0  # plus haut que tout ce qui se grimpe
 const DISTANCE_ACTIVE_M := 1900.0
 
 const COURANT_M_S := 0.25  # vers la plage
@@ -231,8 +233,15 @@ func commencer(etat: Dictionary) -> void:
 		bleu.plan = Plan.lire(etat.plan)
 		bleu.remettre_a_zero()
 	var j: Dictionary = etat.get("joueur", {"est": REVEIL.x, "nord": REVEIL.y, "alt": 30.0 + pieds_m() + 0.05, "cap": -archipel().plage_azimut})
-	joueur.en_vol = false
-	teleporter(j.est, j.nord, j.alt, j.cap)
+	# Gardée en plein vol, la partie reprend en vol. Si le vol n'est plus permis, ou pour une ancienne partie
+	# qui ne le disait pas, on est posé au sol plutôt que de tomber du ciel.
+	joueur.en_vol = j.get("vol", false) and ModeDev.actif
+	var alt: float = j.alt
+	if not joueur.en_vol and not j.has("loin"):
+		var sol := maxf(0.0, sol_m(j.est, j.nord)) + pieds_m() + 0.05
+		if j.get("vol", false) or alt > sol + CHUTE_MAX_M:
+			alt = sol
+	teleporter(j.est, j.nord, alt, j.cap)
 	if j.has("loin"):
 		# Sur une autre planète : sa place en 64 bits, un peu plus haut pour retomber sur le sol.
 		joueur.global_position = planete.point_de(Position.new(j.loin[0], j.loin[1], j.loin[2]))
@@ -272,7 +281,7 @@ func etat() -> Dictionary:
 		"nom": nom, "personnage": personnage.duplicate(),
 		"monde": planete.relief.reglages.en_texte(), "duree_s": duree_s, "lumiere_allumee": lumiere_allumee, "mine_eau_kg": mine.galerie.eau_kg,
 		"porte": porte.duplicate(), "a_bord": a_bord,
-		"joueur": {"est": j.x, "nord": j.y, "alt": j.z, "cap": joueur.cap_rad(repere(j.x, j.y, j.z).basis)},
+		"joueur": {"est": j.x, "nord": j.y, "alt": j.z, "cap": joueur.cap_rad(repere(j.x, j.y, j.z).basis), "vol": joueur.en_vol},
 		"poses": [], "coupes": {}, "depots": {}, "machines": [], "bateau": null,
 	}
 	if planete.ici != 0:

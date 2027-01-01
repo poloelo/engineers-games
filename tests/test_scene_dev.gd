@@ -1,9 +1,9 @@
 extends RefCounted
 ## Le menu et le mode dev dans le vrai jeu, sans fenêtre, avec les touches.
 
+const Aspect := preload("res://monde/aspect.gd")
 const ModeDev := preload("res://monde/mode_dev.gd")
 const Preferences := preload("res://monde/preferences.gd")
-const Archipel := preload("res://monde/archipel.gd")
 
 const DOSSIER := "user://test_dev/"
 
@@ -62,6 +62,20 @@ func _taper(code: Key) -> void:
 		Input.parse_input_event(e)
 		Input.flush_buffered_events()
 		await _attendre(1)
+
+
+## Chaque forme proposée existe dans le modèle, sinon le choix ne montrerait rien.
+## Ici et pas dans test_parties.gd : lire un modèle demande le fil principal.
+func test_modele_du_personnage(_arbre: SceneTree) -> bool:
+	var scene: Node = (load("res://monde/modeles/personnage.glb") as PackedScene).instantiate()
+	var noms := scene.find_children("*", "MeshInstance3D", true, false).map(func(n: Node) -> String: return n.name)
+	scene.free()
+	for liste: Array in Aspect.FORMES.values():
+		for nom: String in liste:
+			if nom and nom not in noms:
+				print("  il manque ", nom)
+				return false
+	return true
 
 
 ## Mode dev coupé : F1, F3 et F4 ne font rien. Rallumé : ils répondent. Recoupé en vol : on redescend.
@@ -130,11 +144,33 @@ func test_copier_coller_un_endroit(p_arbre: SceneTree) -> bool:
 	return ok
 
 
+## Une partie gardée en plein vol reprend en vol. Une ancienne, qui ne le disait pas, ne tombe pas du ciel.
+func test_reprendre_en_vol(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var jeu: Node = scene.get_node("Jeu")
+	jeu.commencer({"monde": {"graine": 8}})
+	jeu.joueur.voler(true)
+	jeu.teleporter(400.0, 300.0, 900.0, 0.0)
+	var garde: Dictionary = JSON.parse_string(JSON.stringify(jeu.etat(), "", true, true))
+	jeu.commencer(garde)
+	var ok: bool = jeu.joueur.en_vol and absf(jeu.reperer(jeu.joueur.global_position).z - 900.0) < 1.0
+	# Une partie d'avant, gardée à 12 km de haut sans dire qu'on volait : posé au sol.
+	garde.joueur.erase("vol")
+	garde.joueur.alt = 12491.0
+	jeu.commencer(garde)
+	var p: Vector3 = jeu.reperer(jeu.joueur.global_position)
+	ok = ok and not jeu.joueur.en_vol and absf(p.z - jeu.sol_m(p.x, p.y)) < 2.0
+	print("  repris à %.1f m, sol à %.1f m" % [p.z, jeu.sol_m(p.x, p.y)])
+	_fermer()
+	return ok
+
+
 ## Chaque bouton de biome mène au cœur de ce biome, deux fois de suite à deux endroits ; chaque lieu est hors de l'eau.
-## Un milieu bizarre peut n'avoir qu'une poche dans tout un monde : le second clic y ramène.
 func test_aller_partout(p_arbre: SceneTree) -> bool:
 	await _ouvrir(p_arbre)
 	var jeu: Node = scene.get_node("Jeu")
+	# Un monde qui a au moins deux coins de chaque milieu rare : celui de la graine 8 n'a qu'un corail.
+	jeu.commencer({"monde": {"graine": 21}})
 	var outils: RefCounted = scene.get_node("PanneauDev").outils
 	var ok := true
 	for i: int in outils.MILIEUX.size() + 1:
@@ -143,7 +179,7 @@ func test_aller_partout(p_arbre: SceneTree) -> bool:
 			var la: bool = outils.aller_milieu(i, true)
 			var e: Dictionary = outils.ou_suis_je()
 			var ou := Vector2(e.est, e.nord)
-			if not la or outils.part_de(i, ou) < 0.8 or ou.distance_to(premier) < 1000.0 and fois and i not in Archipel.BIZARRES:
+			if not la or outils.part_de(i, ou) < 0.8 or ou.distance_to(premier) < 1000.0 and fois:
 				print("  milieu %d manqué" % i)
 				ok = false
 			premier = ou

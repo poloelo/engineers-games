@@ -18,6 +18,7 @@ Hors de la tâche en cours. À trier avec Paul.
 - Monde bleu : vis sans fin (gros rapport, ne se laisse pas entraîner à l'envers), soufflet pour attiser un foyer, ventilateur.
 - Monde bleu : électroaimant qui attire une masse, donc relais, sonnette et télégraphe. Branchement en série.
 - Freins, ressorts et électricité dehors, quand on pourra manœuvrer une machine posée.
+- Idée de Paul : une machine du monde bleu devient une boîte fermée. On sait ce qu'elle mange (bois, eau) et ce qu'elle donne sur son axe, selon la charge. Dehors, le jeu lit ces mesures au lieu de tout calculer. Elle entraînerait un marteau-pilon, un laminoir, une pompe.
 - Une fusée fabriquée par le joueur pour aller sur les autres planètes, à la place du vol de test.
 - Air toxique, acide et froid qui agissent vraiment, et un équipement à fabriquer pour les supporter.
 - Des planètes qui tournent autour d'une autre, avec des jours de durées différentes.

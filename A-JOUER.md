@@ -25,6 +25,17 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Échap | menu. La partie se garde seule |
 | À la forge, souris | cliquer un poste y porte la plaque, clic droit : du feu à l'enclume et retour |
 
+## Ce qu'il y a au départ
+
+Regarder une chose donne son nom et la touche qui s'en sert.
+
+- La hache et la pioche.
+- La forge, sous son abri.
+- La mine noyée, avec deux seaux au pied de sa rampe.
+- Des arbres à couper et neuf blocs de roche à casser, dont trois tachés de vert, qui cachent du cuivre.
+
+Rien d'autre : pas de réserve ni de brouette. Ce qu'on amène par terre, à moins de 15 m, paie la machine (B).
+
 ## Le menu
 
 - « Nouvelle partie » : d'abord le personnage (nom, allure, tenue), puis le monde. Chaque partie a son fichier, dans « Parties ». L'ancienne partie unique y est reprise, sans être effacée.
@@ -53,7 +64,7 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 C'est le premier test des pièces faites à la main. L'abri de planches est à 8 m du départ. E pour s'y installer, E ou Échap pour en sortir.
 
 1. La plaque de cuivre attend dans le feu, à gauche. Elle rougit puis jaunit. Oubliée plus d'une minute, elle fond.
-2. Clic droit : sur l'enclume. Maintenir le clic lève la masse, lâcher frappe. Le cuivre s'étale et s'amincit sous le coup. Froid, il durcit et la masse rebondit : clic droit pour le remettre au feu.
+2. Clic droit : sur l'enclume. Une ligne en bas de l'écran rappelle toujours le geste du moment. Maintenir le clic lève la masse, lâcher frappe. Le cuivre s'étale et s'amincit sous le coup. Froid, il durcit et la masse rebondit : clic droit pour le remettre au feu.
 3. Cliquer la forme, à droite. Tenir la plaque et pousser la souris vers le haut pour la rouler.
 4. Une fois roulée, tenir le clic et suivre la couture au chalumeau : une perle dorée par morceau fermé.
 5. Cliquer l'anneau bleu, donner un nom, Entrée. La pièce arrive dans le monde bleu, posée sur un feu.
@@ -136,11 +147,10 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 - La casserole était la première leçon sur la vapeur. Plus rien ne la remplace dehors.
 - Sans brouette, tout se porte par 49 kg au plus. La première machine demande plusieurs allers-retours.
 - La marche jusqu'à la plage est longue et vide, environ 7 minutes en courant.
-- Rien n'explique la cale ou B : c'est peut-être trop caché.
 - Ce qu'on pose ne roule pas et ne s'empile pas. La mer n'a pas de vagues.
 - Après un rechargement, une machine repart avec son eau, sa chaleur et sa vitesse, mais la vapeur en route dans les cylindres est perdue.
 - Les sons des gestes sont pauvres, et aucun son n'a été écouté, seulement calculé.
-- La partie automatique (trois parties à la fois) prend 3 min 10, un peu plus que les 3 minutes visées.
+- La partie automatique (trois parties à la fois) est plus longue qu'avant : le robot casse la roche à la pioche. 8 min 30 mesurées sur une machine de 4 cœurs, pour 3 minutes visées.
 - Le robot de test saute les longues marches : la durée d'une heure est une estimation.
 
 ## Questions

@@ -23,7 +23,7 @@ const SEMIS := {
 			["prairie_arbre_c", 2.5, 0.7, 1.3, 0.8, 0.1, true], ["prairie_fleurs", 42.0, 0.7, 1.4, 0.8, 0.02, true],
 			["prairie_menhir", 0.8, 0.5, 1.5, 0.85, 0.4, false], ["forme_anneau", 0.010, 0.5, 0.9, 0.95, 0.0, false],
 			["forme_vague", 0.016, 0.6, 1.0, 0.95, 0.4, false], ["forme_pont", 0.012, 0.6, 1.0, 0.93, 0.0, false],
-			["prairie_buisson", 12.0, 0.6, 1.3, 0.8, 0.1, true], ["rocher_a", 0.7, 0.6, 1.5, 0.7, 0.5, false],
+			["prairie_buisson", 12.0, 0.6, 1.3, 0.8, 0.1, true], ["rocher_a", 1.6, 0.6, 1.5, 0.7, 0.5, false],
 			["rocher_b", 2.5, 0.5, 1.2, 0.7, 0.2, false], ["rocher_c", 0.5, 0.8, 1.4, 0.85, 0.3, false],
 			["tronc_double_b", 0.12, 0.9, 1.3, 0.85, 0.25, false], ["tronc_tordu_b", 0.12, 0.9, 1.3, 0.85, 0.25, false]],
 	Archipel.FORET: [["foret_arbre_a", 62.0, 0.65, 1.35, 0.72, 0.4, false], ["foret_arbre_b", 42.0, 0.7, 1.3, 0.75, 0.3, false],
