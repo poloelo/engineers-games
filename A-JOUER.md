@@ -55,7 +55,7 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 | F3 | valeurs chiffrées de la simulation |
 | F4 | voler. Maj : 5 fois plus vite. Page haut et Page bas : régler la vitesse |
 
-- Aller : cliquer sur la carte, ou choisir un biome ou un lieu. Le même bouton encore : le suivant.
+- Aller : cliquer sur la carte, ou choisir un biome, une autre planète ou un lieu. Le même bouton encore : le suivant.
 - Monde : changer de graine ou de curseurs en restant sur place, régler l'heure et la vitesse du temps. L'essai va dans une partie à part.
 - Moi : voler, voir son personnage, se donner des objets, la hache et la pioche, poser un filon ou un arbre devant soi, remplir les dépôts.
 - Mesures : images par seconde, accrocs, temps de chargement. « Copier cet endroit » donne une ligne à coller dans le chat ou dans la case en dessous : elle ramène au même point du même monde.
@@ -78,7 +78,7 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 « Nouvelle partie » ouvre les réglages du monde : une graine (un nombre ou un mot) et des curseurs, relief, densité, taille des biomes, étrangeté, danger. La même graine avec les mêmes curseurs redonne le même monde.
 
 - La première planète est surtout faite de milieux classiques : prairie, forêt, désert rouge à canyons, montagnes et neige, côtes, un peu de marais. Sur l'île, la prairie couvre plus de la moitié des terres. Les milieux bizarres (jardins suspendus, champignons géants, sel, sources chaudes, corail sec) sont de petites poches, environ 1 % de l'île chacun, pas tous présents dans chaque monde. Le curseur étrangeté règle leur nombre et leur taille. Des chaînes de collines et de falaises enferment des plaines.
-- Trois autres planètes, visibles au nord-ouest dans le ciel de l'atelier : feu (1 800 km, mers de lave, volcans avec leur lac), toxique (3 000 km, brume, marais acides, champignons géants) et glace (1 000 km, petite, gravité six fois plus faible, montagnes de plusieurs kilomètres). On y va avec F4, en visant la planète et en gardant W ; Maj va cinq fois plus vite. Sans Maj, compter une minute environ. La vitesse baisse toute seule à l'approche, puis F4 pour se poser. La partie se sauvegarde aussi là-bas, et H ramène à l'atelier. Leur taille, leur gravité et leur relief se règlent dans « Nouvelle partie », sous « Les autres planètes ».
+- Trois autres planètes, visibles au nord-ouest dans le ciel de l'atelier : feu (1 800 km, mers de lave, volcans avec leur lac), toxique (3 000 km, brume, marais acides, champignons géants) et glace (1 000 km, petite, gravité six fois plus faible, montagnes de plusieurs kilomètres). On y va avec F4, en visant la planète et en gardant W ; Maj va cinq fois plus vite. Sans Maj, compter une minute environ. La vitesse baisse toute seule à l'approche, puis F4 pour se poser. La partie se sauvegarde aussi là-bas, et H ramène à l'atelier. Leur taille, leur gravité, leur relief et la brume de la toxique se règlent dans « Nouvelle partie », une section par planète.
 - Trois étages : des grottes à filon de cuivre dans les parois, le sol, et des jardins portés par des plantes-ballons, reliés aux tours par des ponts.
 - Les rivières suivent la pente jusqu'à la mer. Elles se passent à gué, et le seau s'y remplit.
 - Espace : sauter. Le chapeau d'un champignon fait rebondir, un peu moins haut à chaque fois.

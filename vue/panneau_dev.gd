@@ -188,8 +188,15 @@ func _onglet_aller(c: VBoxContainer) -> void:
 			if outils.aller_milieu(i, _en_vol.button_pressed):
 				_arriver()
 			else:
-				dire("Plus de %s à moins de 45 km" % noms[i].to_lower())])
+				dire("Plus de %s à moins de %.0f km" % [noms[i].to_lower(), Outils.CHERCHE_MAX_M / 1000.0])])
 	_rangee(c, boutons)
+	c.add_child(Habillage.petit("Autres planètes (encore : un autre endroit)"))
+	var planetes := []
+	for i in Outils.PLANETES.size():
+		planetes.append([Outils.PLANETES[i], func() -> void:
+			if outils.aller_planete(i + 1, _en_vol.button_pressed, planete.soleil.global_basis.z.normalized()):
+				_arriver()])
+	_rangee(c, planetes)
 	c.add_child(Habillage.petit("Lieux"))
 	c.add_child(_lieux)
 	_rangee(c, [["Revenir où j'étais", func() -> void:
@@ -421,7 +428,7 @@ func _dessiner_point() -> void:
 	var e := outils.ou_suis_je()
 	var t := _point.size
 	var p := 0.5 * t + Vector2(e.est, -e.nord) / (1000.0 * _carte_portee) * 0.5 * t.x
-	if not p.is_finite() or not Rect2(Vector2.ZERO, t).has_point(p):
+	if e.has("astre") or not p.is_finite() or not Rect2(Vector2.ZERO, t).has_point(p):
 		return
 	var sens := Vector2(-sin(e.cap), -cos(e.cap))
 	var fleche := PackedVector2Array([p + sens * 11.0, p + sens.rotated(2.5) * 9.0, p - sens * 3.0, p + sens.rotated(-2.5) * 9.0])
@@ -453,12 +460,10 @@ func _regler_temps(facteur: float) -> void:
 
 ## Tourne le soleil autour de l'axe de la planète, comme si l'heure passait.
 func regler_heure(h: float) -> void:
-	var e := planete.ambiance.environment
 	if _soleil.is_empty():
 		if is_nan(h):
 			return
-		_soleil = {"base": planete.soleil.global_basis, "force": planete.soleil.light_energy, "couleur": planete.soleil.light_color,
-				"ambiance": e.ambient_light_energy, "brume": e.fog_light_color}
+		_soleil = {"base": planete.soleil.global_basis, "force": planete.soleil.light_energy, "couleur": planete.soleil.light_color}
 	heure = h
 	if is_finite(h):
 		_placer_soleil()
@@ -466,8 +471,6 @@ func regler_heure(h: float) -> void:
 	planete.soleil.global_basis = _soleil.base
 	planete.soleil.light_energy = _soleil.force
 	planete.soleil.light_color = _soleil.couleur
-	e.ambient_light_energy = _soleil.ambiance
-	e.fog_light_color = _soleil.brume
 	_soleil.clear()
 
 
@@ -482,8 +485,10 @@ func _placer_soleil() -> void:
 	var e := planete.ambiance.environment
 	planete.soleil.light_energy = _soleil.force * smoothstep(-0.06, 0.08, monte)
 	planete.soleil.light_color = (_soleil.couleur as Color).lerp(Color(1.0, 0.58, 0.32), 1.0 - smoothstep(0.02, 0.35, monte))
-	e.ambient_light_energy = _soleil.ambiance * lerpf(0.16, 1.0, jour)
-	e.fog_light_color = (_soleil.brume as Color) * lerpf(0.08, 1.0, jour)
+	# L'air de la planète où l'on est, comme dans vue/ciel.gd, qui le remet à chaque image.
+	var f := jeu.planete.astres[jeu.planete.ici]
+	e.ambient_light_energy = f.ambiance_force * lerpf(0.16, 1.0, jour)
+	e.fog_light_color = f.horizon.lerp(f.zenith, 0.1) * lerpf(0.08, 1.0, jour)
 
 
 # --- Mesures ---
@@ -535,12 +540,14 @@ func _resume() -> String:
 		"%.2f M triangles, %d dessins" % [d / 1e6, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)],
 		"Mémoire : %.0f Mo, vidéo %.0f Mo" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6],
 		"Graine %d, %s" % [jeu.planete.relief.reglages.graine, biome_ici()],
-		"est %.0f, nord %.0f, altitude %.0f m" % [e.est, e.nord, e.alt],
+		"est %.0f, nord %.0f, altitude %.0f m" % [e.est, e.nord, e.alt] if not e.has("astre") else "%.0f m au-dessus du sol" % e.haut,
 	])
 
 
 func biome_ici() -> String:
 	var e := outils.ou_suis_je()
+	if e.has("astre"):
+		return "planète : %s" % Outils.PLANETES[e.astre - 1].to_lower()
 	if not is_finite(e.est):
 		return "loin"
 	var mieux := ""

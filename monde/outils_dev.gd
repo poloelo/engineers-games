@@ -6,6 +6,7 @@ const Jeu := preload("res://monde/jeu.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Relief := preload("res://monde/relief.gd")
 const Reglages := preload("res://monde/reglages.gd")
+const Position := preload("res://monde/position.gd")
 
 ## Dans l'ordre des milieux de monde/archipel.gd. La prairie est ce qui reste : elle vient en dernier.
 const MILIEUX := ["Forêt géante", "Désert rouge", "Jardins suspendus", "Terres de feu", "Glacier",
@@ -15,13 +16,18 @@ const PRAIRIE := "Prairie"
 const TEINTES := ["2f5a3a", "c9714c", "6fb7a6", "4a4048", "dce9f4",
 		"7a5c8f", "f0d3d6", "efc78f", "5f6a35", "e89c8c", "8fae57"]
 
+## Les autres planètes, dans l'ordre de monde/astres.gd, à partir de 1.
+const PLANETES := ["Feu", "Toxique", "Glace"]
+
 const VOL_ARRIVEE_M := 60.0
 const PART_MIN := 0.8  # au cœur d'un milieu, pas sur son bord
+const PART_PROCHE := 0.05  # au bord d'une petite poche : on cherche alors son cœur
 const PAS_RECHERCHE_M := 120.0
 const DEJA_VU_M := 1500.0
 const PAS_PART := 0.035  # de la distance : les milieux rares sont de petites poches
 const CHERCHE_MAX_M := 140000.0
 const RESERVE_KG := 1000.0
+const ESSAIS_PLANETE := 10000
 
 var jeu: Jeu
 var essai := "user://parties/essai_dev.json"
@@ -29,6 +35,7 @@ var vus: Dictionary[int, PackedVector2Array] = {}  ## Par milieu : où on a déj
 var tours_de_lieu: Dictionary[String, int] = {}
 
 var _retours: Array[Dictionary] = []
+var _essais_planete: Dictionary[int, int] = {}
 
 
 func _init(p_jeu: Jeu) -> void:
@@ -37,7 +44,17 @@ func _init(p_jeu: Jeu) -> void:
 
 # --- Aller ---
 
+## Sur une autre planète : son numéro, la direction depuis son centre, la hauteur au-dessus du sol, et vers où on regarde.
 func ou_suis_je() -> Dictionary:
+	var planete := jeu.planete
+	if planete.ici != 0:
+		var ou := jeu.joueur.global_position
+		var l := planete.locale_de(ou)
+		var r := l.rayon_m()
+		var devant := -jeu.joueur.global_basis.z
+		return {"est": 0.0, "nord": 0.0, "alt": 0.0, "cap": 0.0, "astre": planete.ici, "direction": [l.x_m / r, l.y_m / r, l.z_m / r],
+				"haut": planete.altitude_m(ou) - maxf(0.0, planete.altitude_sol_m(ou)), "devant": [devant.x, devant.y, devant.z],
+				"regard": jeu.joueur.hausse_rad(), "vol": jeu.joueur.en_vol}
 	var p := jeu.reperer(jeu.joueur.global_position)
 	return {"est": p.x, "nord": p.y, "alt": p.z, "cap": jeu.joueur.cap_rad(jeu.repere(p.x, p.y, p.z).basis),
 			"regard": jeu.joueur.hausse_rad(), "vol": jeu.joueur.en_vol}
@@ -48,8 +65,34 @@ func aller(ou: Vector2, en_vol := false, alt_m := NAN) -> void:
 	_retours.append(ou_suis_je())
 	var sol := maxf(jeu.sol_m(ou.x, ou.y), -1.0) if is_nan(alt_m) else alt_m
 	var e := ou_suis_je()
+	e.erase("astre")
 	e.merge({"est": ou.x, "nord": ou.y, "alt": sol + (VOL_ARRIVEE_M if en_vol else jeu.pieds_m() + 0.05), "vol": en_vol}, true)
 	_remettre(e)
+
+
+## Sur la terre ferme d'une autre planète, dans son milieu le plus courant. Chaque appel va à un autre endroit.
+## soleil : la direction d'où vient la lumière, pour arriver de jour.
+func aller_planete(numero: int, en_vol := false, soleil := Vector3.ZERO) -> bool:
+	var relief: Relief = jeu.planete.reliefs[numero]
+	var milieux: Dictionary = jeu.planete.astres[numero].milieux
+	var milieu: int = milieux.keys().reduce(func(a: int, b: int) -> int: return a if milieux[a] >= milieux[b] else b)
+	var i: int = _essais_planete.get(numero, 0)
+	for essai in ESSAIS_PLANETE:
+		i += 1
+		# Des directions bien réparties sur la sphère.
+		var y := 1.0 - 2.0 * fposmod(i * 0.754877666, 1.0)
+		var d := Vector3(sqrt(1.0 - y * y) * cos(2.399963 * i), y, sqrt(1.0 - y * y) * sin(2.399963 * i)).normalized()
+		if soleil and d.dot(soleil) < 0.4:
+			continue
+		var h := relief.altitude_m(d.x, d.y, d.z)
+		if h > 5.0 and relief.milieux_en(d.x, d.y, d.z, h)[milieu] > 0.5:
+			_essais_planete[numero] = i
+			_retours.append(ou_suis_je())
+			var devant := d.cross(Vector3.UP)
+			_remettre({"astre": numero, "direction": [d.x, d.y, d.z], "haut": VOL_ARRIVEE_M if en_vol else jeu.pieds_m() + 0.05,
+					"devant": [devant.x, devant.y, devant.z], "regard": 0.0, "vol": en_vol})
+			return true
+	return false
 
 
 func revenir() -> bool:
@@ -64,33 +107,103 @@ func _remettre(e: Dictionary) -> void:
 	if jeu.pousse_brouette:
 		jeu.lacher_brouette()
 	jeu.joueur.voler(bool(e.vol))
+	if e.get("astre", 0):
+		var d: Array = e.direction
+		var devant := Vector3(e.devant[0], e.devant[1], e.devant[2])
+		jeu.planete.aller(int(e.astre), Vector3(d[0], d[1], d[2]), e.haut)
+		# La même place en 64 bits : à 100 km du centre, une direction en 32 bits perd des centimètres.
+		var n := sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+		var r: float = (jeu.planete.sol.rayon_m + maxf(0.0, jeu.planete.sol.altitude_m(d[0] / n, d[1] / n, d[2] / n)) + e.haut) / n
+		jeu.joueur.global_position = jeu.planete.point_local(Position.new(d[0] * r, d[1] * r, d[2] * r))
+		var haut := jeu.planete.haut_en(jeu.joueur.global_position)
+		devant -= haut * devant.dot(haut)
+		if devant.length() > 0.01:
+			jeu.joueur.global_basis = Basis.looking_at(devant.normalized(), haut)
+		jeu.joueur.up_direction = haut
+		jeu.joueur.hausser(e.get("regard", 0.0))
+		return
 	jeu.teleporter(e.est, e.nord, e.alt, e.cap)
 	jeu.joueur.hausser(e.get("regard", 0.0))
 
 
-## Le cœur de ce milieu le plus proche, hors de ceux déjà visités. Vector2.INF s'il n'y en a pas.
-## On interroge le relief lui-même, en anneaux de plus en plus larges : aucune liste à tenir à jour.
+## Un cœur de ce milieu, hors de ceux déjà visités. Vector2.INF s'il n'y en a pas.
+## D'abord les poches que le monde a tirées, de la plus proche à la plus lointaine : certaines sont trop petites
+## pour qu'on tombe dessus. Puis on interroge le relief lui-même, en anneaux de plus en plus larges.
 func chercher_milieu(milieu: int) -> Vector2:
 	var p := ou_suis_je()
 	var ici := Vector2(p.est, p.nord)
 	if not ici.is_finite() or ici.length() > CHERCHE_MAX_M:
 		ici = Vector2.ZERO
-	var deja: PackedVector2Array = vus.get(milieu, PackedVector2Array())
+	var poches := _poches(milieu)
+	poches.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(ici) < b.distance_to(ici))
+	for ou in poches:
+		var la := _essayer(milieu, ou)
+		if la.is_finite():
+			return la
 	var r := PAS_RECHERCHE_M
 	while r < CHERCHE_MAX_M:
 		var pas := maxf(PAS_RECHERCHE_M, PAS_PART * r)
 		var nb := ceili(TAU * r / pas)
 		for i in nb:
-			var ou := ici + Vector2.from_angle(TAU * i / nb) * r
-			if ou.length() > CHERCHE_MAX_M or Array(deja).any(func(v: Vector2) -> bool: return v.distance_to(ou) < DEJA_VU_M):
-				continue
-			if part_de(milieu, ou) > PART_MIN:
-				deja.append(ou)
-				vus[milieu] = deja
-				return ou
+			var la := _essayer(milieu, ici + Vector2.from_angle(TAU * i / nb) * r)
+			if la.is_finite():
+				return la
 		r += pas
 	vus.erase(milieu)  # on a fait le tour : on recommence
 	return Vector2.INF
+
+
+func _poches(milieu: int) -> Array[Vector2]:
+	var a := jeu.archipel()
+	var zones: Array = a.zones.duplicate()
+	for t in a.terres:
+		zones.append_array(t.zones)
+	var liste: Array[Vector2] = []
+	for z: Archipel.Zone in zones:
+		if z.milieu != milieu:
+			continue
+		for ou in z.points if z.points else PackedVector2Array([z.ou]):
+			if z.anneau_m > 0.0:
+				for k in 8:
+					liste.append(ou + Vector2.from_angle(TAU * k / 8.0) * z.anneau_m)
+			else:
+				liste.append(ou)
+	return liste
+
+
+## Cet endroit, ou le cœur tout proche. Vector2.INF si ce milieu n'y est pas, ou si on y est déjà allé.
+func _essayer(milieu: int, ou: Vector2) -> Vector2:
+	var deja: PackedVector2Array = vus.get(milieu, PackedVector2Array())
+	var neuf := func(q: Vector2) -> bool:
+		return q.length() < CHERCHE_MAX_M and not Array(deja).any(func(v: Vector2) -> bool: return v.distance_to(q) < DEJA_VU_M)
+	if not neuf.call(ou):
+		return Vector2.INF
+	var part := part_de(milieu, ou)
+	if part <= PART_PROCHE:
+		return Vector2.INF
+	ou = _grimper(milieu, ou, part)
+	if not neuf.call(ou) or part_de(milieu, ou) <= PART_MIN:
+		return Vector2.INF
+	deja.append(ou)
+	vus[milieu] = deja
+	return ou
+
+
+## Du bord d'une poche vers son cœur, à pas de plus en plus petits.
+func _grimper(milieu: int, ou: Vector2, part: float) -> Vector2:
+	var pas := 80.0
+	while pas > 5.0 and part <= PART_MIN:
+		var mieux := ou
+		for i in 8:
+			var essai := ou + Vector2.from_angle(TAU * i / 8.0) * pas
+			var p := part_de(milieu, essai)
+			if p > part:
+				part = p
+				mieux = essai
+		if mieux == ou:
+			pas *= 0.5
+		ou = mieux
+	return ou
 
 
 ## Part de ce milieu à cet endroit, de 0 à 1. 0 dans l'eau.
@@ -110,7 +223,10 @@ func part_de(milieu: int, ou: Vector2) -> float:
 
 
 func aller_milieu(milieu: int, en_vol := false) -> bool:
+	var deja_vu := milieu in vus
 	var ou := chercher_milieu(milieu)
+	if deja_vu and not ou.is_finite():
+		ou = chercher_milieu(milieu)  # on a fait le tour : retour au premier
 	if ou.is_finite():
 		aller(ou, en_vol)
 	return ou.is_finite()
@@ -172,7 +288,9 @@ func refaire(reglages: Reglages) -> void:
 	vus.clear()
 	tours_de_lieu.clear()
 	_retours.clear()
-	if Vector2(ici.est, ici.nord).is_finite():
+	if ici.has("astre"):
+		_remettre(ici)
+	elif Vector2(ici.est, ici.nord).is_finite():
 		aller(Vector2(ici.est, ici.nord), ici.vol)
 		jeu.joueur.hausser(ici.regard)
 	_retours.clear()
@@ -204,6 +322,13 @@ static func lire_endroit(texte: String) -> Dictionary:
 			return {}
 	if Vector2(e.est, e.nord).length() > 0.99 * Relief.RAYON_M:
 		return {}
+	if e.get("astre", 0.0):
+		for nom: String in ["direction", "devant"]:
+			var v: Variant = e.get(nom)
+			if v is not Array or v.size() != 3 or not v.all(func(x: Variant) -> bool: return x is float):
+				return {}
+		if e.get("haut") is not float or int(e.astre) not in range(1, PLANETES.size() + 1):
+			return {}
 	return e
 
 
