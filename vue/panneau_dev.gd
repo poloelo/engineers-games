@@ -188,7 +188,7 @@ func _onglet_aller(c: VBoxContainer) -> void:
 			if outils.aller_milieu(i, _en_vol.button_pressed):
 				_arriver()
 			else:
-				dire("Plus de %s à moins de 45 km" % noms[i].to_lower())])
+				dire("Plus de %s à moins de %.0f km" % [noms[i].to_lower(), Outils.CHERCHE_MAX_M / 1000.0])])
 	_rangee(c, boutons)
 	c.add_child(Habillage.petit("Autres planètes (encore : un autre endroit)"))
 	var planetes := []
