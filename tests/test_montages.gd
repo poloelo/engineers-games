@@ -210,6 +210,8 @@ func test_montages_19() -> bool:
 func test_demonstrations() -> bool:
 	var ok := true
 	for type: String in Pieces.REGLAGES:
+		if type == "forgee":
+			continue  # faite par le joueur : sans sa forme, il n'y a rien à montrer
 		var plan := Exemples.demonstration(type)
 		var m := Mecanisme.new(plan)
 		var marche := false
