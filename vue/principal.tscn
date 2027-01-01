@@ -1,16 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://monde/atelier.tscn" id="atelier"]
+[ext_resource type="PackedScene" path="res://monde/depart.tscn" id="atelier"]
 [ext_resource type="Script" path="res://vue/debug.gd" id="debug"]
-[ext_resource type="Script" path="res://vue/eau.gd" id="eau"]
-[ext_resource type="Script" path="res://vue/flamme.gd" id="flamme"]
-[ext_resource type="Script" path="res://vue/vapeur.gd" id="vapeur"]
-[ext_resource type="Script" path="res://vue/son.gd" id="son"]
-[ext_resource type="Script" path="res://vue/bulles.gd" id="bulles"]
-[ext_resource type="Script" path="res://vue/jet.gd" id="jet"]
-[ext_resource type="Script" path="res://vue/vapeur_foyer.gd" id="vapeur_foyer"]
-[ext_resource type="Script" path="res://vue/son_source.gd" id="son_source"]
-[ext_resource type="Script" path="res://vue/son_foyer.gd" id="son_foyer"]
 [ext_resource type="Script" path="res://vue/planete.gd" id="planete"]
 [ext_resource type="Shader" path="res://vue/ciel.gdshader" id="ciel"]
 [ext_resource type="Script" path="res://monde/monde_bleu.gd" id="monde_bleu"]
@@ -29,6 +20,8 @@
 [ext_resource type="Script" path="res://monde/recolte.gd" id="recolte"]
 [ext_resource type="Script" path="res://vue/recolte.gd" id="vue_recolte"]
 [ext_resource type="Script" path="res://vue/rivieres.gd" id="vue_rivieres"]
+
+[ext_resource type="Script" path="res://vue/reperes.gd" id="reperes"]
 
 [sub_resource type="FastNoiseLite" id="bruit_ciel"]
 frequency = 0.012
@@ -60,136 +53,6 @@ fog_enabled = true
 fog_light_color = Color(0.64, 0.79, 0.93, 1)
 fog_sky_affect = 0.0
 fog_density = 0.00016
-
-[sub_resource type="StandardMaterial3D" id="mat_eau"]
-transparency = 1
-cull_mode = 2
-albedo_color = Color(0.2, 0.45, 0.7, 0.7)
-roughness = 0.1
-
-[sub_resource type="CylinderMesh" id="mesh_jet"]
-material = SubResource("mat_eau")
-top_radius = 1.0
-bottom_radius = 1.0
-height = 1.0
-radial_segments = 12
-rings = 1
-
-[sub_resource type="SphereMesh" id="mesh_goutte"]
-material = SubResource("mat_eau")
-radius = 0.004
-height = 0.008
-radial_segments = 8
-rings = 4
-
-[sub_resource type="ParticleProcessMaterial" id="gouttes_source"]
-direction = Vector3(0, 1, 0)
-spread = 55.0
-initial_velocity_min = 0.3
-initial_velocity_max = 0.9
-
-[sub_resource type="ParticleProcessMaterial" id="gouttes_casserole"]
-direction = Vector3(0, 1, 0)
-spread = 55.0
-initial_velocity_min = 0.3
-initial_velocity_max = 0.9
-
-[sub_resource type="StandardMaterial3D" id="mat_flamme"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(1, 0.5, 0.12, 0.8)
-
-[sub_resource type="CylinderMesh" id="mesh_flamme"]
-material = SubResource("mat_flamme")
-top_radius = 0.07
-bottom_radius = 0.05
-height = 0.035
-
-[sub_resource type="StandardMaterial3D" id="mat_vapeur"]
-transparency = 1
-shading_mode = 0
-vertex_color_use_as_albedo = true
-albedo_color = Color(1, 1, 1, 0.12)
-billboard_mode = 1
-
-[sub_resource type="SphereMesh" id="mesh_vapeur"]
-material = SubResource("mat_vapeur")
-radius = 0.02
-height = 0.04
-radial_segments = 12
-rings = 6
-
-[sub_resource type="Curve" id="courbe_taille"]
-_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
-point_count = 2
-
-[sub_resource type="CurveTexture" id="taille"]
-curve = SubResource("courbe_taille")
-
-[sub_resource type="Gradient" id="degrade"]
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture1D" id="couleur"]
-gradient = SubResource("degrade")
-
-[sub_resource type="ParticleProcessMaterial" id="mat_particules"]
-emission_shape = 6
-emission_ring_axis = Vector3(0, 1, 0)
-emission_ring_height = 0.0
-emission_ring_radius = 0.105
-emission_ring_inner_radius = 0.09
-direction = Vector3(0, 1, 0)
-spread = 20.0
-initial_velocity_min = 0.2
-initial_velocity_max = 0.5
-gravity = Vector3(0, 0.2, 0)
-scale_min = 1.0
-scale_max = 2.5
-scale_curve = SubResource("taille")
-color_ramp = SubResource("couleur")
-
-[sub_resource type="ParticleProcessMaterial" id="mat_particules_foyer"]
-emission_shape = 6
-emission_ring_axis = Vector3(0, 1, 0)
-emission_ring_height = 0.0
-emission_ring_radius = 0.1
-emission_ring_inner_radius = 0.0
-direction = Vector3(0, 1, 0)
-spread = 35.0
-initial_velocity_min = 0.3
-initial_velocity_max = 0.8
-gravity = Vector3(0, 0, 0)
-scale_min = 1.0
-scale_max = 3.0
-scale_curve = SubResource("taille")
-color_ramp = SubResource("couleur")
-
-[sub_resource type="StandardMaterial3D" id="mat_bulle"]
-transparency = 1
-albedo_color = Color(0.9, 0.96, 1, 0.8)
-roughness = 0.1
-render_priority = 1
-
-[sub_resource type="SphereMesh" id="mesh_bulle"]
-material = SubResource("mat_bulle")
-radius = 0.0025
-height = 0.005
-radial_segments = 8
-rings = 4
-
-[sub_resource type="ParticleProcessMaterial" id="mat_bulles"]
-emission_shape = 6
-emission_ring_axis = Vector3(0, 1, 0)
-emission_ring_height = 0.0
-emission_ring_radius = 0.088
-emission_ring_inner_radius = 0.0
-direction = Vector3(0, 1, 0)
-spread = 5.0
-initial_velocity_min = 0.08
-initial_velocity_max = 0.1
-gravity = Vector3(0, 0, 0)
-scale_min = 0.5
-scale_max = 1.5
 
 [node name="Principal" type="Node3D"]
 
@@ -232,52 +95,12 @@ process_mode = 3
 script = ExtResource("vue_rivieres")
 planete = NodePath("../Atelier/Planete")
 
-[node name="Eau" type="MeshInstance3D" parent="." node_paths=PackedStringArray("casserole")]
-material_override = SubResource("mat_eau")
-script = ExtResource("eau")
-casserole = NodePath("../Atelier/Casserole")
-
-[node name="Flamme" type="Node3D" parent="." node_paths=PackedStringArray("feu")]
-script = ExtResource("flamme")
-feu = NodePath("../Atelier/Feu")
-
-[node name="Mesh" type="MeshInstance3D" parent="Flamme"]
-mesh = SubResource("mesh_flamme")
-
-[node name="Lueur" type="OmniLight3D" parent="Flamme"]
-light_color = Color(1, 0.6, 0.25, 1)
-omni_range = 0.8
-
-[node name="Vapeur" type="GPUParticles3D" parent="." node_paths=PackedStringArray("casserole")]
-emitting = false
-amount = 200
-lifetime = 1.2
-process_material = SubResource("mat_particules")
-draw_pass_1 = SubResource("mesh_vapeur")
-script = ExtResource("vapeur")
-casserole = NodePath("../Atelier/Casserole")
-
-[node name="Bulles" type="GPUParticles3D" parent="." node_paths=PackedStringArray("casserole")]
-emitting = false
-amount = 160
-lifetime = 0.1
-process_material = SubResource("mat_bulles")
-draw_pass_1 = SubResource("mesh_bulle")
-script = ExtResource("bulles")
-casserole = NodePath("../Atelier/Casserole")
-
-[node name="Son" type="AudioStreamPlayer3D" parent="." node_paths=PackedStringArray("casserole")]
-script = ExtResource("son")
-casserole = NodePath("../Atelier/Casserole")
-
-[node name="Debug" type="CanvasLayer" parent="." node_paths=PackedStringArray("casserole", "feu", "planete", "monde_bleu", "jeu")]
+[node name="Debug" type="CanvasLayer" parent="." node_paths=PackedStringArray("planete", "monde_bleu", "jeu")]
 process_mode = 3
 layer = 4
 script = ExtResource("debug")
 monde_bleu = NodePath("../MondeBleu")
 jeu = NodePath("../Jeu")
-casserole = NodePath("../Atelier/Casserole")
-feu = NodePath("../Atelier/Feu")
 planete = NodePath("../Planete")
 
 [node name="Texte" type="Label" parent="Debug"]
@@ -285,49 +108,6 @@ offset_left = 16.0
 offset_top = 16.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
-
-[node name="JetSource" type="MeshInstance3D" parent="." node_paths=PackedStringArray("emetteur")]
-mesh = SubResource("mesh_jet")
-script = ExtResource("jet")
-emetteur = NodePath("../Atelier/PointEau/Source")
-
-[node name="Eclaboussures" type="GPUParticles3D" parent="JetSource"]
-top_level = true
-emitting = false
-amount = 60
-lifetime = 0.2
-process_material = SubResource("gouttes_source")
-draw_pass_1 = SubResource("mesh_goutte")
-
-[node name="JetCasserole" type="MeshInstance3D" parent="." node_paths=PackedStringArray("emetteur")]
-mesh = SubResource("mesh_jet")
-script = ExtResource("jet")
-emetteur = NodePath("../Atelier/Casserole")
-
-[node name="Eclaboussures" type="GPUParticles3D" parent="JetCasserole"]
-top_level = true
-emitting = false
-amount = 60
-lifetime = 0.2
-process_material = SubResource("gouttes_casserole")
-draw_pass_1 = SubResource("mesh_goutte")
-
-[node name="VapeurFoyer" type="GPUParticles3D" parent="." node_paths=PackedStringArray("feu")]
-emitting = false
-amount = 150
-lifetime = 1.2
-process_material = SubResource("mat_particules_foyer")
-draw_pass_1 = SubResource("mesh_vapeur")
-script = ExtResource("vapeur_foyer")
-feu = NodePath("../Atelier/Feu")
-
-[node name="SonSource" type="AudioStreamPlayer3D" parent="." node_paths=PackedStringArray("source")]
-script = ExtResource("son_source")
-source = NodePath("../Atelier/PointEau/Source")
-
-[node name="SonFoyer" type="AudioStreamPlayer3D" parent="." node_paths=PackedStringArray("feu")]
-script = ExtResource("son_foyer")
-feu = NodePath("../Atelier/Feu")
 
 [node name="Viseur" type="CanvasLayer" parent="."]
 
@@ -421,6 +201,15 @@ script = ExtResource("vue_recolte")
 recolte = NodePath("../Recolte")
 camera = NodePath("../Atelier/Joueur/Camera")
 calque = NodePath("../Calque/Dessin")
+
+[node name="Reperes" type="Control" parent="Calque" node_paths=PackedStringArray("recolte")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("reperes")
+recolte = NodePath("../../Recolte")
 
 [node name="Menu" type="CanvasLayer" parent="." node_paths=PackedStringArray("jeu")]
 layer = 5

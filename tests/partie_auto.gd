@@ -371,7 +371,6 @@ func _jouer() -> void:
 	await _verifier(jeu.en_cours and not paused, "la partie ne commence pas")
 	_dire("réveil")
 	await _photo("01_reveil")
-	await _casserole()
 
 	_dire("ramasser")
 	await _regler()
@@ -524,21 +523,6 @@ func _pres_du_bateau() -> void:
 	await _attendre(2)
 	_regarder(b.global_transform * Vector3(0.7, 0.3, 1.9))
 	await _attendre(1)
-
-
-## Le feu, l'eau qui bout, le couvercle qui se soulève.
-func _casserole() -> void:
-	_dire("faire bouillir la casserole")
-	var casserole: Node3D = scene.get_node("Atelier/Casserole")
-	var couvercle: Node3D = scene.get_node("Atelier/Couvercle")
-	couvercle.global_transform = casserole.global_transform.translated_local(Vector3(0.0, 0.111, 0.0))
-	await _attendre(60)
-	await _aller(casserole.global_position)
-	_regarder(jeu.point(0.0, 60.0, 33.0))
-	await _taper(KEY_E)
-	await _verifier(scene.get_node("Atelier/Feu").sim.allume, "le fourneau ne s'allume pas")
-	await _jusqu_a(func() -> bool: return casserole.sim_couvercle.hauteur_m > 0.0002 or not casserole.couvercle_pose, 180.0, "le couvercle ne bouge pas")
-	await _taper(KEY_E)
 
 
 ## La brouette porte du lourd, et se vide au dépôt.

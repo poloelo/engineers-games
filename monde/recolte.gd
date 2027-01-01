@@ -433,13 +433,24 @@ func lacher() -> void:
 	jeu.charge_kg = 0.0
 
 
-## Donne ce qu'on tient à ce qu'on regarde : dépôt, brouette, machine, bateau.
-func _deposer() -> bool:
+## Ce qu'on regarde, sans compter ce qu'on tient.
+func derriere_tenu() -> Node:
+	var v := _viser_derriere()
+	return v.collider if v else null
+
+
+func _viser_derriere() -> Dictionary:
 	var v := jeu.viser()
 	if v and v.collider == tenu:
 		var rayon := PhysicsRayQueryParameters3D.create(jeu.joueur.oeil().origin, jeu.joueur.oeil().origin - jeu.joueur.oeil().basis.z * Jeu.PORTEE_M)
 		rayon.exclude = [jeu.joueur.get_rid(), tenu.get_rid()]
 		v = get_world_3d().direct_space_state.intersect_ray(rayon)
+	return v
+
+
+## Donne ce qu'on tient à ce qu'on regarde : dépôt, brouette, machine, bateau.
+func _deposer() -> bool:
+	var v := _viser_derriere()
 	if not v:
 		return false
 	var role: String = v.collider.get_meta("role", "")

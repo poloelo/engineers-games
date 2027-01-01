@@ -24,7 +24,8 @@ const PART_MIN := 0.8  # au cœur d'un milieu, pas sur son bord
 const PART_PROCHE := 0.05  # au bord d'une petite poche : on cherche alors son cœur
 const PAS_RECHERCHE_M := 120.0
 const DEJA_VU_M := 1500.0
-const CHERCHE_MAX_M := 45000.0
+const PAS_PART := 0.035  # de la distance : les milieux rares sont de petites poches
+const CHERCHE_MAX_M := 140000.0
 const RESERVE_KG := 1000.0
 const ESSAIS_PLANETE := 10000
 
@@ -141,7 +142,7 @@ func chercher_milieu(milieu: int) -> Vector2:
 			return la
 	var r := PAS_RECHERCHE_M
 	while r < CHERCHE_MAX_M:
-		var pas := maxf(PAS_RECHERCHE_M, 0.07 * r)
+		var pas := maxf(PAS_RECHERCHE_M, PAS_PART * r)
 		var nb := ceili(TAU * r / pas)
 		for i in nb:
 			var la := _essayer(milieu, ici + Vector2.from_angle(TAU * i / nb) * r)

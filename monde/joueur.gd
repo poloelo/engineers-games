@@ -38,7 +38,7 @@ const VOL_HAUTEUR_MIN_M := 2.0
 const VOL_LIBRE := 0.6  # à cette part du rayon de la planète, il n'y a plus ni haut ni bas
 const DECALAGE_VISEE_M := 0.01  # le guide du couvercle rattrape cet écart
 
-@export var feu: Feu
+@export var feu: Feu  ## Le fourneau de monde/atelier.tscn. Rien dans la partie.
 @export var planete: Node3D  ## monde/planete.gd
 
 var objet_tenu: Objet
@@ -71,7 +71,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				jeu.eteindre()
 			elif jeu and jeu.utiliser():
 				pass
-			elif global_position.distance_to(feu.global_position) < PORTEE_M:
+			elif feu and global_position.distance_to(feu.global_position) < PORTEE_M:
 				feu.sim.basculer()
 		elif jeu and event.physical_keycode == KEY_B:
 			jeu.preparer_machine()
