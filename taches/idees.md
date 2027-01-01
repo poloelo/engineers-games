@@ -24,3 +24,6 @@ Hors de la tâche en cours. À trier avec Paul.
 - Une fusée fabriquée par le joueur pour aller sur les autres planètes, à la place du vol de test.
 - Air toxique, acide et froid qui agissent vraiment, et un équipement à fabriquer pour les supporter.
 - Des planètes qui tournent autour d'une autre, avec des jours de durées différentes.
+- Cage : rouleaux pour étirer, presse pour former un fond, tour pour finir, fonderie pour choisir la masse de l'anneau.
+- Cage : faces de marteaux à changer (étroite, plate, pour resserrer un col), frappe enregistrée et rejouée par une came.
+- Monde bleu : accélérer le temps en attendant la pression.

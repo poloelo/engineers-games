@@ -12,6 +12,7 @@ const Tole := preload("res://sim/tole.gd")
 const PieceForgee := preload("res://sim/piece_forgee.gd")
 const Etagere := preload("res://sim/etagere.gd")
 const Formes := preload("res://monde/formes.gd")
+const Cage := preload("res://monde/cage.gd")
 
 signal entree
 signal sortie
@@ -33,6 +34,7 @@ const POSTES := {  # centre, demi-taille
 	"forme": [Vector3(1.2, 0.68, -0.05), Vector3(0.44, 0.48, 0.26)],
 	"tas": [Vector3(-1.05, 0.12, 0.85), Vector3(0.28, 0.16, 0.22)],
 }
+const CAGE := Transform3D(Basis(Vector3.UP, -0.5), Vector3(3.7, 0.0, 0.55))
 const FRONT_M := 4.6
 const PROFOND_M := 2.9
 
@@ -52,6 +54,7 @@ const SCAN_S := 1.7
 
 var tole: Tole
 var ouverte := false
+var cage := Cage.new()  ## La cage à marteaux, à côté de l'abri.
 var survol := ""  ## Le poste sous la souris.
 var visee := Vector2.INF  ## Le point de la plaque sous la souris, en mètres.
 var levee := 0.0  ## De 0 à 1.
@@ -83,6 +86,8 @@ func _ready() -> void:
 	add_child(camera)
 	_cadrer(1.0)
 	_batir()
+	cage.transform = CAGE
+	add_child(cage)
 	neuve()
 	set_process_input(false)
 
@@ -127,6 +132,11 @@ func neuve() -> void:
 
 
 # --- S'installer, partir ---
+
+## Le joueur est à la forge ou à sa cage.
+func occupee() -> bool:
+	return ouverte or cage.ouverte
+
 
 func entrer(joueur: Node3D) -> void:
 	if ouverte:
