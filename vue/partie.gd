@@ -11,6 +11,7 @@ const Bateau := preload("res://monde/bateau.gd")
 const Formes := preload("res://monde/formes.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Synthese := preload("res://vue/synthese.gd")
+const Personnage := preload("res://vue/personnage.gd")
 
 const LAMPE_M := 96.0
 const FIN_S := 14.0
@@ -21,6 +22,9 @@ const FIN_S := 14.0
 
 var _en_main: Node3D
 var _tenu := ""
+var _corps := Personnage.new()
+var vue_dehors := false: set = _sortir  ## Mode dev : la caméra passe derrière le personnage.
+var _camera_dehors := Camera3D.new()
 var _fantome: MeshInstance3D
 var _courroies: Array[MeshInstance3D] = []
 var _halos: Array[MeshInstance3D] = []
@@ -34,7 +38,14 @@ var _refus_s := 0.0
 func _ready() -> void:
 	_en_main = Node3D.new()
 	camera.add_child(_en_main)
-	_en_main.position = Vector3(0.32, -0.42, -0.75)
+	_en_main.position = Vector3(0.34, -0.33, -0.82)
+	jeu.joueur.add_child(_corps)
+	_corps.position.y = -jeu.pieds_m()
+	_corps.ombre_seule(true)
+	jeu.aspect_change.connect(_habiller_joueur)
+	_habiller_joueur()
+	camera.add_child(_camera_dehors)
+	_camera_dehors.position = Vector3(0.45, 0.25, 2.8)
 	_fantome = Formes.boite(self, Vector3.ONE, Color(0.6, 0.85, 1.0, 0.35), Transform3D(), false)
 	_fantome.material_override = _fantome.material_override.duplicate()
 	_fantome.mesh = _fantome.mesh.duplicate()  # sa taille change, les autres boîtes gardent la leur
@@ -61,6 +72,9 @@ func _ready() -> void:
 	_colonne.mesh = tube
 	_colonne.material_override = _lueur()
 	add_child(_colonne)
+	# Le jeu est en pause tant que le menu est ouvert : rien de tout ça n'a encore sa place.
+	for n: Node3D in [_fantome, _colonne] + _courroies + _halos:
+		n.hide()
 	calque.draw.connect(_dessiner)
 	jeu.finie.connect(func() -> void: _fin_s = FIN_S)
 	jeu.evenement.connect(_entendre)
@@ -86,6 +100,10 @@ func _process(delta: float) -> void:
 	_refus_s = maxf(0.0, _refus_s - delta)
 	calque.queue_redraw()
 	_montrer_main()
+	if vue_dehors:
+		_camera_dehors.near = camera.near
+		_camera_dehors.far = camera.far
+		_camera_dehors.fov = camera.fov
 	for m in jeu.machines:
 		_habiller(m)
 	if jeu.bateau and jeu.bateau.machine:
@@ -121,6 +139,19 @@ func _montrer_main() -> void:
 		n.queue_free()
 	if quoi:
 		Formes.objet(_en_main, quoi)
+		_en_main.add_child(Personnage.bras(jeu.personnage))
+
+
+func _habiller_joueur() -> void:
+	_corps.habiller(jeu.personnage)
+	_tenu = "?"  # à refaire : la manche change aussi
+
+
+func _sortir(oui: bool) -> void:
+	vue_dehors = oui
+	_corps.ombre_seule(not oui)
+	_en_main.visible = not oui
+	(_camera_dehors if oui else camera).make_current()
 
 
 func _montrer_fantome() -> void:
@@ -159,6 +190,7 @@ func _montrer_lumiere() -> void:
 	var fort := jeu.lumiere_allumee
 	var bat := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.0015)
 	for i in 3:
+		_halos[i].show()
 		_halos[i].global_position = lampe
 		_halos[i].scale = Vector3.ONE * [5.0, 11.0, 24.0][i] * (1.6 if fort else 1.0)
 		var couleur := Color(1.0, 0.9, 0.6) if fort else Color(1.0, 0.3, 0.75)

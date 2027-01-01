@@ -1,0 +1,155 @@
+extends RefCounted
+## Le menu et le mode dev dans le vrai jeu, sans fenêtre, avec les touches.
+
+const ModeDev := preload("res://monde/mode_dev.gd")
+const Preferences := preload("res://monde/preferences.gd")
+
+const DOSSIER := "user://test_dev/"
+
+var scene: Node
+var arbre: SceneTree
+
+
+func _ouvrir(p_arbre: SceneTree) -> void:
+	arbre = p_arbre
+	_nettoyer()
+	Preferences.fichier = DOSSIER + "preferences.cfg"
+	DirAccess.make_dir_recursive_absolute(DOSSIER)
+	scene = load("res://vue/principal.tscn").instantiate()
+	scene.get_node("Menu").parties.dossier = DOSSIER
+	scene.get_node("MondeBleu").fichier = DOSSIER + "plan"
+	scene.get_node("Planete").set_process(false)  # le paysage ne sert à rien sans fenêtre
+	await arbre.process_frame
+	arbre.root.add_child(scene)
+	scene.get_node("PanneauDev").outils.essai = DOSSIER + "essai.json"
+	await arbre.process_frame
+	var menu: Node = scene.get_node("Menu")
+	menu.nouvelle.pressed.emit()
+	menu.choix.nom.text = "Ada"
+	menu.choix.nom.text_changed.emit("Ada")
+	menu.suite.pressed.emit()
+	menu.monde.graine.text = "8"
+	menu.creer.pressed.emit()
+	await _attendre(5)
+
+
+func _fermer() -> void:
+	scene.free()
+	ModeDev.actif = ModeDev.permis
+	arbre.paused = false
+	_nettoyer()
+
+
+func _nettoyer() -> void:
+	if DirAccess.dir_exists_absolute(DOSSIER):
+		for f in DirAccess.get_files_at(DOSSIER):
+			DirAccess.remove_absolute(DOSSIER + f)
+		DirAccess.remove_absolute(DOSSIER)
+
+
+func _attendre(pas: int) -> void:
+	for i in pas:
+		await arbre.physics_frame
+
+
+func _taper(code: Key) -> void:
+	for bas: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = bas
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await _attendre(1)
+
+
+## Mode dev coupé : F1, F3 et F4 ne font rien. Rallumé : ils répondent. Recoupé en vol : on redescend.
+func test_outils_caches_au_joueur(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var joueur: Node = scene.get_node("Atelier/Joueur")
+	var panneau: Node = scene.get_node("PanneauDev")
+	var valeurs: Label = scene.get_node("Debug/Texte")
+	ModeDev.actif = false
+	for touche: Key in [KEY_F1, KEY_F3, KEY_F4]:
+		await _taper(touche)
+	await arbre.process_frame
+	var ok: bool = not joueur.en_vol and not valeurs.visible and not panneau.visible and not panneau._panneau.visible
+	ModeDev.actif = true
+	await arbre.process_frame
+	for touche: Key in [KEY_F1, KEY_F3, KEY_F4]:
+		await _taper(touche)
+	await arbre.process_frame
+	ok = joueur.en_vol and valeurs.visible and panneau.visible and panneau._panneau.visible and ok
+	panneau.regler_heure(20.0)
+	ModeDev.actif = false
+	await arbre.process_frame
+	await arbre.process_frame
+	ok = not joueur.en_vol and not valeurs.visible and not panneau.visible and is_nan(panneau.heure) and ok
+	_fermer()
+	return ok
+
+
+## Le personnage et le nom vont dans la partie. Se donner un autre monde ne touche pas à cette partie.
+func test_essai_a_part(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var jeu: Node = scene.get_node("Jeu")
+	var outils: RefCounted = scene.get_node("PanneauDev").outils
+	var fichier: String = jeu.fichier
+	outils.remplir_depots()
+	var avant: Dictionary = outils.ou_suis_je()
+	outils.refaire(jeu.Reglages.lire({"graine": 21}))
+	jeu.sauvegarder()
+	var apres: Dictionary = outils.ou_suis_je()
+	var ok: bool = jeu.planete.relief.reglages.graine == 21 and absf(avant.est - apres.est) < 0.1 and absf(avant.nord - apres.nord) < 0.1
+	var gardee: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(fichier))
+	ok = gardee.monde.graine == 8.0 and gardee.personnage.nom == "Ada" and gardee.depots.atelier.bois == 1000.0 and ok
+	ok = jeu.fichier != fichier and jeu.personnage.nom == "Ada" and scene.get_node("Menu").parties.lister().size() == 2 and ok
+	_fermer()
+	return ok
+
+
+## Un endroit copié puis collé, même depuis un autre monde, redonne la même place au centimètre et le même regard.
+func test_copier_coller_un_endroit(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var jeu: Node = scene.get_node("Jeu")
+	var outils: RefCounted = scene.get_node("PanneauDev").outils
+	outils.aller(Vector2(5200.0, -3100.0), true)
+	jeu.joueur.hausser(-0.4)
+	var texte: String = outils.copier_endroit({"images_s": 60})
+	var avant: Dictionary = outils.ou_suis_je()
+	outils.refaire(jeu.Reglages.lire({"graine": 21}))
+	outils.aller_lieu("Atelier")
+	outils.coller_endroit("voilà : " + texte)
+	var apres: Dictionary = outils.ou_suis_je()
+	var ecart_m := Vector3(avant.est - apres.est, avant.nord - apres.nord, avant.alt - apres.alt).length()
+	print("  écart au retour : %.1f mm" % (1000.0 * ecart_m))
+	var ok: bool = ecart_m < 0.02 and absf(avant.cap - apres.cap) < 0.002 and absf(avant.regard - apres.regard) < 0.002
+	ok = jeu.planete.relief.reglages.graine == 8 and apres.vol and ok
+	_fermer()
+	return ok
+
+
+## Chaque bouton de biome mène au cœur de ce biome, deux fois de suite à deux endroits ; chaque lieu est hors de l'eau.
+func test_aller_partout(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var jeu: Node = scene.get_node("Jeu")
+	var outils: RefCounted = scene.get_node("PanneauDev").outils
+	var ok := true
+	for i: int in outils.MILIEUX.size() + 1:
+		var premier := Vector2.ZERO
+		for fois in 2:
+			var la: bool = outils.aller_milieu(i, true)
+			var e: Dictionary = outils.ou_suis_je()
+			var ou := Vector2(e.est, e.nord)
+			if not la or outils.part_de(i, ou) < 0.8 or ou.distance_to(premier) < 1000.0 and fois:
+				print("  milieu %d manqué" % i)
+				ok = false
+			premier = ou
+	for nom: String in outils.lieux():
+		outils.aller_lieu(nom)
+		var p: Vector3 = jeu.reperer(jeu.joueur.global_position)
+		if p.z < 1.0:
+			print("  %s est dans l'eau (%.1f m)" % [nom, p.z])
+			ok = false
+	_fermer()
+	return ok

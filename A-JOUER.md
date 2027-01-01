@@ -20,8 +20,29 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | T maintenu | le temps des machines, de la mine et du bateau passe plus vite |
 | H | rentrer à l'atelier si on est coincé |
 | Échap | menu. La partie se garde seule |
-| F3 | valeurs chiffrées |
-| F4 | voler, pour visiter vite (outil de test) |
+
+## Le menu
+
+- « Nouvelle partie » : d'abord le personnage (nom, allure, tenue), puis le monde. Chaque partie a son fichier, dans « Parties ». L'ancienne partie unique y est reprise, sans être effacée.
+- Supprimer une partie la met à la corbeille du système.
+- Le personnage se change aussi en cours de partie. On voit sa manche et son gant quand il porte quelque chose, et son ombre.
+- Il vient de `outils/personnage.py`. Un autre modèle le remplace s'il garde les noms de ses morceaux.
+
+## Le mode dev
+
+Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf avec `-- --dev`). L'interrupteur en bas du menu le coupe, pour jouer exactement comme un joueur.
+
+| Touche | Effet |
+|---|---|
+| F1 | le panneau. Un clic dans le monde rend la souris au jeu, F1 la reprend, encore F1 ferme |
+| F2 | capture, avec un fichier .txt qui dit où et dans quel monde |
+| F3 | valeurs chiffrées de la simulation |
+| F4 | voler. Maj : 5 fois plus vite. Page haut et Page bas : régler la vitesse |
+
+- Aller : cliquer sur la carte, ou choisir un biome ou un lieu. Le même bouton encore : le suivant.
+- Monde : changer de graine ou de curseurs en restant sur place, régler l'heure et la vitesse du temps. L'essai va dans une partie à part.
+- Moi : voler, voir son personnage, se donner des objets, remplir les dépôts.
+- Mesures : images par seconde, accrocs, temps de chargement. « Copier cet endroit » donne une ligne à coller dans le chat ou dans la case en dessous : elle ramène au même point du même monde.
 
 ## Le monde
 
@@ -68,6 +89,8 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 
 ## Défauts connus
 
+- La nuit du mode dev est approximative : les feuillages y restent trop clairs, car le jeu n'a pas encore de nuit.
+- Le personnage ne bouge pas les jambes. On ne le voit qu'au menu, par son ombre, et en mode dev.
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
 - Les rivières n'entraînent ni le joueur ni les objets : leur courant ne se voit qu'à la surface. Créer un monde prend environ cinq secondes.
 - Dans de rares mondes, la rampe d'une tour est trop étroite pour monter (une tour sur douze mondes essayés).

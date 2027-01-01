@@ -1,9 +1,10 @@
 extends "res://vue/dessin.gd"
-## La bande de pièces, sur le côté, en pixels. Des dessins, sans texte.
+## La bande de pièces, sur le côté, en pixels. Un dessin et un nom par case.
 
 const Exemples := preload("res://sim/exemples.gd")
-const Fiche := preload("res://vue/fiche.gd")
-const MARGE := 0.14
+const Textes := preload("res://vue/textes_bleu.gd")
+const MARGE := 0.05
+const NOM := 0.22  # part de la case, en bas, pour le nom
 
 @export var bleu: MondeBleu
 
@@ -12,9 +13,6 @@ var _icones := {}  # pour chaque case : un petit plan, son mécanisme et son cad
 
 
 func _ready() -> void:
-	var fiche := Fiche.new()
-	fiche.vrai = bleu
-	add_child(fiche)
 	for type: String in MondeBleu.BANDE:
 		if type == "vide":
 			continue
@@ -49,33 +47,40 @@ func _cadre(type: String) -> Rect2:
 		"engrenage", "poulie": return Rect2(-0.085, -0.085, 0.17, 0.17)
 		"treuil": return Rect2(-0.17, -0.37, 0.42, 0.42)
 		"puits": return Rect2(-0.18, -0.33, 0.36, 0.36)
-		"exemple": return Rect2(-1.2, -1.1, 2.2, 2.2)
+		"exemple": return Rect2(-1.25, -1.35, 2.5, 2.5)
 	return Rect2(-0.05, -0.05, 0.1, 0.1)
 
 
 func _draw() -> void:
 	var cote := bleu.case_px()
+	var police := ThemeDB.fallback_font
+	var corps := roundi(0.165 * cote)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	draw_rect(Rect2(0.0, 0.0, bleu.largeur_bande_px(), get_viewport_rect().size.y), FOND.darkened(0.15))
 	for i in MondeBleu.BANDE.size():
 		var type: String = MondeBleu.BANDE[i]
 		var case := bleu.case(i)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
-		if bleu.geste == MondeBleu.Geste.RIEN and case.has_point(bleu.souris_px):
+		var survolee := bleu.geste == MondeBleu.Geste.RIEN and case.has_point(bleu.souris_px)
+		if survolee:
 			draw_rect(case, Color(TRAIT, 0.12))
 		draw_rect(case, Color(TRAIT, 0.18), false, 1.0)
+		draw_string(police, Vector2(case.position.x, case.end.y - 0.09 * cote), Textes.PIECES[type].court,
+				HORIZONTAL_ALIGNMENT_CENTER, case.size.x, corps, TRAIT if survolee else Color(TRAIT, 0.75))
+		case.size.y *= 1.0 - NOM
+		var dessin := case.size.y * (1.0 - 2.0 * MARGE)
 		if type == "vide":
 			# Une feuille blanche au coin plié.
-			var a := case.position + Vector2(0.3, 0.22) * cote
-			var b := case.position + Vector2(0.7, 0.78) * cote
-			var pli := 0.14 * cote
+			var a := case.get_center() - Vector2(0.36, 0.45) * dessin
+			var b := case.get_center() + Vector2(0.36, 0.45) * dessin
+			var pli := 0.24 * dessin
 			draw_polyline(PackedVector2Array([a, Vector2(b.x - pli, a.y), Vector2(b.x, a.y + pli), b, Vector2(a.x, b.y), a]), TRAIT, 1.5)
 			draw_polyline(PackedVector2Array([Vector2(b.x - pli, a.y), Vector2(b.x - pli, a.y + pli), Vector2(b.x, a.y + pli)]), TRAIT, 1.5)
 			continue
 		var icone: Dictionary = _icones[type]
 		plan = icone.plan
 		mecanisme = icone.mecanisme
-		var px_par_m: float = cote * (1.0 - 2.0 * MARGE) / icone.cadre.size.x
+		var px_par_m: float = dessin / icone.cadre.size.x
 		var centre: Vector2 = icone.cadre.get_center()
 		_px = 0.75 / px_par_m
 		_base = Transform2D(Vector2(px_par_m, 0.0), Vector2(0.0, -px_par_m),

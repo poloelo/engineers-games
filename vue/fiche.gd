@@ -1,244 +1,169 @@
-extends "res://vue/plan.gd"
-## Ce que fait une pièce, montré sans un mot : au survol, une petite machine marche au ralenti dans un cadre.
-## La pièce est en pleine lumière, le reste est estompé, des points suivent ce qui entre et ce qui sort.
-## C'est une vraie simulation, comme celle du plan. Avec F3, le nom et le rôle s'écrivent dessous.
+extends Control
+## La fiche de l'objet sous la souris : une petite machine qui le montre en marche, son nom, à quoi il sert,
+## ses réglages et ses attaches.
+## Présentée comme le cartouche d'un plan. Sans chiffre : ils restent dans la vue de debug (F3).
 
-const Exemples := preload("res://sim/exemples.gd")
+const MondeBleu := preload("res://monde/monde_bleu.gd")
+const Dessin := preload("res://vue/dessin.gd")
+const Textes := preload("res://vue/textes_bleu.gd")
+const Demonstration := preload("res://vue/demonstration.gd")
 
-const RALENTI := 0.25  # un volant à 6 tours par seconde ne se lit pas
-const VITESSES := {"soupape": 1.0, "foyer": 0.5, "trou_charbon": 0.5, "trou_fumee": 0.5}  # là, rien ne tourne vite
-const DUREE_S := 10.0  # de simulation, puis on recommence : un poids finit par être en haut
-const ATTENTE_BANDE_S := 0.12
-const ATTENTE_PLAN_S := 0.7  # sur une pièce déjà posée, il faut s'arrêter dessus
-const TAILLE_PX := Vector2(480.0, 346.0)
-const TEXTE_PX := 58.0
-const CHIFFRES_PX := 76.0  # la place des valeurs de F3, en haut
-const MARGE_PX := 10.0
-const ESTOMPE := 0.66
-const PAS_POINTS_M := 0.05
+const LARGEUR_PX := 330.0
+const IMAGE_PX := 228.0  # hauteur de la petite machine
+const MARGE_PX := 14.0
+const ATTENTE_S := 0.1  # une pièce qui ne fait que passer sous la souris ne change pas la fiche
+const RESTE_S := 0.25  # la fiche reste un instant quand la souris quitte l'objet
+const HAUTEUR_REF_PX := 800.0  # hauteur de fenêtre où les textes ont leur taille normale
+const PALE := Color(0.72, 0.83, 0.95)
 
-## Ce que le cadre montre, en mètres.
-const CADRES := {
-	"foyer": Rect2(-1.5, 0.15, 1.05, 0.72), "chaudiere": Rect2(-1.45, 0.1, 1.1, 0.75),
-	"tiroir": Rect2(-0.95, -0.22, 0.75, 0.52), "cylindre": Rect2(-0.95, -0.35, 1.15, 0.8),
-	"manivelle": Rect2(-0.85, -0.38, 1.25, 0.76), "excentrique": Rect2(-0.9, -0.24, 1.05, 0.5),
-	"volant": Rect2(-1.0, -0.42, 1.45, 0.95), "trou_axe": Rect2(-1.0, -0.42, 1.45, 0.95),
-	"soupape": Rect2(-0.5, -0.34, 1.0, 0.7), "engrenage": Rect2(-0.36, -0.33, 0.72, 0.5),
-	"pompe": Rect2(-0.4, -1.32, 1.75, 1.22), "puits": Rect2(-0.4, -1.32, 1.75, 1.22),
-	"poulie": Rect2(-0.8, -1.28, 2.25, 1.64), "treuil": Rect2(-0.95, -1.28, 2.25, 1.64),
-	"trou_eau": Rect2(-0.35, -0.75, 1.4, 0.98), "trou_charbon": Rect2(-2.05, -0.1, 1.45, 0.95),
-	"trou_fumee": Rect2(-1.4, 0.15, 1.5, 1.2), "exemple": Rect2(-1.5, -1.3, 2.9, 2.05),
-}
+@export var bleu: MondeBleu
 
-const TEXTES := {
-	"foyer": ["Foyer", "Brûle le charbon et chauffe la chaudière posée juste au-dessus."],
-	"chaudiere": ["Chaudière", "L'eau y bout et devient de la vapeur sous pression. Trop de pression : elle éclate."],
-	"tiroir": ["Tiroir", "Envoie la vapeur dans le cylindre, puis la laisse sortir, au bon moment."],
-	"cylindre": ["Cylindre", "La vapeur y pousse un piston : la pression devient un mouvement."],
-	"soupape": ["Soupape", "S'ouvre quand la pression est trop forte. Elle évite l'éclatement."],
-	"pompe": ["Pompe", "Aspire l'eau d'un côté et la pousse de l'autre."],
-	"manivelle": ["Manivelle", "Change le va-et-vient du piston en rotation."],
-	"excentrique": ["Excentrique", "Petite manivelle qui fait glisser le tiroir, au rythme de l'axe."],
-	"volant": ["Volant", "Lourd : il garde l'élan et fait passer le piston aux bouts de course."],
-	"engrenage": ["Engrenage", "Petit vers grand : plus lent, mais plus fort. Grand vers petit : l'inverse."],
-	"poulie": ["Poulie", "Entraîne un axe éloigné par une courroie. La courroie peut glisser."],
-	"treuil": ["Treuil", "Enroule une corde et soulève un poids."],
-	"puits": ["Puits", "Une réserve d'eau, au fond. Il faut une pompe pour la monter."],
-	"trou_eau": ["Arrivée d'eau", "Donne de l'eau à une pompe."],
-	"trou_charbon": ["Arrivée de charbon", "Nourrit le foyer. Sans elle, le tas s'épuise."],
-	"trou_fumee": ["Cheminée", "Évacue la fumée du foyer. Sans elle, le feu tire mal."],
-	"trou_axe": ["Sortie d'axe", "La rotation sort d'ici pour entraîner la charge, une fois la machine posée dehors."],
-	"exemple": ["Machine d'exemple", "Une machine complète, prête à modifier."],
-}
-
-var vrai: MondeBleu  ## Celui du joueur. « bleu » est ici un monde à part, pour la petite machine.
-
-var _type := ""
-var _vise := ""
+var _cadre := PanelContainer.new()
+var _pile := BoxContainer.new()
+var _image := Control.new()
+var _demonstration := Demonstration.new()
+var _texte := RichTextLabel.new()
+var _pied := RichTextLabel.new()
+var _style := StyleBoxFlat.new()
+var _montre := []  # [clé de l'objet, réglage ou attache visé]
+var _vu := []  # pareil, pour ce qui est sous la souris à cet instant
 var _depuis_s := 0.0
-var _duree_s := 0.0
-var _avec_texte := false
-var _cadre_px := Rect2()
-var _chemin := {}  # lien -> de combien ses points ont avancé, en mètres
+var _echelle := 0.0
+var _a_gauche := false
 
 
 func _ready() -> void:
-	bleu = MondeBleu.new()
-	monde = bleu
-	hide()
-
-
-func _notification(quoi: int) -> void:
-	if quoi == NOTIFICATION_PREDELETE and is_instance_valid(bleu):
-		bleu.free()
-
-
-func _survole(_id: String, _nom := "") -> bool:
-	return false
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_style.bg_color = Color(Dessin.FOND.darkened(0.35), 0.95)
+	_style.border_color = Dessin.TRAIT
+	_style.set_border_width_all(2)
+	_cadre.add_theme_stylebox_override("panel", _style)
+	_cadre.add_child(_pile)
+	_pile.add_child(_image)
+	_pile.add_child(_texte)
+	_image.add_child(_demonstration)
+	_image.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	for t: RichTextLabel in [_texte, _pied]:
+		t.bbcode_enabled = true
+		t.fit_content = true
+		t.scroll_active = false
+		t.add_theme_color_override("default_color", PALE)
+	_pied.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_pied.text = "     ".join(Textes.COMMANDES.map(func(c: Array) -> String: return _vif(c[0]) + "  " + c[1]))
+	add_child(_pied)
+	add_child(_cadre)
+	_cadre.hide()
+	# La souris traverse la fiche : elle ne gêne jamais la construction.
+	for c: Control in [self, _cadre, _pile, _image, _texte, _pied]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _process(delta: float) -> void:
-	var vise := ""
-	var attente := ATTENTE_BANDE_S
-	if vrai.visible and vrai.geste == MondeBleu.Geste.RIEN:
-		vise = vrai.case_sous(vrai.souris_px)
-		if vise == "" and vrai.souris_px.x > vrai.largeur_bande_px():
-			var id: String = vrai.survol.get("id", "")
-			vise = vrai.plan.pieces[id].type if vrai.plan.pieces.has(id) else ""
-			attente = ATTENTE_PLAN_S
-	_depuis_s = _depuis_s + delta if vise == _vise else 0.0
-	_vise = vise
-	# Déjà ouverte, la fiche passe tout de suite d'une pièce de la bande à l'autre.
-	if vise != _type and (_depuis_s >= attente or vise == "" or (_type != "" and attente == ATTENTE_BANDE_S)):
-		montrer(vise)
-	if _type != "":
-		queue_redraw()
-
-
-func montrer(type: String) -> void:
-	_type = type if TEXTES.has(type) else ""
-	visible = _type != ""
-	if visible:
-		_recommencer()
-
-
-func _recommencer() -> void:
-	bleu.plan = Exemples.demonstration(_type)
-	bleu.remettre_a_zero()
-	plan = bleu.plan
-	mecanisme = bleu.mecanisme
-	_duree_s = 0.0
-	_chemin.clear()
-	_bouffees.clear()
-	_en_attente.clear()
-
-
-func _physics_process(delta: float) -> void:
-	if _type == "":
+	if not bleu.visible:
+		_cadre.hide()
+		_montre = []
 		return
-	var dt_s: float = delta * VITESSES.get(_type, RALENTI)
-	_duree_s += dt_s
-	if _duree_s > DUREE_S:
-		_recommencer()
-	mecanisme.avancer(dt_s)
-	_souffler(dt_s)
-	for id: String in plan.liens:
-		_chemin[id] = _chemin.get(id, 0.0) + _vitesse_m_s(id, dt_s) * delta
-
-
-## À quelle vitesse les points avancent, de « de » vers « vers ». Elle suit le débit simulé ; sans débit, ils s'arrêtent.
-func _vitesse_m_s(id: String, dt_s: float) -> float:
-	var lien: Dictionary = plan.liens[id]
-	var debit := 0.0
-	match plan.nature(lien.de, lien.port_de):
-		"gaz":
-			debit = 60.0 * mecanisme.gaz.debit_kg[mecanisme.tuyaux[id].passage] / dt_s
-		"eau":
-			var pompe: String = lien.de if mecanisme.pompes.has(lien.de) else lien.vers
-			if mecanisme.pompes.has(pompe):
-				var port: String = lien.port_de if pompe == lien.de else lien.port_vers
-				debit = 0.6 * mecanisme.pompes[pompe].debit_kg / dt_s
-				debit *= 1.0 if (port == "refoulement") == (pompe == lien.de) else -1.0
-		"charbon", "fumee":
-			var foyer: String = lien.de if mecanisme.foyers.has(lien.de) else lien.vers
-			if mecanisme.foyers.has(foyer):
-				debit = mecanisme.foyers[foyer].puissance_w / Mecanisme.CHARBON_J_KG * 300.0
-				var sort := plan.nature(lien.de, lien.port_de) == "fumee"
-				debit *= 1.0 if sort == (foyer == lien.de) else -1.0
-	return clampf(debit, -0.35, 0.35)
-
-
-# --- Dessin ---
-
-func _draw() -> void:
-	if _type == "":
+	_mettre_a_l_echelle()
+	_pied.position = Vector2(bleu.largeur_bande_px() + MARGE_PX, size.y - _pied.size.y - 6.0)
+	var vu := _regarde()
+	_depuis_s = _depuis_s + delta if vu == _vu else 0.0
+	_vu = vu
+	if vu.is_empty():
+		if _depuis_s > RESTE_S or bleu.geste != MondeBleu.Geste.RIEN:
+			_cadre.hide()
+			_montre = []
 		return
-	_avec_texte = _debug_ouvert()
+	if vu != _montre:
+		if _montre and _montre[0] != vu[0] and _depuis_s < ATTENTE_S:
+			return
+		_montre = vu
+		_texte.text = _ecrire(_fiche(vu[0]), vu[1])
+		_demonstration.montrer(vu[0])
+		_image.visible = _demonstration.visible
+	_cadre.show()
+	# L'image au-dessus du texte ; à côté si la fenêtre est trop basse pour les deux.
+	_pile.vertical = true
+	_cadre.reset_size()
+	if _cadre.get_combined_minimum_size().y > _pied.position.y - 2.0 * MARGE_PX:
+		_pile.vertical = false
+		_cadre.reset_size()
 	_placer()
-	# Rien ne déborde du cadre.
-	RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), true, _cadre_px)
-	RenderingServer.canvas_item_set_clip(get_canvas_item(), true)
-	_repere_ecran()
-	draw_rect(_cadre_px, FOND)
-	_base = _cadrer()
-	_px = 1.0 / _base.x.length()
-	_repere(Transform2D.IDENTITY)
-	_machine()
-	if _type != "exemple":
-		_repere_ecran()
-		draw_rect(_cadre_px, Color(FOND, ESTOMPE))
-		_repere(Transform2D.IDENTITY)
-		_mettre_en_avant()
-	_dessiner_bouffees()
-	_repere_ecran()
-	if _avec_texte:
-		_ecrire()
-	draw_rect(_cadre_px.grow(-1.0), TRAIT, false, 2.0)
 
 
-func _repere_ecran() -> void:
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+## L'objet à décrire : une case de la bande, une pièce ou un lien. Rien pendant qu'on déplace ou qu'on relie.
+func _regarde() -> Array:
+	if bleu.geste == MondeBleu.Geste.RIEN:
+		var case := bleu.case_sous(bleu.souris_px)
+		if case != "":
+			return [case, ""]
+	elif not bleu.geste in [MondeBleu.Geste.REGLER, MondeBleu.Geste.MANETON, MondeBleu.Geste.TOURNER]:
+		return []
+	var id: String = bleu.survol.get("id", "")
+	var vise: String = bleu.survol.get("nom", bleu.survol.get("port", ""))
+	if bleu.survol.get("geste", MondeBleu.Geste.RIEN) == MondeBleu.Geste.MANETON:
+		vise = "maneton"
+	if bleu.plan.pieces.has(id):
+		return [bleu.plan.pieces[id].type, vise]
+	if bleu.plan.liens.has(id):
+		var lien: Dictionary = bleu.plan.liens[id]
+		return ["lien " + bleu.plan.nature(lien.de, lien.port_de), vise]
+	return []
 
 
-func _debug_ouvert() -> bool:
-	var texte := get_node_or_null("../../../../Debug/Texte") as CanvasItem
-	return texte != null and texte.visible
+## D'où vient le contenu d'une fiche : {nom, quoi, reglages, attaches}. Le reste du fichier ne connaît que ce format.
+func _fiche(cle: String) -> Dictionary:
+	return Textes.lien(cle.trim_prefix("lien ")) if cle.begins_with("lien ") else Textes.PIECES[cle]
 
 
-## À côté de la bande, à la hauteur de la case.
+func _ecrire(fiche: Dictionary, vise: String) -> String:
+	var lignes := ["[font_size=%d]%s[/font_size]" % [roundi(21.0 * _echelle), _vif(fiche.nom)], fiche.quoi]
+	for partie: Array in [["reglages", "SE RÈGLE"], ["attaches", "SE RELIE"]]:
+		var textes: Dictionary = fiche.get(partie[0], {})
+		if textes.is_empty():
+			continue
+		lignes.append("[font_size=%d][color=#%s]%s[/color][/font_size]" % [
+				roundi(11.0 * _echelle), Color(PALE, 0.6).to_html(), partie[1]])
+		for nom: String in textes:
+			# Le bout d'une manivelle règle à la fois son bras et son angle.
+			var ici: bool = nom == vise or (vise == "maneton" and partie[0] == "reglages")
+			var ligne := "%s  %s" % [_vif(textes[nom][0]), textes[nom][1]]
+			lignes.append("[bgcolor=#ffffff26][color=#%s]%s[/color][/bgcolor]" % [Dessin.TRAIT.to_html(), ligne] if ici else ligne)
+	return "\n".join(lignes)
+
+
+func _vif(texte: String) -> String:
+	return "[b][color=#%s]%s[/color][/b]" % [Dessin.TRAIT.to_html(), texte]
+
+
+## À côté de la case survolée, ou dans un coin du bas. Elle change de coin si la souris va dessous.
 func _placer() -> void:
-	var ecran := get_viewport_rect().size
-	var taille := TAILLE_PX + Vector2(0.0, TEXTE_PX if _avec_texte else 0.0)
-	var haut := CHIFFRES_PX if _avec_texte else MARGE_PX
-	taille *= minf(1.0, minf((ecran.x - vrai.largeur_bande_px() - 2.0 * MARGE_PX) / taille.x, (ecran.y - haut - MARGE_PX) / taille.y))
-	var case := vrai.case(maxi(0, MondeBleu.BANDE.find(_type)))
-	_cadre_px = Rect2(Vector2(vrai.largeur_bande_px() + MARGE_PX,
-			clampf(case.get_center().y - 0.5 * taille.y, haut, ecran.y - taille.y - MARGE_PX)), taille)
+	var taille := _cadre.size
+	var gauche := bleu.largeur_bande_px() + MARGE_PX
+	var bas := _pied.position.y - 6.0 - taille.y
+	if bleu.case_sous(bleu.souris_px) != "" and bleu.geste == MondeBleu.Geste.RIEN:
+		_cadre.position = Vector2(gauche, clampf(bleu.souris_px.y - 30.0, MARGE_PX, maxf(MARGE_PX, bas)))
+		return
+	var droite := size.x - taille.x - MARGE_PX
+	var ou := Rect2(Vector2(gauche if _a_gauche else droite, bas), taille)
+	if ou.grow(2.0 * MARGE_PX).has_point(bleu.souris_px) and bleu.geste == MondeBleu.Geste.RIEN:
+		_a_gauche = not _a_gauche
+		ou.position.x = gauche if _a_gauche else droite
+	_cadre.position = ou.position
 
 
-func _cadrer() -> Transform2D:
-	var ou := _cadre_px
-	if _avec_texte:
-		ou.size.y -= TEXTE_PX
-	var vue: Rect2 = CADRES[_type]
-	var px_par_m := minf(ou.size.x / vue.size.x, ou.size.y / vue.size.y)
-	var centre := vue.get_center()
-	return Transform2D(Vector2(px_par_m, 0.0), Vector2(0.0, -px_par_m), ou.get_center() + Vector2(-centre.x, centre.y) * px_par_m)
-
-
-func _mettre_en_avant() -> void:
-	var siennes: Array = plan.pieces.keys().filter(func(id: String) -> bool: return plan.pieces[id].type == _type)
-	var liens: Array = plan.liens.keys().filter(func(id: String) -> bool:
-		return plan.liens[id].de in siennes or plan.liens[id].vers in siennes)
-	for id: String in liens:
-		if plan.nature(plan.liens[id].de, plan.liens[id].port_de) not in ["pousse", "tourne"]:
-			_lien(id)
-			_points(id)
-	for id: String in siennes:
-		_dessiner(id)
-	for id: String in liens:
-		if plan.nature(plan.liens[id].de, plan.liens[id].port_de) in ["pousse", "tourne"]:
-			_lien(id)
-
-
-## Des points qui suivent le tuyau.
-func _points(id: String) -> void:
-	var lien: Dictionary = plan.liens[id]
-	var couleur: Color = {"gaz": TRAIT, "eau": Color(0.55, 0.8, 1.0), "charbon": MAL, "fumee": FIN}.get(plan.nature(lien.de, lien.port_de), Color.TRANSPARENT)
-	var trace := bleu.trace(lien)
-	var reste := fposmod(_chemin.get(id, 0.0), PAS_POINTS_M)
-	for i in trace.size() - 1:
-		var long := trace[i].distance_to(trace[i + 1])
-		while reste < long:
-			draw_circle(trace[i].lerp(trace[i + 1], reste / long), 3.5 * _px, couleur)
-			reste += PAS_POINTS_M
-		reste -= long
-
-
-func _ecrire() -> void:
-	var police := ThemeDB.fallback_font
-	var haut := _cadre_px.end.y - TEXTE_PX
-	draw_rect(Rect2(_cadre_px.position.x, haut, _cadre_px.size.x, TEXTE_PX), FOND.darkened(0.4))
-	draw_string(police, Vector2(_cadre_px.position.x + 12.0, haut + 20.0), TEXTES[_type][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TRAIT)
-	draw_multiline_string(police, Vector2(_cadre_px.position.x + 12.0, haut + 36.0), TEXTES[_type][1], HORIZONTAL_ALIGNMENT_LEFT,
-			_cadre_px.size.x - 24.0, 13, 2, Color(TRAIT, 0.85))
+func _mettre_a_l_echelle() -> void:
+	var echelle := clampf(size.y / HAUTEUR_REF_PX, 0.9, 2.0)
+	if is_equal_approx(echelle, _echelle):
+		return
+	_echelle = echelle
+	_montre = []
+	_style.set_content_margin_all(12.0 * echelle)
+	_texte.custom_minimum_size.x = LARGEUR_PX * echelle
+	_image.custom_minimum_size = Vector2(LARGEUR_PX, IMAGE_PX) * echelle
+	_demonstration.taille = _image.custom_minimum_size
+	_pile.add_theme_constant_override("separation", roundi(10.0 * echelle))
+	_texte.add_theme_constant_override("paragraph_separation", roundi(5.0 * echelle))
+	for taille: String in ["normal_font_size", "bold_font_size"]:
+		_texte.add_theme_font_size_override(taille, roundi(14.0 * echelle))
+		_pied.add_theme_font_size_override(taille, roundi(12.0 * echelle))
+	_pied.reset_size()

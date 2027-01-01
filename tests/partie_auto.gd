@@ -10,6 +10,7 @@ const Bateau := preload("res://monde/bateau.gd")
 const Joueur := preload("res://monde/joueur.gd")
 const Mine := preload("res://monde/mine.gd")
 const Archipel := preload("res://monde/archipel.gd")
+const Preferences := preload("res://monde/preferences.gd")
 const Formes := preload("res://monde/formes.gd")
 
 const REGLAGES := ["départ", "feu fort", "gros cylindre"]
@@ -34,11 +35,12 @@ func _initialize() -> void:
 	captures = args[1] if args.size() > 1 else ""
 	scene = load("res://vue/principal.tscn").instantiate()
 	jeu = scene.get_node("Jeu")
-	jeu.fichier = "user://auto_partie_%d.json" % reglage
 	scene.get_node("MondeBleu").fichier = "user://auto_plan_%d.json" % reglage
+	menu = scene.get_node("Menu")
+	Preferences.fichier = "user://auto_preferences_%d.cfg" % reglage
+	menu.parties.dossier = "user://auto_parties_%d/" % reglage
 	_effacer()
 	root.add_child(scene)
-	menu = scene.get_node("Menu")
 	joueur = scene.get_node("Atelier/Joueur")
 	# Sans fenêtre, inutile de découper le paysage : les parties avec fenêtre le font.
 	scene.get_node("Planete").set_process(DisplayServer.get_name() != "headless")
@@ -72,7 +74,11 @@ func _les_trois() -> void:
 
 
 func _effacer() -> void:
-	for f: String in [jeu.fichier, scene.get_node("MondeBleu").fichier]:
+	var fichiers := [scene.get_node("MondeBleu").fichier]
+	if DirAccess.dir_exists_absolute(menu.parties.dossier):
+		for f in DirAccess.get_files_at(menu.parties.dossier):
+			fichiers.append(menu.parties.dossier + f)
+	for f: String in fichiers:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 
@@ -297,7 +303,8 @@ func _demarrer(cible: Callable) -> void:
 func _jouer() -> void:
 	await _attendre(5)
 	menu.nouvelle.pressed.emit()
-	menu.graine.text = str([8, 21, 1234][reglage])  # un monde différent par partie
+	menu.suite.pressed.emit()
+	menu.monde.graine.text = str([8, 21, 1234][reglage])  # un monde différent par partie
 	menu.creer.pressed.emit()
 	await _attendre(30)
 	await _verifier(jeu.en_cours and not paused, "la partie ne commence pas")

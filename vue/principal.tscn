@@ -17,9 +17,11 @@
 [ext_resource type="Script" path="res://vue/plan.gd" id="plan"]
 [ext_resource type="Script" path="res://vue/son_machine.gd" id="son_machine"]
 [ext_resource type="Script" path="res://vue/bande.gd" id="bande"]
+[ext_resource type="Script" path="res://vue/fiche.gd" id="fiche"]
 [ext_resource type="Script" path="res://monde/jeu.gd" id="jeu"]
 [ext_resource type="Script" path="res://vue/partie.gd" id="partie"]
 [ext_resource type="Script" path="res://vue/menu.gd" id="menu"]
+[ext_resource type="Script" path="res://vue/panneau_dev.gd" id="panneau_dev"]
 [ext_resource type="Script" path="res://monde/decor.gd" id="decor"]
 [ext_resource type="Script" path="res://vue/decor.gd" id="vue_decor"]
 [ext_resource type="Script" path="res://vue/rivieres.gd" id="vue_rivieres"]
@@ -357,6 +359,15 @@ visible = false
 script = ExtResource("bande")
 bleu = NodePath("../..")
 
+[node name="Fiche" type="Control" parent="MondeBleu/Bande" node_paths=PackedStringArray("bleu")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("fiche")
+bleu = NodePath("../..")
+
 [node name="Jeu" type="Node3D" parent="." node_paths=PackedStringArray("planete", "joueur", "bleu")]
 script = ExtResource("jeu")
 planete = NodePath("../Atelier/Planete")
@@ -382,3 +393,13 @@ calque = NodePath("../Calque/Dessin")
 layer = 5
 script = ExtResource("menu")
 jeu = NodePath("../Jeu")
+
+[node name="PanneauDev" type="CanvasLayer" parent="." node_paths=PackedStringArray("jeu", "planete", "decor", "partie", "menu", "bleu")]
+layer = 4
+script = ExtResource("panneau_dev")
+jeu = NodePath("../Jeu")
+planete = NodePath("../Planete")
+decor = NodePath("../Decor")
+partie = NodePath("../Partie")
+menu = NodePath("../Menu")
+bleu = NodePath("../MondeBleu")

@@ -8,7 +8,7 @@ La planète s'arrête pour l'instant à son étape 1. Lire `DESIGN.md` d'abord. 
 
 ## Règles
 
-- Rien de scripté. Aucun texte d'aide, les nombres seulement avec F3.
+- Rien de scripté. Un nom et une description par objet (`vue/textes_bleu.gd`), les nombres seulement avec F3.
 - Fichiers ajoutés dans `sim/` : oui. Fichiers existants de `sim/` : demander à Paul avant de les modifier.
 - 60 images par seconde. Commit et push à chaque étape.
 - Pas de défis en ligne, d'inventaire, de moteur électrique ni de décor pour l'instant.

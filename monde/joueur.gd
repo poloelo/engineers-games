@@ -5,11 +5,14 @@ extends CharacterBody3D
 ## Clic gauche : attraper, poser, donner, couper. Clic droit maintenu : pencher ce qu'on porte.
 ## E : se servir de ce qu'on regarde. Maj : courir, ou éteindre avec E. B : poser sa machine. X : la démonter.
 ## H : rentrer à l'atelier. T maintenu : le temps des machines passe plus vite.
-## F4 : vol de debug. On va où on regarde, Espace monte, Ctrl descend, Maj va 5 fois plus vite.
+## En mode dev, F4 : vol. On va où on regarde, Espace monte, Ctrl descend, Maj va 5 fois plus vite,
+## Page haut et Page bas changent la vitesse.
 
 const Objet := preload("res://monde/objet.gd")
 const Casserole := preload("res://monde/casserole.gd")
 const Feu := preload("res://monde/feu.gd")
+const ModeDev := preload("res://monde/mode_dev.gd")
+const Preferences := preload("res://monde/preferences.gd")
 
 const VITESSE_M_S := 2.5
 const COURSE_M_S := 6.5
@@ -30,6 +33,7 @@ const HAUTEUR_VERSER_M := 0.1
 const VOL_MIN_M_S := 8.0
 const VOL_MAX_M_S := 50000.0
 const VOL_MAJ := 5.0
+const VOL_FACTEUR := Vector2(0.1, 20.0)  # réglage : minimum, maximum
 const VOL_HAUTEUR_MIN_M := 2.0
 const DECALAGE_VISEE_M := 0.01  # le guide du couvercle rattrape cet écart
 
@@ -39,6 +43,7 @@ const DECALAGE_VISEE_M := 0.01  # le guide du couvercle rattrape cet écart
 var objet_tenu: Objet
 var jeu: Node3D  ## monde/jeu.gd, ou rien : l'atelier marche aussi tout seul.
 var en_vol := false
+var vol_facteur := 1.0
 
 var _penche_rad := 0.0
 var _cap_bateau := NAN
@@ -52,8 +57,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_object_local(Vector3.UP, -event.relative.x * SENSIBILITE)
-		_camera.rotation.x = clampf(_camera.rotation.x - event.relative.y * SENSIBILITE, -1.5, 1.5)
+		rotate_object_local(Vector3.UP, -event.relative.x * SENSIBILITE * Preferences.valeurs.souris)
+		_camera.rotation.x = clampf(_camera.rotation.x - event.relative.y * SENSIBILITE * Preferences.valeurs.souris, -1.5, 1.5)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -75,11 +80,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if objet_tenu:
 				poser()
 			jeu.rentrer()
-		elif event.physical_keycode == KEY_F4:
-			if objet_tenu:
-				poser()
-			en_vol = not en_vol
-			velocity = Vector3.ZERO
+		elif event.physical_keycode == KEY_F4 and ModeDev.actif:
+			voler(not en_vol)
+		elif event.physical_keycode in [KEY_PAGEUP, KEY_PAGEDOWN] and en_vol:
+			regler_vol(vol_facteur * (1.5 if event.physical_keycode == KEY_PAGEUP else 1.0 / 1.5))
 		elif event.physical_keycode == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -91,12 +95,32 @@ func cliquer() -> void:
 		_attraper()
 
 
+func voler(oui: bool) -> void:
+	if objet_tenu:
+		poser()
+	en_vol = oui
+	velocity = Vector3.ZERO
+
+
+func regler_vol(facteur: float) -> void:
+	vol_facteur = clampf(facteur, VOL_FACTEUR.x, VOL_FACTEUR.y)
+
+
 func oeil() -> Transform3D:
 	return _camera.global_transform
 
 
 func regarder_droit() -> void:
 	_camera.rotation.x = -0.05
+
+
+## De combien le regard monte ou descend.
+func hausse_rad() -> float:
+	return _camera.rotation.x
+
+
+func hausser(angle_rad: float) -> void:
+	_camera.rotation.x = clampf(angle_rad, -1.5, 1.5)
 
 
 ## Vers où il regarde, 0 au nord, dans le repère donné.
@@ -163,7 +187,7 @@ func _rebondir(avant: Vector3, saute: bool) -> void:
 ## Plus on est haut, plus on va vite : le tour de la planète prend une minute ou deux.
 func _voler(sens: Vector3, delta: float) -> void:
 	var hauteur_m: float = planete.altitude_m(global_position) - maxf(0.0, planete.altitude_sol_m(global_position))
-	var vitesse_m_s := clampf(hauteur_m, VOL_MIN_M_S, VOL_MAX_M_S)
+	var vitesse_m_s := clampf(hauteur_m, VOL_MIN_M_S, VOL_MAX_M_S) * vol_facteur
 	if Input.is_physical_key_pressed(KEY_SHIFT):
 		vitesse_m_s *= VOL_MAJ
 	var montee := float(Input.is_physical_key_pressed(KEY_SPACE)) - float(Input.is_physical_key_pressed(KEY_CTRL))

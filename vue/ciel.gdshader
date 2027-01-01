@@ -40,6 +40,7 @@ void sky() {
 		// Côté soleil plus clair : on compare à un point un peu plus près de lui.
 		float devant = smoothstep(seuil, seuil + 0.28, nuage(p + vers_soleil.xz * 0.35));
 		vec3 blanc = mix(vec3(1.0), vec3(0.62, 0.70, 0.80), 0.75 * dense * devant);
+		blanc *= smoothstep(-0.2, 0.15, vers_soleil.y) * 0.95 + 0.05; // la nuit, rien ne les éclaire
 		blanc += lumiere * 0.25 * pow(soleil, 8.0) * (1.0 - dense);
 		ciel = mix(ciel, blanc, dense * smoothstep(0.01, 0.16, d.y));
 		// Le disque reste visible à travers les trous.
