@@ -155,17 +155,31 @@ func _matiere(nom: String, mesh: Mesh, origine: BaseMaterial3D) -> ShaderMateria
 	mat.set_shader_parameter("hauteur_m", mesh.get_aabb().end.y if mesh else 1.0)
 	var roche := nom in Semis.A_TEINDRE or nom.begins_with("bloc_")
 	mat.set_shader_parameter("grain", 0.35 if nom.begins_with("forge_") else 0.8 if roche or nom in ["grotte", "mine_entree"] else 0.9)
-	mat.set_shader_parameter("plante", not roche and not nom.begins_with("forge_") and not SANS_FEUILLES.any(nom.begins_with))
-	mat.set_shader_parameter("rondin", nom == "rondin")
+	mat.set_shader_parameter("plante", not nom.begins_with("forge_") and not roche and not SANS_FEUILLES.any(nom.begins_with))
+	mat.set_shader_parameter("rondin", nom.begins_with("rondin"))
 	mat.set_shader_parameter("cadre", nom == "mine_entree")
 	mat.set_shader_parameter("lueur", LUEURS.get(nom, 0.0))
 	mat.set_shader_parameter("translucide", TRANSLUCIDES.get(nom, 0.0))
 	mat.set_shader_parameter("abri", nom == "grotte")
-	if origine and origine.albedo_texture:
-		mat.set_shader_parameter("image", origine.albedo_texture)
+	var image: Texture2D = origine.albedo_texture if origine else null
+	if nom.begins_with("rondin "):
+		image = _ecorce(nom.trim_prefix("rondin "))
+	if image:
+		mat.set_shader_parameter("image", image)
 		mat.set_shader_parameter("a_image", true)
 	_matieres[cle] = mat
 	return mat
+
+
+## L'image du tronc d'un arbre, pour que son bois coupé garde la même écorce. Rien s'il est peint par sommets.
+func _ecorce(arbre: String) -> Texture2D:
+	var mesh := Modeles.mesh(arbre)
+	_peindre(arbre, mesh)
+	for s in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(s) as ShaderMaterial
+		if not mat.get_shader_parameter("feuilles") and mat.get_shader_parameter("a_image"):
+			return mat.get_shader_parameter("image")
+	return null
 
 
 ## Le même shader, vu des deux côtés et découpé : ces deux choses ne se règlent pas par un paramètre.

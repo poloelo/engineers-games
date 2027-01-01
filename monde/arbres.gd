@@ -13,6 +13,8 @@ const PAS_M := 0.3
 const COTES := 40
 
 const ECORCE := Color(0.40, 0.29, 0.21)
+const ECORCE_TOUR := 2.0  # combien de fois l'image de l'écorce fait le tour
+const ECORCE_M := 0.54  # et combien de fois par mètre de haut
 
 static var _especes := {}
 
@@ -48,11 +50,13 @@ static func couronne(nom: String, taille: float) -> Vector4:
 static func _separer(mesh: Mesh) -> Dictionary:
 	var points := PackedVector3Array()
 	var indices := PackedInt32Array()
-	var debuts: Array[Vector2i] = []  # par matière du modèle : son premier point, son premier indice
+	var surfaces := []  # une matière chacune : l'écorce, les feuilles
+	var debuts := PackedInt32Array()
 	for s in mesh.get_surface_count():
 		var t := mesh.surface_get_arrays(s)
-		debuts.append(Vector2i(points.size(), indices.size()))
 		var base := points.size()
+		surfaces.append(t)
+		debuts.append(base)
 		points.append_array(t[Mesh.ARRAY_VERTEX])
 		for i: int in t[Mesh.ARRAY_INDEX]:
 			indices.append(base + i)
@@ -117,25 +121,25 @@ static func _separer(mesh: Mesh) -> Dictionary:
 	var haut: float = profil[-1].x
 	# La couronne : les feuilles, et ce qui reste du bois au-dessus ou loin du tronc.
 	var mesure: Tronc = Tronc.new(profil, [], axe)
+	var gardes := []
+	for s in surfaces.size():
+		gardes.append(PackedInt32Array())
 	var boules := AABB(Vector3(coeur.x, haut + 1.0, coeur.y), Vector3.ZERO)
-	var dessin := ArrayMesh.new()
-	for s in debuts.size():
-		var gardes := PackedInt32Array()
-		var fin: int = debuts[s + 1].y if s + 1 < debuts.size() else indices.size()
-		for i in range(debuts[s].y, fin, 3):
-			var m := (points[indices[i]] + points[indices[i + 1]] + points[indices[i + 2]]) / 3.0
-			if tete.call(indices[i]) != bois:
-				boules = boules.expand(m)
-			elif m.y < haut - 0.05 and Vector2(m.x, m.z).distance_to(mesure.axe_en(m.y)) < 1.5 * mesure.rayon_m(m.y) + 0.05:
-				continue
-			for k in 3:
-				gardes.append(indices[i + k] - debuts[s].x)
-		if gardes.is_empty():
+	for i in range(0, indices.size(), 3):
+		var m := (points[indices[i]] + points[indices[i + 1]] + points[indices[i + 2]]) / 3.0
+		if tete.call(indices[i]) != bois:
+			boules = boules.expand(m)
+		elif m.y < haut - 0.05 and Vector2(m.x, m.z).distance_to(mesure.axe_en(m.y)) < 1.5 * mesure.rayon_m(m.y) + 0.05:
 			continue
-		# La matière garde tout ce qu'elle a : couleurs peintes, ou image et ses coordonnées.
-		var t := mesh.surface_get_arrays(s)
-		t[Mesh.ARRAY_INDEX] = gardes
-		dessin.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
+		var s := debuts.bsearch(indices[i], false) - 1
+		for k in 3:
+			gardes[s].append(indices[i + k] - debuts[s])
+	var dessin := ArrayMesh.new()
+	for s in surfaces.size():
+		if gardes[s].is_empty():
+			continue
+		surfaces[s][Mesh.ARRAY_INDEX] = gardes[s]
+		dessin.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[s])
 		dessin.surface_set_material(dessin.get_surface_count() - 1, mesh.surface_get_material(s))
 	var r3 := 0.5 * boules.size
 	return {"profil": profil, "axe": axe, "couronne": dessin, "centre": boules.get_center(), "rayon_m": (r3.x + r3.y + r3.z) / 3.0,
@@ -203,7 +207,7 @@ static func dessiner(t: Tronc, pli_y := 0.0, pli := Vector2.ZERO) -> ArrayMesh:
 		if avant:
 			for k in COTES:
 				var l := (k + 1) % COTES
-				_carre(outil, [avant[k], avant[l], anneau[l], anneau[k]], [avant_creux[k], avant_creux[l], creux[l], creux[k]], r, axe)
+				_carre(outil, [avant[k], avant[l], anneau[l], anneau[k]], [avant_creux[k], avant_creux[l], creux[l], creux[k]], r, axe, k)
 		else:
 			_bout(outil, anneau, false)
 		avant = anneau
@@ -228,7 +232,8 @@ static func _coins(plans: Array[Vector3], r: float) -> PackedVector2Array:
 
 ## UV.x : profondeur de l'entaille, en mètres. L'affichage peint le bois clair dès qu'elle dépasse l'écorce :
 ## le bord est net, même entre deux sommets. UV.y : distance au cœur, 1 à l'écorce.
-static func _carre(o: SurfaceTool, p: Array, creux: Array, r: float, axe: Vector2) -> void:
+## UV2 : la place dans l'image de l'écorce, comme sur l'arbre entier.
+static func _carre(o: SurfaceTool, p: Array, creux: Array, r: float, axe: Vector2, k: int) -> void:
 	var taille: bool = creux.max() > 0.004
 	for i: int in [0, 1, 2, 0, 2, 3]:
 		var q: Vector3 = p[i]
@@ -236,6 +241,7 @@ static func _carre(o: SurfaceTool, p: Array, creux: Array, r: float, axe: Vector
 		var ride := fposmod(sin(atan2(q.z - axe.y, q.x - axe.x) * 9.0 + q.y * 1.3) * 3.7, 1.0)
 		o.set_color(Color(ECORCE * (0.85 + 0.25 * ride), 1.0))
 		o.set_uv(Vector2(creux[i], Vector2(q.x, q.z).distance_to(axe) / r))
+		o.set_uv2(Vector2(ECORCE_TOUR * (k + (1 if i == 1 or i == 2 else 0)) / COTES, 0.85 - ECORCE_M * q.y))
 		o.add_vertex(q)
 
 
@@ -256,4 +262,5 @@ static func _bout(o: SurfaceTool, anneau: PackedVector3Array, haut: bool) -> voi
 			for p: Vector3 in pts:
 				o.set_color(ECORCE)
 				o.set_uv(Vector2(1.0, p.distance_to(c) / maxf(0.01, a.distance_to(c))))
+				o.set_uv2(Vector2.ZERO)
 				o.add_vertex(p)
