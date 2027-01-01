@@ -10,7 +10,7 @@ const DOSSIER := "res://monde/modeles/"
 const TRONCS := {
 	"prairie_arbre_a": 0.32, "prairie_arbre_b": 0.24, "foret_arbre_a": 0.5, "foret_arbre_b": 0.45,
 	"plage_palmier": 0.26, "feu_arbre_mort": 0.28, "desert_plante": 0.5, "ciel_ballon": 0.35,
-	"prairie_buisson": -1.0, "foret_fougere": -1.0, "grotte_cristal": 0.5,
+	"prairie_buisson": -1.0, "foret_fougere": -1.0, "prairie_arbre_c": 0.3, "prairie_fleurs": -1.0, "champi_petit": -1.0, "marais_roseau": -1.0, "grotte_cristal": 0.5,
 }
 
 static var _meshes := {}

@@ -29,8 +29,10 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 
 « Nouvelle partie » ouvre les réglages du monde : une graine (un nombre ou un mot) et cinq curseurs, relief, densité, taille des biomes, étrangeté, danger. La même graine avec les mêmes curseurs redonne le même monde.
 
-- Six milieux : prairie, forêt géante, désert rouge à canyons, jardins suspendus, champs de lave, glaciers. Un échantillon est sur l'île de départ, les grandes étendues sont sur les terres voisines et le reste de la planète.
+- Onze milieux : prairie, forêt géante, désert rouge à canyons, jardins suspendus, champs de lave, glaciers, forêt de champignons, désert de sel, sources chaudes en terrasses, marais, corail sec. Ils s'emboîtent : les sources entourent la lave, le sel est au creux du désert. Des chaînes de collines et de falaises enferment des plaines. Un échantillon est sur l'île de départ, les grandes étendues sont sur les terres voisines et le reste de la planète.
 - Trois étages : des grottes à filon de cuivre dans les parois, le sol, et des jardins portés par des plantes-ballons, reliés aux tours par des ponts.
+- Les rivières suivent la pente jusqu'à la mer. Elles se passent à gué, et le seau s'y remplit.
+- Espace : sauter. Le chapeau d'un champignon fait rebondir, un peu moins haut à chaque fois.
 - Les tours rocheuses se montent par une rampe qui tourne autour. Les tests vérifient sur quatre mondes que sommets, tours, grottes et cœurs des milieux se rejoignent à pied.
 - Les modèles de `monde/modeles/` et les textures de `vue/textures/` sont provisoires, faits par `outils/modeles.py`. Un fichier du même nom les remplace.
 - Les parties d'avant ne se rouvrent pas : le monde a changé. Leur fichier `partie.json` n'est pas effacé.
@@ -78,10 +80,11 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 ## Défauts connus
 
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
-- Pas de rivières : l'eau n'existe qu'au niveau de la mer, et dans le lac de la forêt.
 - Seuls les deux arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
 - On ne voit pas encore de mains sur le manche, et le feuillage disparaît d'un coup quand les branches cassent.
 - Un rondin ne se fend pas dans la longueur, et on ne taille rien.
+- Les rivières n'entraînent ni le joueur ni les objets : leur courant ne se voit qu'à la surface. Créer un monde prend environ cinq secondes.
+- Dans de rares mondes, la rampe d'une tour est trop étroite pour monter (une tour sur douze mondes essayés).
 - La fluidité sur une vraie carte graphique n'a pas été mesurée (1 à 2,5 millions de triangles, 600 à 1000 appels de dessin par image).
 - Allumée, la machine d'exemple met 3 min 20 à monter en pression (50 s avec T), et rien ne dit d'attendre.
 - La marche jusqu'à la plage est longue et vide, environ 7 minutes en courant.

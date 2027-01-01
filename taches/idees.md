@@ -8,10 +8,10 @@ Hors de la tâche en cours. À trier avec Paul.
 - Couvercle brûlant : il chauffe, et la vapeur se condense dessus.
 - Lave qui brûle et qui chauffe une chaudière, froid qui fige l'eau : la sim sait déjà chauffer un récipient.
 - Escalade, comme autre façon de monter que les rampes.
-- Rivières en altitude, et vallées creusées par l'eau.
-- Éboulis au pied des falaises.
 - Couper les arbres des autres milieux : troncs plus gros, bois plus dur ou creux.
 - Fendre un rondin dans la longueur, avec des coins.
 - Assembler son outil : une tête et un manche, qui s'usent et se réparent.
 - Levier, coins et corde, pour bouger ce que deux bras ne soulèvent pas.
 - Un arbre qui tombe sur le joueur lui fait mal.
+- Une roue à eau dans une rivière, et un courant qui pousse les bateaux.
+- Des geysers dans les sources chaudes, poussés par une vraie pression.

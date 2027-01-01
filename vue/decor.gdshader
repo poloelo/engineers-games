@@ -71,13 +71,13 @@ void fragment() {
 	}
 	if (cadre && COLOR.r - COLOR.b < 0.05) {
 		int milieu = int(v_milieu + 0.5);
-		vec3 teintes[6] = {ecran(0.50, 0.56, 0.49), ecran(0.84, 0.47, 0.32), ecran(0.82, 0.77, 0.72), ecran(0.27, 0.25, 0.29), ecran(0.60, 0.70, 0.78), ecran(0.76, 0.71, 0.60)};
-		couleur *= teintes[clamp(milieu, 0, 5)];
+		vec3 teintes[11] = {ecran(0.50, 0.56, 0.49), ecran(0.84, 0.47, 0.32), ecran(0.82, 0.77, 0.72), ecran(0.27, 0.25, 0.29), ecran(0.60, 0.70, 0.78),
+				ecran(0.48, 0.44, 0.55), ecran(0.93, 0.82, 0.82), ecran(0.93, 0.78, 0.58), ecran(0.45, 0.42, 0.34), ecran(0.92, 0.72, 0.62), ecran(0.76, 0.71, 0.60)};
+		couleur *= teintes[clamp(milieu, 0, 10)];
 	}
 	if (v_mousse > 0.0) {
 		float h = v_ou.z + 30.0;
-		vec4 m = vec4(float(abs(v_milieu - 0.0) < 0.1), 0.0, float(abs(v_milieu - 2.0) < 0.1), 0.0);
-		vec3 dessus = teinte_sol(m, float(abs(v_milieu - 4.0) < 0.1), max(h, 12.0), v_plan);
+		vec3 dessus = teinte_milieu(int(v_milieu + 0.5), max(h, 12.0), v_plan);
 		float pose = smoothstep(0.62, 0.74, n.z + 0.25 * (textureLod(bruit, v_plan / 5.0, 0.0).r - 0.5));
 		couleur = mix(couleur, dessus, pose * v_mousse);
 	}

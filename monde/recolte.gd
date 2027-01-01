@@ -139,7 +139,7 @@ func _premiers() -> void:
 			var ou := Vector2.from_angle(h.randf_range(0.0, TAU)) * h.randf_range(13.0, 48.0)
 			var pris_ici := jeu.arbres.any(func(a: Dictionary) -> bool: return Vector2(a.est, a.nord).distance_to(ou) < 3.0)
 			if jeu._libre(ou) and not pris_ici:
-				poser_bloc(ou.x, ou.y, i % 3 == 0, h.randi())
+				poser_bloc(ou.x, ou.y, "cuivre" if i % 3 == 0 else "pierre", h.randi())
 				break
 
 
@@ -174,8 +174,8 @@ func _prendre_outil(nom: String) -> void:
 	choisir(nom)
 
 
-func poser_bloc(est: float, nord: float, filon := false, tirage := 0) -> RigidBody3D:
-	var k := Blocs.PIERRES + tirage % Blocs.FILONS if filon else tirage % Blocs.PIERRES
+func poser_bloc(est: float, nord: float, matiere := "pierre", tirage := 0) -> RigidBody3D:
+	var k := Blocs.PIERRES + tirage % Blocs.FILONS if matiere == "cuivre" else tirage % Blocs.PIERRES
 	var b := Bloc.creer(Blocs.neuf(k), k, true, TEINTE)
 	_ajouter(b, jeu.repere(est, nord, jeu.sol_m(est, nord), fposmod(tirage * 0.7, TAU)))
 	return b

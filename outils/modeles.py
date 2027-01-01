@@ -528,7 +528,390 @@ def buisson():
     return maille(g, feuillage(g, b, 0.08), 900, vert((0.15, 0.30, 0.19), (0.50, 0.62, 0.29), 0, 1.5))
 
 
+# --- Champignons géants ---
+
+def chapeau(g, y0, r, epais, creux=0.35, bord=0.12, cotes=0):
+    """Un chapeau bombé dessus, creux dessous. Son bord est à y0."""
+    d2 = np.hypot(g.x, g.z)
+    a = np.arctan2(g.z, g.x)
+    r = r * (1 + 0.05 * np.sin(3 * a + 1) + 0.03 * np.sin(5 * a) + cotes * np.abs(np.sin(8 * a)))
+    t = np.clip(d2 / r, 0, 1.3)
+    dessus = y0 + epais * np.sqrt(np.clip(1 - t ** 2, 0, 1))
+    dessous = y0 - bord * r + creux * epais * (1 - t ** 2)
+    return np.maximum(np.maximum(g.y - dessus, dessous - g.y) * 0.8, d2 - r)
+
+
+def peau_champi(haut, sombre, clair, pied, y0, taches=0.0, graine=1):
+    h = np.random.default_rng(graine)
+    c = h.normal(size=(40, 3))
+    c[:, 1] = np.abs(c[:, 1]) + 0.3
+    c /= np.linalg.norm(c, axis=1)[:, None]
+
+    def teinte(p, n):
+        r = np.hypot(p[:, 0:1], p[:, 2:3])
+        tete = np.clip((p[:, 1:2] - y0) * 3 + 0.5, 0, 1) * np.clip(1.5 * n[:, 1:2] + 1.0, 0, 1)
+        k = np.clip((p[:, 1:2] - y0) / max(haut - y0, 0.1), 0, 1)
+        peau = np.array(sombre) * (1 - k) + np.array(clair) * k
+        if taches:
+            q = p - [0, y0 - 0.2 * haut, 0]
+            q /= np.linalg.norm(q, axis=1)[:, None]
+            m = (q @ c.T).max(1)[:, None]
+            peau = np.where(m > 1 - 0.006 * taches, np.array([0.97, 0.91, 0.80]), peau)
+        # Les lamelles, dessous : des rayons clairs et sombres.
+        lame = 0.82 + 0.18 * np.sin(46 * np.arctan2(p[:, 2:3], p[:, 0:1]))
+        dessous = np.array(pied) * np.where(n[:, 1:2] < -0.35, lame, 0.9 + 0.1 * np.sin(p[:, 1:2] * 2))
+        return dessous * (1 - tete) + peau * tete
+    return teinte
+
+
+def champi_a():
+    """Un parasol de 17 m. Le dessus est assez large pour y construire."""
+    g = Grille((-9, -1, -9), (9, 18, 9), 130, 101)
+    d = chapeau(g, 13.2, 8.2, 3.6)
+    q = np.hypot(g.x - 0.7 * np.sin(g.y * 0.2), g.z)
+    d = union(d, np.maximum(q - np.interp(g.y, [-1, 0, 2, 9, 13, 15], [2.3, 1.9, 1.25, 0.95, 1.5, 2.2]), g.y - 15), 0.8)
+    d = union(d, np.maximum(np.abs(q - 1.75) - 0.22, np.abs(g.y - 9.4 + 0.3 * (q - 1.2)) - 0.35), 0.3)
+    return maille(g, d + 0.06 * g.bruit(1.4), 4200, peau_champi(16.8, (0.52, 0.16, 0.30), (0.90, 0.42, 0.36), (0.93, 0.85, 0.74), 13.0, 2.2, 3))
+
+
+def champi_b():
+    """Trois plateaux étagés sur un pied tordu : un escalier de géant."""
+    g = Grille((-7, -1, -7), (7, 15, 7), 130, 102)
+    d = np.hypot(g.x, g.z) - np.interp(g.y, [-1, 0, 3, 12, 13], [2.0, 1.6, 1.0, 0.7, 0.3])
+    d = np.maximum(d, g.y - 12.8)
+    for y, r, x, z in [(3.0, 3.2, 2.0, 0.6), (6.4, 3.6, -1.8, 1.4), (9.6, 3.0, 0.9, -1.9), (12.3, 2.6, 0, 0)]:
+        q = np.hypot(g.x - x, g.z - z)
+        plat = np.maximum(np.abs(g.y - y - 0.10 * q) - 0.50 * np.clip(1.25 - q / r, 0.25, 1), q - r)
+        d = union(d, plat, 0.5)
+    c = peau_champi(14, (0.16, 0.42, 0.52), (0.40, 0.78, 0.72), (0.86, 0.87, 0.78), 0.0)
+
+    def teinte(p, n):
+        h = np.clip(n[:, 1:2] * 2 - 0.4, 0, 1)
+        return np.array([0.88, 0.86, 0.76]) * (1 - h) * (0.8 + 0.2 * np.sin(40 * np.arctan2(p[:, 2:3], p[:, 0:1]))) + np.array([0.20, 0.55, 0.60]) * h * (0.8 + 0.03 * p[:, 1:2])
+    return maille(g, d + 0.05 * g.bruit(1.2), 3600, teinte)
+
+
+def champi_bas():
+    """Un coussin de 5 m de large et 1,2 m de haut : on monte dessus, et il renvoie."""
+    g = Grille((-3, -0.5, -3), (3, 1.6, 3), 100, 105)
+    q = np.hypot(g.x, g.z) * (1 + 0.05 * np.sin(4 * np.arctan2(g.z, g.x)))
+    d = (q - np.interp(g.y, [-0.5, 0, 0.3, 0.7, 1.0, 1.2], [1.6, 2.1, 2.55, 2.35, 1.5, 0])) * 0.6
+    return maille(g, d, 1500, peau_champi(1.2, (0.80, 0.40, 0.22), (0.97, 0.74, 0.38), (0.93, 0.85, 0.74), 0.2, 3, 8))
+
+
+def champi_petit():
+    """Une famille au ras du sol, qui luit."""
+    g = Grille((-1.3, -0.2, -1.3), (1.3, 1.8, 1.3), 110, 103)
+    d = np.full(g.x.shape, 9.0, np.float32)
+    for x, z, h, r in [(0, 0, 1.5, 0.42), (0.6, 0.25, 1.0, 0.30), (-0.45, 0.5, 0.8, 0.28), (-0.5, -0.45, 1.15, 0.30), (0.35, -0.6, 0.6, 0.24), (0.9, -0.3, 0.45, 0.17)]:
+        q = np.hypot(g.x - x, g.z - z)
+        d = union(d, np.maximum(q - 0.07, np.abs(g.y - h / 2 + 0.1) - h / 2), 0.03)
+        d = union(d, np.maximum(np.maximum(g.y - (h - 0.1 + 0.8 * r * np.sqrt(np.clip(1 - (q / r) ** 2, 0, 1))), (h - 0.16) - g.y + 0.3 * (r - q)) * 0.7, q - r), 0.03)
+    return maille(g, d, 1100, lambda p, n: np.where(n[:, 1:2] > 0.1, np.array([0.45, 0.95, 0.80]), np.array([0.80, 0.98, 0.72])) * (0.55 + 0.35 * np.clip(p[:, 1:2], 0, 1.3)))
+
+
+def champi_voile():
+    """Une morille haute, sous un filet en cloche."""
+    g = Grille((-4.2, -0.6, -4.2), (4.2, 12, 4.2), 140, 104)
+    q = np.hypot(g.x, g.z)
+    a = np.arctan2(g.z, g.x)
+    d = np.maximum(q - np.interp(g.y, [-0.6, 0, 6, 9], [1.0, 0.8, 0.5, 0.45]), g.y - 9.5)
+    tete = (q - np.interp(g.y, [8, 8.3, 9.2, 10.5, 11.5], [0.3, 1.5, 1.7, 1.1, 0])) * 0.7 + 0.16 * np.sin(9 * a + 2 * g.y) * np.sin(4.5 * g.y)
+    d = union(d, tete, 0.3)
+    bord = np.interp(g.y, [2.6, 3.2, 5, 7, 8.6], [3.8, 3.6, 2.9, 1.9, 0.9])
+    voile = np.maximum(np.abs(q - bord) * 0.75 - 0.10, np.maximum(2.7 - g.y, g.y - 8.7))
+    trous = np.sin(8 * a + 2.0 * g.y) * np.sin(8 * a - 2.0 * g.y)
+    d = union(d, np.maximum(voile, 0.22 * (trous - 0.25)), 0.05)
+    return maille(g, d, 5200, lambda p, n: np.where(p[:, 1:2] > 8.4, np.array([0.50, 0.30, 0.56]), np.array([0.97, 0.88, 0.62])) * (0.75 + 0.25 * np.clip(p[:, 1:2] / 9, 0, 1)))
+
+
+# --- Sel, sources, marais, corail ---
+
+def sel_cubes(t, nb, graine):
+    """Des cristaux de sel : des cubes qui poussent les uns dans les autres."""
+    h = np.random.default_rng(graine)
+    ms = []
+    for i in range(nb):
+        k = t * (0.5 if i == 0 else h.uniform(0.14, 0.34))
+        a = h.uniform(0, 2 * np.pi)
+        r = 0 if i == 0 else t * h.uniform(0.3, 0.62)
+        m = trimesh.creation.box((2 * k, 2 * k, 2 * k))
+        m.apply_transform(trimesh.transformations.euler_matrix(*(h.uniform(-0.5, 0.5, 3) * [1, 1, 1] + [0, a, 0])))
+        m.apply_translation((r * np.cos(a), k * 0.62, r * np.sin(a)))
+        m.unmerge_vertices()
+        v = h.uniform(0.9, 1.0)
+        ms.append(peindre(m, lambda p, n, v=v: np.array([0.97, 0.80, 0.80]) * v * (0.72 + 0.28 * np.clip(p[:, 1:2] / t, 0, 1)) + 0.10 * np.clip(n[:, 1:2], 0, 1)))
+    return assembler(*ms)
+
+
+def sel_pilier():
+    """Une cheminée de sel, en boules et en collerettes."""
+    g = Grille((-4, -0.8, -4), (4, 12, 4), 130, 112)
+    d = np.full(g.x.shape, 9.0, np.float32)
+    for x, z, h, r in [(0, 0, 11, 1.2), (1.7, 0.8, 6.5, 0.9), (-1.3, 1.5, 4.5, 0.8), (-0.6, -1.9, 7.5, 0.85)]:
+        q = np.hypot(g.x - x, g.z - z)
+        prof = r * (1 - 0.72 * np.clip(g.y / h, 0, 1)) * (1 + 0.28 * np.abs(np.sin(g.y * 2.1 + x))) + 0.5 * np.clip(1 - g.y, 0, 1)
+        d = union(d, np.maximum((q - prof) * 0.7, g.y - h), 0.25)
+    return maille(g, d + 0.06 * g.bruit(0.5), 3400, lambda p, n: np.array([0.98, 0.93, 0.92]) * (0.80 + 0.20 * np.abs(np.sin(p[:, 1:2] * 2.1))) * (0.8 + 0.2 * np.clip(p[:, 1:2] / 6, 0, 1)))
+
+
+def ocre(bas, haut):
+    def teinte(p, n):
+        k = 0.5 + 0.5 * np.sin(p[:, 1:2] * 3.1 + 1.5 * np.sin(np.arctan2(p[:, 2:3], p[:, 0:1]) * 2))
+        c = np.array([0.93, 0.62, 0.32]) * (1 - k) + np.array([0.97, 0.90, 0.76]) * k
+        return c * (0.78 + 0.22 * np.clip((p[:, 1:2] - bas) / (haut - bas), 0, 1))
+    return teinte
+
+
+def source_cone():
+    """Un cône de dépôt, creusé d'un puits : l'eau chaude a bâti ses propres vasques."""
+    g = Grille((-4.5, -0.8, -4.5), (4.5, 4.4, 4.5), 130, 121)
+    a = np.arctan2(g.z, g.x)
+    q = np.hypot(g.x, g.z) * (1 + 0.07 * np.sin(5 * a) + 0.05 * np.sin(8 * a + 1))
+    marche = np.floor(g.y / 0.55) * 0.55
+    f = (g.y - marche) / 0.55
+    prof = np.interp(marche + 0.55 * np.clip(3 * f - 2, 0, 1), [-1, 0, 1, 2.5, 3.6], [4.4, 3.9, 2.9, 1.7, 1.1])
+    d = np.maximum((q - prof) * 0.6, g.y - 3.7)
+    return maille(g, moins(d, np.maximum(q - 0.62, 1.6 - g.y), 0.2), 3400, ocre(0, 3.7))
+
+
+def source_tour():
+    """Une tour de tuf : des vasques accrochées les unes au-dessus des autres, avec leurs draperies."""
+    g = Grille((-6, -1, -6), (6, 17, 6), 140, 122)
+    d = np.hypot(g.x, g.z) - np.interp(g.y, [-1, 0, 8, 15, 16], [3.6, 3.1, 2.0, 1.2, 0.4])
+    for i in range(13):
+        b = i * 2.4
+        y = 1.0 + 1.12 * i
+        e = np.interp(y, [0, 15], [3.2, 1.2])
+        r = np.interp(y, [0, 15], [1.9, 0.9]) * (0.85 + 0.3 * (i % 3) / 2)
+        x, z = e * np.cos(b), e * np.sin(b)
+        q = np.hypot(g.x - x, g.z - z)
+        bol = np.maximum(q - r * np.clip(0.25 + 0.75 * np.sqrt(np.clip((g.y - y + 1.5) / 1.5, 0, 1)), 0, 1), np.maximum(y - 1.6 - g.y, g.y - y))
+        d = union(d, bol, 0.3)
+        d = moins(d, np.maximum(q - 0.78 * r, y - 0.35 - g.y), 0.08)
+    a = np.arctan2(g.z, g.x)
+    return maille(g, 0.75 * d + 0.06 * np.sin(18 * a) * np.clip(g.y, 0, 1), 6000, ocre(0, 15))
+
+
+def marais_arbre():
+    """Un arbre sur ses échasses : on passe dessous à pied, ou en barque."""
+    h = np.random.default_rng(131)
+    b = [((0, 4.2, 0), (0.4, 8.6, 0.2), 0.62, 0.38), ((0.4, 8.2, 0.2), (3.0, 11.0, 1.0), 0.3, 0.12), ((0.4, 8.0, 0.2), (-2.8, 11.2, -0.8), 0.3, 0.12), ((0.4, 8.2, 0.2), (0.3, 11.6, -2.6), 0.26, 0.1)]
+    for i in range(9):
+        a = 2.4 * i
+        r = h.uniform(2.3, 3.8)
+        m = (0.62 * r * np.cos(a), 3.3, 0.62 * r * np.sin(a))
+        b += [((0, 4.6, 0), m, 0.34, 0.24), (m, (r * np.cos(a), -1.6, r * np.sin(a)), 0.24, 0.15)]
+    g = Grille((-4.6, -1.8, -4.6), (4.6, 12, 4.6), 150, 132)
+    t = maille(g, tronc(g, b), 2600, lambda p, n: np.array([0.46, 0.38, 0.29]) * (0.6 + 0.5 * np.clip(p[:, 1:2] / 9, 0, 1)))
+    f = [((4.3 * np.cos(k * 1.05) * q, 11.2 + 0.8 * (1 - q), 4.3 * np.sin(k * 1.05) * q), 2.1) for k, q in zip(range(7), (1, 0.9, 1, 0.95, 1, 0.9, 0.1))]
+    g = Grille((-7.5, 9, -7.5), (7.5, 14, 7.5), 90, 133)
+    f = maille(g, feuillage(g, f, 0.35), 2200, vert((0.16, 0.24, 0.12), (0.52, 0.56, 0.24), 9.5, 13.6), False)
+    # Des mousses qui pendent des branches.
+    s, fa, c = [], [], []
+    for i in range(46):
+        a, r, l = h.uniform(0, 2 * np.pi), h.uniform(1.5, 6.0), h.uniform(1.8, 4.6)
+        x, z, e, k = r * np.cos(a), r * np.sin(a), 0.22, h.uniform(0, 3)
+        u = np.array([np.cos(k), 0, np.sin(k)]) * e
+        o = np.array([x, 10.8, z])
+        q = len(s)
+        s += [o - u, o + u, o - 0.7 * u - [0, 0.6 * l, 0], o + 0.7 * u - [0, 0.6 * l, 0], o - [0, l, 0]]
+        for f3 in ([0, 2, 1], [1, 2, 3], [2, 4, 3]):
+            fa += [[q + i3 for i3 in f3], [q + i3 for i3 in f3[::-1]]]
+        c += [(0.55, 0.60, 0.40)] * 2 + [(0.47, 0.54, 0.36)] * 2 + [(0.38, 0.47, 0.32)]
+    m = trimesh.Trimesh(np.array(s), np.array(fa), process=False)
+    return assembler(f, t, peindre(m, np.array(c)))
+
+
+def nenuphar():
+    """Une feuille flottante de 6 m au bord relevé, avec sa fleur. L'origine est au niveau de l'eau."""
+    g = Grille((-3.4, -0.5, -3.4), (3.4, 0.9, 3.4), 130, 134)
+    q = np.hypot(g.x, g.z)
+    a = np.arctan2(g.z, g.x)
+    y = 0.10 + 0.5 * np.clip(q - 2.65, 0, 1) ** 1.2 * 1.6
+    d = np.maximum(np.abs(g.y - y) - 0.07 - 0.05 * (np.abs(np.sin(9 * a)) < 0.12), q - 3.0)
+    d = np.maximum(d, 0.35 - np.abs(a) * q * 0.9)
+    f = maille(g, 0.8 * d, 1500, lambda p, n: np.where(n[:, 1:2] > 0, np.array([0.38, 0.56, 0.26]), np.array([0.62, 0.34, 0.36])) * (0.8 + 0.1 * np.hypot(p[:, 0:1], p[:, 2:3]) / 1.5), False)
+    return assembler(f, rubans(14, 0.75, 0.16, 1.1, 0.5, (0.96, 0.62, 0.72), (1.0, 0.92, 0.90), 135, (1.2, 0.15, 1.1), 2))
+
+
+def corail_eventail():
+    """Un éventail de branches dans un plan, de 7 m."""
+    h = np.random.default_rng(141)
+    b = []
+
+    def pousse(p, angle, long, r, n):
+        q = (p[0] + long * np.sin(angle), p[1] + long * np.cos(angle), p[2] + h.uniform(-0.12, 0.12))
+        b.append((p, q, r, 0.78 * r))
+        if n:
+            for s in (-1, 1):
+                pousse(q, angle + s * h.uniform(0.25, 0.52), long * h.uniform(0.72, 0.9), 0.74 * r, n - 1)
+    pousse((0, -0.4, 0), 0.0, 1.7, 0.34, 5)
+    g = Grille((-5.5, -0.5, -0.9), (5.5, 8.2, 0.9), 190, 142)
+    return maille(g, tronc(g, b), 5200, lambda p, n: np.array([0.78, 0.28, 0.36]) * (1 - np.clip(p[:, 1:2] / 7, 0, 1)) + np.array([0.99, 0.66, 0.54]) * np.clip(p[:, 1:2] / 7, 0, 1))
+
+
+def corail_cerveau():
+    g = Grille((-3.2, -0.8, -3.2), (3.2, 3.2, 3.2), 120, 143)
+    d = g.boule((0, 0, 0), (2.9, 2.6, 2.7))
+    k = g.bruit(0.55) + 0.5 * g.bruit(1.3)
+    pli = np.abs(k)
+    d = d + 0.16 * (1 - np.clip(pli / 0.16, 0, 1))
+    return maille(g, 0.8 * d, 5200, lambda p, n: np.array([0.96, 0.80, 0.58]) * (0.55 + 0.45 * np.clip((np.linalg.norm(p / [2.9, 2.6, 2.7], axis=1)[:, None] - 0.94) / 0.06, 0, 1)))
+
+
+def corail_tubes():
+    """Des orgues de tubes ouverts en haut, le plus haut à 6 m."""
+    h = np.random.default_rng(144)
+    g = Grille((-3, -0.5, -3), (3, 6.6, 3), 130, 145)
+    d = np.full(g.x.shape, 9.0, np.float32)
+    trous = np.full(g.x.shape, 9.0, np.float32)
+    for i in range(13):
+        r, a = 2.0 * np.sqrt(i / 13), 2.4 * i
+        x, z = r * np.cos(a), r * np.sin(a)
+        haut, k = 6.2 * (1 - 0.3 * r) * h.uniform(0.75, 1.0), h.uniform(0.30, 0.48)
+        d = union(d, np.maximum(g.tige((0.6 * x, -0.4, 0.6 * z), (1.15 * x, haut, 1.15 * z), 0.75 * k, k), g.y - haut), 0.10)
+        trous = np.minimum(trous, g.tige((1.0 * x, 0.55 * haut, 1.0 * z), (1.17 * x, haut + 0.3, 1.17 * z), 0.3 * k, 0.72 * k))
+    return maille(g, moins(d, trous, 0.05) + 0.02 * np.sin(g.y * 13), 4600, lambda p, n: np.array([0.50, 0.30, 0.62]) * (1 - np.clip(p[:, 1:2] / 5, 0, 1)) + np.array([0.96, 0.72, 0.80]) * np.clip(p[:, 1:2] / 5, 0, 1))
+
+
+def corail_cornes():
+    h = np.random.default_rng(146)
+    b = []
+    for i in range(8):
+        a = 2.4 * i
+        p = np.array([0.4 * np.cos(a), -0.3, 0.4 * np.sin(a)])
+        u = np.array([0.75 * np.cos(a), 1, 0.75 * np.sin(a)])
+        q = p + u * h.uniform(1.0, 1.6)
+        b.append((p, q, 0.24, 0.18))
+        for s in range(3):
+            v = u + h.normal(size=3) * [0.6, 0.15, 0.6]
+            e = q + v * h.uniform(0.7, 1.5)
+            b.append((q, e, 0.17, 0.11))
+            b.append((e, e + (v + h.normal(size=3) * 0.35) * 0.55, 0.11, 0.05))
+    g = Grille((-4, -0.4, -4), (4, 4.8, 4), 150, 147)
+    return maille(g, tronc(g, b), 4200, lambda p, n: np.array([0.93, 0.56, 0.34]) * (1 - np.clip(p[:, 1:2] / 4, 0, 1)) + np.array([1.0, 0.93, 0.80]) * np.clip(p[:, 1:2] / 4, 0, 1))
+
+
+# --- Grandes formes : ce qu'on voit de loin et qu'on a envie de traverser ---
+
+def anneau():
+    """Un anneau de pierre debout, de 46 m, à moitié enterré. Un avion passe dedans."""
+    g = Grille((-25, -4, -7), (25, 41, 7), 190, 151)
+    y = g.y - 17
+    a = np.arctan2(y, g.x)
+    q = np.hypot(g.x, y) * (1 + 0.03 * np.sin(3 * a + 1))
+    gros = 3.6 + 1.1 * np.sin(2 * a + 2.0) + 0.7 * g.bruit(9)
+    d = np.hypot(q - 18.0, g.z * 0.85 + 0.8 * np.sin(2 * a)) - gros
+    return aretes(maille(g, 0.8 * d + strates(g, 2.1, 0.30) + 0.3 * g.bruit(3), 8000, roche))
+
+
+def vague():
+    """Une vague de pierre de 46 m de long : d'un côté une rampe, de l'autre un mur qui se referme en rouleau."""
+    g = Grille((-13, -3, -24), (15, 17, 24), 170, 152)
+    x, y, z = g.x, g.y, g.z
+    k = np.clip(1 - (z / 23.5) ** 2, 0, 1) ** 0.5
+    k = k * (1 + 0.06 * np.sin(z * 0.3))
+    haut = 13.5 * k
+    dos = np.interp(x, [-13, -11, 3, 5.5], [0, 0, 1.0, 1.04]) * haut
+    corps = np.maximum((y - dos) * 0.72, x - 7.5)
+    tube = (np.sqrt(((x - 7.0) / 7.2) ** 2 + ((y - 0.44 * haut) / (0.46 * haut + 0.01)) ** 2) - 1) * 5.0
+    d = moins(corps, np.where(k > 0.05, tube, 9), 0.6)
+    d = np.maximum(d, np.abs(z) - 23.5 * np.sqrt(np.clip(1 - ((y) / 16) ** 2, 0.02, 1)))
+    return aretes(maille(g, d + strates(g, 1.3, 0.16) + 0.14 * g.bruit(4), 7000, roche))
+
+
+def pont_pierre():
+    """Un pont naturel de 74 m, dessus praticable en véhicule, avec deux arches inégales."""
+    g = Grille((-38, -9, -7), (38, 15, 7), 210, 153)
+    x, y, z = g.x, g.y, g.z
+    dessus = 11.5 * np.clip(1 - (np.abs(x) / 37.5) ** 2.2, 0, 1) - 0.6
+    d = np.maximum((y - dessus) * 0.85, np.abs(z + 1.2 * np.sin(x * 0.09)) - 4.3 - 0.5 * g.bruit(6) - 0.08 * np.clip(6 - y, 0, 9))
+    for c, r, h in ((-10.5, 13.0, 8.0), (14.5, 9.0, 6.3)):
+        d = moins(d, (np.sqrt(((x - c) / r) ** 2 + ((y + 1) / (h + 1)) ** 2) - 1) * 6, 1.0)
+    return aretes(maille(g, d + strates(g, 1.6, 0.20) * np.clip((dessus - y) / 2, 0, 1) + 0.15 * g.bruit(4), 8000, roche))
+
+
+def coquille():
+    """Une spirale fossile de 30 m, ouverte : on entre par sa bouche et on suit le couloir."""
+    g = Grille((-15, -2.5, -15), (17, 15, 15), 190, 154)
+    x, y, z = g.x, g.y, g.z
+    a = np.arctan2(z, x)
+    q = np.hypot(x, z) + 1e-3
+    d = np.full(x.shape, 99.0, np.float32)
+    creux = np.full(x.shape, 99.0, np.float32)
+    for tour in range(-1, 3):
+        t = a + 2 * np.pi * tour
+        ok = (t > -4.5) & (t < 2 * np.pi)
+        r = 10.5 * np.exp(0.155 * np.clip(t, -4.5, 2 * np.pi) - 0.55)
+        e = 0.42 * r
+        tuyau = np.hypot(q - r, (y - 0.45 * e) * 0.9) - e * (1 + 0.05 * np.cos(26 * a))
+        fin = np.where(ok, 0, 9)
+        d = np.minimum(d, tuyau + fin)
+        creux = np.minimum(creux, np.hypot(q - r, (y - 0.45 * e) * 0.9) - 0.80 * e + fin)
+    d = moins(d, np.maximum(creux, 0.1 - y), 0.1)
+    return maille(g, 0.8 * d, 9000, lambda p, n: np.stack([0.80 + 0.16 * np.sin(26 * np.arctan2(p[:, 2], p[:, 0]))] * 3, 1) * np.array([1.0, 0.93, 0.84]), False)
+
+
+def menhir():
+    g = Grille((-2.5, -1.2, -2.5), (2.5, 8, 2.5), 90, 155)
+    d = g.bloc((0, 3, 0), (1.3, 4.4, 0.85), 9, 0.10, 0.86)
+    return aretes(maille(g, d + strates(g, 1.1, 0.05) + 0.05 * g.bruit(0.8), 1300, roche))
+
+
+def tronc_creux():
+    """Un vieux tronc couché de 22 m, creux : un tunnel, ou un pont au-dessus d'un ruisseau."""
+    g = Grille((-12, -1.2, -4), (12, 5.6, 4), 170, 156)
+    a = np.arctan2(g.y - 1.9, g.z)
+    q = np.hypot(g.y - 1.9, g.z)
+    r = np.interp(g.x, [-12, 0, 11], [2.9, 2.4, 2.1]) + 0.10 * np.cos(9 * a) + 0.12 * g.bruit(2)
+    d = np.maximum(q - r, np.abs(g.x + 0.6 * np.sin(3 * a)) - 10.8 - 0.4 * g.bruit(0.9))
+    d = moins(d, q - r + 0.42)
+    for x, b in ((-5, 1.2), (3, 1.9), (6.5, 0.8)):
+        d = union(d, np.maximum(g.tige((x, 1.9 + 2.1 * np.sin(b), 2.1 * np.cos(b)), (x + 1, 1.9 + 3.4 * np.sin(b), 3.4 * np.cos(b)), 0.42, 0.25), 2.0 - q), 0.2)
+    mousse = lambda p, n: ECORCE * (0.75 + 0.2 * np.sin(9 * np.arctan2(p[:, 1:2] - 1.9, p[:, 2:3]))) * (1 - 0.85 * np.clip(2.5 * n[:, 1:2] - 1.2, 0, 1)) + np.array([0.33, 0.50, 0.24]) * 0.85 * np.clip(2.5 * n[:, 1:2] - 1.2, 0, 1)
+    return maille(g, d, 4200, mousse)
+
+
+def peuplier():
+    b = [((0.15 * np.cos(2 * i), 3.2 + 1.7 * i, 0.15 * np.sin(2 * i)), [1.15, 1.5, 1.6, 1.45, 1.15, 0.8][i]) for i in range(6)]
+    return arbre(13, b, [((0, -0.5, 0), (0, 9, 0), 0.34, 0.12)], (0.16, 0.31, 0.18), (0.58, 0.66, 0.30), 157, (2000, 400), 0.32)
+
+
+def fleurs():
+    """Une touffe de fleurs hautes, de trois couleurs."""
+    h = np.random.default_rng(158)
+    s, f, c = [], [], []
+    for i in range(15):
+        a, r = 2.4 * i, 0.75 * np.sqrt(i / 15)
+        o = np.array([r * np.cos(a), 0, r * np.sin(a)])
+        y = h.uniform(0.45, 0.95)
+        u = np.array([np.cos(3 * a), 0, np.sin(3 * a)]) * 0.018
+        q = len(s)
+        s += [o - u, o + u, o + [0.05, y, 0]]
+        f += [[q, q + 1, q + 2], [q + 2, q + 1, q]]
+        c += [(0.25, 0.42, 0.20)] * 3
+        t = o + [0.05, y, 0]
+        teinte = [(0.95, 0.80, 0.30), (0.86, 0.38, 0.42), (0.93, 0.90, 0.95)][i % 3]
+        for k in range(5):
+            b = 2 * np.pi * k / 5 + a
+            e = np.array([np.cos(b), 0.35, np.sin(b)]) * 0.15
+            v = np.array([-np.sin(b), 0, np.cos(b)]) * 0.065
+            q = len(s)
+            s += [t, t + 0.6 * e + v, t + e, t + 0.6 * e - v]
+            f += [[q, q + 1, q + 2], [q, q + 2, q + 3], [q + 2, q + 1, q], [q + 3, q + 2, q]]
+            c += [np.array(teinte) * 0.7] + [teinte] * 3
+    return peindre(trimesh.Trimesh(np.array(s), np.array(f), process=False), np.array(c))
+
+
 NOMS = {
+    "champi_a": champi_a, "champi_b": champi_b, "champi_petit": champi_petit, "champi_bas": champi_bas, "champi_voile": champi_voile,
+    "sel_cube": lambda: sel_cubes(2.4, 7, 111), "sel_pilier": sel_pilier, "source_cone": source_cone, "source_tour": source_tour,
+    "marais_arbre": marais_arbre, "marais_nenuphar": nenuphar,
+    "marais_roseau": lambda: rubans(16, 0.7, 0.05, 3.0, 0.9, (0.34, 0.40, 0.18), (0.76, 0.66, 0.36), 136, vers=2),
+    "corail_eventail": corail_eventail, "corail_cerveau": corail_cerveau, "corail_tubes": corail_tubes, "corail_cornes": corail_cornes,
+    "forme_anneau": anneau, "forme_vague": vague, "forme_pont": pont_pierre, "forme_coquille": coquille,
+    "prairie_menhir": menhir, "prairie_arbre_c": peuplier, "prairie_fleurs": fleurs, "foret_tronc": tronc_creux,
     "rocher_a": lambda: rocher(4.0, 11), "rocher_b": lambda: rocher(2.0, 14, (0.52, 0.36, 0.42), 2, 900), "rocher_c": dalles,
     "desert_arche": arche, "desert_bloc_a": lambda: bloc_desert(9, 2), "desert_bloc_b": lambda: bloc_desert(13, 7), "desert_bloc_c": lambda: bloc_desert(5, 9),
     "desert_champignon": champignon, "desert_aiguille": aiguille, "desert_plante": plante_desert,

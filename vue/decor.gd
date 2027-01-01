@@ -11,7 +11,12 @@ const VUE_PAR_M := 75.0  # une forme se voit jusqu'à tant de fois sa hauteur
 
 ## Ce que le vent fait bouger, et de combien en haut, en mètres.
 const SOUPLES := {"prairie_arbre_a": 0.10, "prairie_arbre_b": 0.10, "foret_arbre_a": 0.22, "foret_arbre_b": 0.16, "prairie_buisson": 0.05,
-		"foret_fougere": 0.10, "plage_palmier": 0.25, "ciel_ballon": 0.35, "foret_arbre_geant": 0.3}
+		"foret_fougere": 0.10, "plage_palmier": 0.25, "ciel_ballon": 0.35, "foret_arbre_geant": 0.3,
+		"prairie_arbre_c": 0.25, "prairie_fleurs": 0.10, "marais_roseau": 0.22, "marais_arbre": 0.12}
+## Ce qui vit mais n'est pas fait de feuilles : sa surface est lisse ou pierreuse.
+const SANS_FEUILLES := ["grotte", "mine_entree", "glace_serac", "ciel_ballon", "champi_", "sel_", "source_", "corail_", "forme_"]
+const LUEURS := {"grotte_cristal": 0.9, "champi_petit": 0.35}
+const TRANSLUCIDES := {"ciel_ballon": 0.45, "champi_a": 0.18, "champi_voile": 0.3, "corail_eventail": 0.2}
 const LUMIERES_MAX := 10
 const LOIN_M := 130.0  # au-delà, la version allégée si elle existe
 
@@ -77,7 +82,7 @@ func _montrer(c: Semis.Cellule) -> void:
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = multi
 		n.visibility_range_end = VUE_PAR_M * plus_grand * mesh.get_aabb().size.y + 90.0
-		if nom in ["foret_fougere", "grotte_cristal"]:
+		if nom in Semis.PETITS or nom == "grotte_cristal":
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		noeud.add_child(n)
 		var loin := Modeles.mesh_loin(nom)
@@ -145,11 +150,11 @@ func _matiere(nom: String, mesh: Mesh, origine: BaseMaterial3D) -> ShaderMateria
 	mat.set_shader_parameter("hauteur_m", mesh.get_aabb().end.y if mesh else 1.0)
 	var roche := nom in Semis.A_TEINDRE or nom.begins_with("bloc_")
 	mat.set_shader_parameter("grain", 0.8 if roche or nom in ["grotte", "mine_entree"] else 0.9)
-	mat.set_shader_parameter("plante", not roche and nom not in ["grotte", "mine_entree", "glace_serac", "ciel_ballon"])
+	mat.set_shader_parameter("plante", not roche and not SANS_FEUILLES.any(nom.begins_with))
 	mat.set_shader_parameter("rondin", nom == "rondin")
 	mat.set_shader_parameter("cadre", nom == "mine_entree")
-	mat.set_shader_parameter("lueur", 0.9 if nom == "grotte_cristal" else 0.0)
-	mat.set_shader_parameter("translucide", 0.45 if nom == "ciel_ballon" else 0.0)
+	mat.set_shader_parameter("lueur", LUEURS.get(nom, 0.0))
+	mat.set_shader_parameter("translucide", TRANSLUCIDES.get(nom, 0.0))
 	mat.set_shader_parameter("abri", nom == "grotte")
 	if origine and origine.albedo_texture:
 		mat.set_shader_parameter("image", origine.albedo_texture)
