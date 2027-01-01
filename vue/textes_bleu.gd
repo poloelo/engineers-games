@@ -186,6 +186,7 @@ const PIECES := {
 		"attaches": {
 			"entree": ["Un côté", "La vapeur peut venir d'ici."],
 			"sortie": ["L'autre côté", "Ou d'ici. Sans tuyau, elle part à l'air."],
+			"levier": ["Levier", "À relier à un régulateur à boules, qui le fermera tout seul."],
 		},
 	},
 	"sifflet": {
@@ -225,6 +226,109 @@ const PIECES := {
 		},
 		"attaches": {},
 	},
+	"embrayage": {
+		"nom": "Poulie à embrayage", "court": "Embrayage",
+		"quoi": "Une poulie que l'on peut détacher de son axe. Le moteur tourne déjà, et la charge ne démarre que quand tu serres. Un clic sur le levier suffit.",
+		"reglages": {
+			"rayon_m": ["Le rayon", "Tirer le bord, comme une poulie."],
+			"serrage": ["Le levier", "En haut, les disques sont serrés et tout passe. En bas, rien. Entre les deux, ils glissent et la charge démarre en douceur."],
+		},
+		"attaches": {
+			"gorge": ["Courroie", "À relier à une poulie."],
+		},
+	},
+	"frein": {
+		"nom": "Frein", "court": "Frein",
+		"quoi": "À poser sur un axe. Deux mâchoires serrent un disque et changent son élan en chaleur. Un clic sur le levier serre ou lâche.",
+		"reglages": {
+			"serrage": ["Le levier", "Le tirer vers le haut pour serrer. À moitié serré, il ralentit sans arrêter."],
+		},
+		"attaches": {},
+	},
+	"ressort": {
+		"nom": "Ressort à spirale", "court": "Ressort",
+		"quoi": "À poser sur un axe. Une lame d'acier enroulée garde l'effort qu'on lui donne, et le rend en se détendant. Il se remonte avec sa clé, ou en tournant l'axe à la main.",
+		"reglages": {
+			"raideur_nm_rad": ["La lame", "Tirer le bord de la spirale. Plus épaisse, elle pousse plus fort, et elle est plus dure à remonter."],
+			"remonte_tours": ["La clé", "Glisser à droite ou à gauche pour le remonter dans un sens ou dans l'autre. La barre jaune montre ce qu'il lui reste."],
+		},
+		"attaches": {},
+	},
+	"cliquet": {
+		"nom": "Roue à cliquet", "court": "Cliquet",
+		"quoi": "À poser sur un axe. Un doigt glisse sur les dents dans un sens et les bloque dans l'autre : l'axe ne peut plus revenir en arrière.",
+		"reglages": {
+			"sens": ["Le doigt", "Un clic le retourne, et change le sens permis."],
+		},
+		"attaches": {},
+	},
+	"balancier": {
+		"nom": "Balancier d'horloge", "court": "Balancier",
+		"quoi": "À poser sur un axe. À chaque passage, il laisse avancer la roue d'un petit cran, et la roue lui redonne un peu d'élan. L'axe tourne alors toujours à la même allure. Un clic le pousse.",
+		"reglages": {
+			"longueur_m": ["La longueur", "Tirer le disque du bas. Plus long, il bat plus lentement. Son poids n'y change rien."],
+		},
+		"attaches": {},
+	},
+	"regulateur": {
+		"nom": "Régulateur à boules", "court": "Régulateur",
+		"quoi": "À poser sur un axe. Quand il tourne trop vite, ses boules s'écartent et ferment un robinet. La machine garde sa vitesse, même quand la charge change.",
+		"reglages": {
+			"contrepoids_kg": ["Le contrepoids", "Tirer le côté du bloc. Plus lourd, les boules s'écartent plus tard et la machine tourne plus vite."],
+		},
+		"attaches": {
+			"bras": ["Bras", "À relier au levier d'un robinet, sur le tuyau de vapeur."],
+		},
+	},
+	"sirene": {
+		"nom": "Sirène", "court": "Sirène",
+		"quoi": "Un disque percé qui hache un jet de vapeur. Chaque trou qui passe fait un souffle, et à grande vitesse les souffles font une note. Plus l'axe accélère, plus elle monte.",
+		"reglages": {
+			"trous": ["Les trous", "Tirer le bord du disque. Deux fois plus de trous, et la note monte d'une octave."],
+		},
+		"attaches": {
+			"entree": ["Vapeur", "Le jet qui souffle sur les trous."],
+		},
+	},
+	"pile": {
+		"nom": "Pile", "court": "Pile",
+		"quoi": "Des disques de cuivre et de zinc empilés, avec du carton mouillé d'eau salée entre eux. Elle pousse le courant dans un fil. Il revient par le bâti de la machine, donc un seul fil suffit. Le zinc s'use.",
+		"reglages": {
+			"etages": ["Les étages", "Tirer le haut. Plus d'étages, elle pousse le courant plus fort."],
+		},
+		"attaches": {
+			"fil": ["Fil", "Vers une ampoule, un moteur ou un interrupteur. Plusieurs fils peuvent partir d'ici."],
+		},
+	},
+	"dynamo": {
+		"nom": "Moteur électrique", "court": "Moteur",
+		"quoi": "Une bobine entre deux aimants, à poser sur un axe. Donne-lui du courant, il tourne. Fais-le tourner, il donne du courant : c'est alors une dynamo.",
+		"reglages": {
+			"tours": ["Le fil", "Tirer le bord de la bobine. Plus de fil, il tourne moins vite et plus fort. En dynamo, il pousse le courant plus fort."],
+		},
+		"attaches": {
+			"fil": ["Fil", "Vers une pile, une ampoule ou un autre moteur."],
+		},
+	},
+	"ampoule": {
+		"nom": "Ampoule", "court": "Ampoule",
+		"quoi": "Un filament si fin que le courant le chauffe à blanc. Avec trop de courant, il fond. R la répare.",
+		"reglages": {},
+		"attaches": {
+			"fil": ["Fil", "Ce qui l'alimente : une pile ou une dynamo."],
+		},
+	},
+	"interrupteur": {
+		"nom": "Interrupteur", "court": "Interrupteur",
+		"quoi": "Une lame de cuivre qui ferme ou coupe un fil. Un clic suffit.",
+		"reglages": {
+			"ferme": ["La lame", "Baissée, le courant passe. Levée, il ne passe plus."],
+		},
+		"attaches": {
+			"gauche": ["Un côté", "Un fil."],
+			"droite": ["L'autre côté", "L'autre fil."],
+		},
+	},
 	"trou_chute": {
 		"nom": "Chute d'eau", "court": "Chute d'eau",
 		"quoi": "De l'eau qui tombe de haut, sans limite. De quoi faire tourner une roue à pales sans feu.",
@@ -255,6 +359,12 @@ const LIENS := {
 		"quoi": "Une bande tendue entre deux poulies. Si l'effort est trop grand, elle glisse et chauffe, et elle accroche encore moins. Elle devient alors orange.",
 		"reglages": {},
 	},
+	"fil": {
+		"nom": "Fil électrique",
+		"quoi": "Mène le courant. Tout ce que des fils relient reçoit la même tension. Les points verts montrent où va le courant.",
+		"reglages": {},
+	},
+	"bras": {"nom": "Tringle", "quoi": "Transmet le mouvement des boules au robinet.", "reglages": {}},
 	"pousse": {
 		"nom": "Bielle",
 		"quoi": "Une barre entre une tige et une manivelle. Sa longueur suit la distance entre les deux pièces. Trop courte, elle bloque tout et devient orange.",
@@ -275,6 +385,12 @@ const MODELES := {
 	"moteur": ["Machine à vapeur", "Piston, bielle, tiroir et volant. Plus forte, avec moins de charbon."],
 	"avec_marteau": ["Marteau-pilon", "La machine à vapeur soulève un marteau et le lâche."],
 	"avec_pompe": ["Vider un puits", "La machine à vapeur fait marcher une pompe."],
+	"horloge": ["Horloge", "Un ressort, un balancier d'un mètre. Sa roue fait un tour par minute."],
+	"marteau_a_ressort": ["Marteau à ressort", "Un ressort remonté, tenu par un frein. Lâche le levier."],
+	"pile_et_moteur": ["Grue électrique", "Une pile, un interrupteur et un moteur qui soulève un poids."],
+	"courant_au_loin": ["Courant au loin", "L'eau fait tourner une dynamo, et le courant lève un marteau plus loin."],
+	"sirene": ["Sirène", "La vapeur lance un disque percé. La note monte avec la vitesse."],
+	"machine_reglee": ["Machine réglée", "La machine à vapeur, avec des boules qui l'empêchent de s'emballer."],
 }
 
 ## Ce que dit sim/diagnostic.gd : ce qui manque, ou ce qui bloque.
@@ -292,6 +408,21 @@ const CONSTATS := {
 	"robinet_sortie": "un de ses côtés n'est relié à rien.",
 	"robinet_ferme": "il est fermé. Un clic l'ouvre.",
 	"poulie_gorge": "il lui manque une courroie vers une autre poulie.",
+	"embrayage_gorge": "il lui manque une courroie vers une poulie.",
+	"embrayage_ouvert": "il est desserré, rien ne passe. Un clic sur son levier le serre.",
+	"frein_serre": "il est serré. Un clic sur son levier le lâche.",
+	"ressort_detendu": "il est détendu. Glisse sa clé, ou tourne l'axe à la main.",
+	"balancier_arrete": "il ne bat plus. Un clic le pousse, et il faut quelque chose qui entraîne son axe.",
+	"regulateur_bras": "il ne ferme rien. Relie son bras au levier d'un robinet.",
+	"sirene_entree": "elle n'a pas de vapeur.",
+	"sirene_arretee": "son axe ne tourne pas, elle ne fait que souffler.",
+	"pile_fil": "aucun fil n'en part.",
+	"pile_vide": "son zinc est usé. R la refait à neuf.",
+	"dynamo_fil": "aucun fil n'y arrive. Relie-le à une pile, ou à une ampoule s'il sert de dynamo.",
+	"ampoule_fil": "aucun courant ne lui arrive. Relie-la à une pile ou à une dynamo.",
+	"interrupteur_gauche": "un de ses côtés n'a pas de fil.",
+	"interrupteur_droite": "un de ses côtés n'a pas de fil.",
+	"interrupteur_ouvert": "il est ouvert. Un clic le ferme.",
 	"manivelle_maneton": "rien n'est accroché à son bout.",
 	"excentrique_maneton": "il ne pousse aucun tiroir.",
 	"roue_sans_jet": "rien ne la pousse. Relie-la à une chute d'eau ou à une chaudière.",
@@ -317,9 +448,9 @@ const CALQUE_FINI := "Le modèle est complet."
 const RELIER := "Lâche sur un point allumé, ou n'importe où sur la pièce à relier."
 
 
-## Le texte d'un lien. Une bielle se relie dans les deux sens.
+## Le texte d'un lien. Une bielle ou une tringle se relie dans les deux sens.
 static func lien(nature: String) -> Dictionary:
-	return LIENS["pousse" if nature == "tourne" else nature]
+	return LIENS[{"tourne": "pousse", "levier": "bras"}.get(nature, nature)]
 
 
 static func attache(type: String, port: String) -> String:

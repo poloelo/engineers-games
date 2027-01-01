@@ -7,6 +7,7 @@ extends RefCounted
 const Plan := preload("res://sim/plan.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
+const Mouvement := preload("res://sim/mouvement.gd")
 const Chambre := preload("res://sim/chambre.gd")
 
 ## Écart d'angle entre tiroir et piston hors duquel la vapeur entre au mauvais moment.
@@ -16,6 +17,7 @@ const CALAGE_MAX_RAD := 2.5
 const PRESSION_UTILE_PA := 2.0e4
 const ARRET_RAD_S := 0.5
 const GLISSE_M_S := 0.3
+const DETENDU_RAD := 0.6
 
 ## Les attaches sans lesquelles une pièce ne sert à rien, dans l'ordre où on les cherche.
 const INDISPENSABLES := {
@@ -26,6 +28,13 @@ const INDISPENSABLES := {
 	"sifflet": ["entree"],
 	"robinet": ["entree", "sortie"],
 	"poulie": ["gorge"],
+	"embrayage": ["gorge"],
+	"regulateur": ["bras"],
+	"sirene": ["entree"],
+	"pile": ["fil"],
+	"dynamo": ["fil"],
+	"ampoule": ["fil"],
+	"interrupteur": ["gauche", "droite"],
 	"manivelle": ["maneton"],
 	"excentrique": ["maneton"],
 }
@@ -59,6 +68,30 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 					trouves.append(_constat(id, "roue_sans_jet", "jet"))
 			"lampe":
 				if m.lampes[id].grillee:
+					trouves.append(_constat(id, "lampe_grillee"))
+			"embrayage":
+				if piece.serrage < 0.02:
+					trouves.append(_constat(id, "embrayage_ouvert", "", false))
+			"frein":
+				if piece.serrage > 0.02 and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
+					trouves.append(_constat(id, "frein_serre", "", false))
+			"ressort":
+				if absf(m.ressorts[id].tordu_rad) < DETENDU_RAD and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
+					trouves.append(_constat(id, "ressort_detendu", "", false))
+			"balancier":
+				if Mouvement.amplitude_rad(m.balanciers[id], m.gravite_m_s2) < Mouvement.BALANCIER_MIN_RAD:
+					trouves.append(_constat(id, "balancier_arrete"))
+			"sirene":
+				if m._est_pris(id, "entree") and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
+					trouves.append(_constat(id, "sirene_arretee", "", false))
+			"pile":
+				if m.piles[id].reste_c <= 0.0:
+					trouves.append(_constat(id, "pile_vide"))
+			"interrupteur":
+				if piece.ferme < 0.5:
+					trouves.append(_constat(id, "interrupteur_ouvert", "", false))
+			"ampoule":
+				if m.ampoules[id].grillee:
 					trouves.append(_constat(id, "lampe_grillee"))
 			"engrenage":
 				if m.axes.est_bloque(m.axe_de[id]) and not _bielle_coincee(m, m.axe_de[id]):
@@ -129,6 +162,8 @@ static func a_lancer(plan: Plan, m: Mecanisme) -> Dictionary:
 		if not is_finite(ecart) or absf(ecart) < CALAGE_MIN_RAD or absf(ecart) > CALAGE_MAX_RAD:
 			continue
 		var axe: int = m.tiroirs[id].axe
+		if m.freins.values().any(func(f: Dictionary) -> bool: return f.axe == axe and f.couple_nm > 1.0):
+			continue  # il faut d'abord desserrer le frein
 		if m.axes.est_bloque(axe) or absf(m.axes.vitesse_rad_s[axe]) > ARRET_RAD_S or not _arrive_de_la_vapeur(plan, m, id):
 			continue
 		var roue := ""
