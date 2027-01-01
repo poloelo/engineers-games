@@ -8,11 +8,15 @@ const Outils := preload("res://vue/outils.gd")
 const Bruits := preload("res://vue/bruits.gd")
 const Formes := preload("res://monde/formes.gd")
 const Arbres := preload("res://monde/arbres.gd")
+const Personnage := preload("res://vue/personnage.gd")
 
 const COPEAU := Color(0.93, 0.76, 0.52)
 const POUSSIERE := Color(0.80, 0.77, 0.70)
 const VOIX := 14
 const SAC_S := 3.0
+const COUDE := Vector3(0.50, -0.80, -0.05)  # dans le repère de la caméra
+const POIGNET_M := 0.14
+const AVANT_BRAS := Vector3(0.0, -0.585, 0.811)  # dans le modèle du bras, de la main vers le coude, à plat sur le manche
 
 @export var recolte: Recolte
 @export var camera: Camera3D
@@ -20,6 +24,7 @@ const SAC_S := 3.0
 
 var _outils := {}
 var _bras := Node3D.new()
+var _main := Node3D.new()  # le gant et la manche du personnage, autour du manche de l'outil
 var _voix: Array[AudioStreamPlayer3D] = []
 var _suivante := 0
 var _pose := Transform3D()
@@ -34,6 +39,10 @@ var _reprise := 0.0
 
 func _ready() -> void:
 	camera.add_child(_bras)
+	camera.add_child(_main)
+	_main.hide()
+	recolte.jeu.aspect_change.connect(_ganter)
+	_ganter()
 	for nom: String in Recolte.OUTILS:
 		var m := Outils.creer(nom)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -61,6 +70,32 @@ func _ready() -> void:
 
 
 # --- L'outil en main ---
+
+func _ganter() -> void:
+	for n in _main.get_children():
+		n.queue_free()
+	_main.add_child(Personnage.bras(recolte.jeu.personnage))
+
+
+## Étire le long de l'avant-bras, sans bouger le poignet.
+static func _etirer(k: float) -> Transform3D:
+	var d := Vector3(0.10, -0.26, 0.36).normalized()
+	var b := Basis(Vector3.RIGHT + d * d.x * (k - 1.0), Vector3.UP + d * d.y * (k - 1.0), Vector3.BACK + d * d.z * (k - 1.0))
+	return Transform3D(b, -d * POIGNET_M * (k - 1.0))
+
+
+## La main serre le manche, l'avant-bras va vers le coude.
+func _serrer() -> void:
+	var manche := _bras.basis.y.normalized()
+	var coude := COUDE - _bras.position
+	coude = (coude - manche * coude.dot(manche)).normalized()
+	var modele := Basis(Vector3.RIGHT, AVANT_BRAS, Vector3.RIGHT.cross(AVANT_BRAS))
+	_main.transform = Transform3D(Basis(manche, coude, manche.cross(coude)) * modele.inverse(), _bras.position)
+	# Bras tendu, la manche continue jusqu'au coude : on l'allonge depuis le poignet, sinon on en verrait le bout.
+	var manche_veste: Node3D = _main.get_child(-1).find_child("veste_manche", true, false)
+	var longueur := clampf(_bras.position.distance_to(COUDE) / 0.30, 1.0, 4.0)
+	manche_veste.transform = _etirer(longueur)
+
 
 ## Où est la main, où va le manche, où regarde le tranchant. Dans le repère de la caméra.
 static func _poser(main: Vector3, manche: Vector3, tranchant: Vector3) -> Transform3D:
@@ -92,6 +127,7 @@ func _process(duree: float) -> void:
 	_habiller()
 	for nom: String in _outils:
 		_outils[nom].visible = nom == recolte.en_main and not recolte.mains_prises() and camera.current
+	_main.visible = recolte.en_main != "" and not recolte.mains_prises() and camera.current
 	if not recolte.en_main:
 		_pose = _repos().translated(Vector3(0.0, -0.4, 0.0))
 		return
@@ -118,6 +154,7 @@ func _process(duree: float) -> void:
 	# La marche balance un peu l'outil.
 	var pas := minf(1.0, recolte.jeu.joueur.velocity.length() / 4.0)
 	_bras.position += Vector3(0.010 * sin(Time.get_ticks_msec() * 0.0062), 0.008 * sin(Time.get_ticks_msec() * 0.0124), 0.0) * pas
+	_serrer()
 
 
 ## Les outils posés au départ : la hache dans un billot, la pioche plantée dans l'herbe.

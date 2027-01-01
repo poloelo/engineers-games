@@ -1,15 +1,17 @@
 extends "res://vue/plan.gd"
-## Ce que fait une pièce, montré : une petite machine marche au ralenti, dans la fiche.
+## Ce que fait une pièce, montré : une petite machine marche au ralenti dans le haut de la fiche.
 ## La pièce est en pleine lumière, le reste est estompé, des points suivent ce qui entre et ce qui sort.
 ## C'est une vraie simulation, comme celle du plan.
 
 const Exemples := preload("res://sim/exemples.gd")
 
 const RALENTI := 0.25  # un volant à 6 tours par seconde ne se lit pas
-const VITESSES := {"soupape": 1.0, "foyer": 0.5, "trou_charbon": 0.5, "trou_fumee": 0.5}  # là, rien ne tourne vite
+const VITESSES := {"soupape": 1.0, "foyer": 0.5, "trou_charbon": 0.5, "trou_fumee": 0.5, "robinet": 1.0, "sifflet": 1.0,
+		"balancier": 1.0, "horloge": 1.0, "ressort": 0.5, "cliquet": 0.5, "pile": 1.0, "ampoule": 1.0, "interrupteur": 1.0}  # là, rien ne tourne vite
+const DEJA_LANCEE_S := {"lampe": 3.0, "roue_a_eau": 3.0, "roue_a_vapeur": 3.0, "dynamo": 3.0, "courant_au_loin": 3.0, "sirene": 3.0}  # une lampe met du temps à s'allumer
 const DUREE_S := 10.0  # de simulation, puis on recommence : un poids finit par être en haut
 const ESTOMPE := 0.66
-const PAS_POINTS_M := 0.05
+const PROPORTION := 0.72  # hauteur sur largeur
 
 ## Ce que le cadre montre, en mètres.
 const CADRES := {
@@ -20,15 +22,23 @@ const CADRES := {
 	"soupape": Rect2(-0.5, -0.34, 1.0, 0.7), "engrenage": Rect2(-0.36, -0.33, 0.72, 0.5),
 	"pompe": Rect2(-0.4, -1.32, 1.75, 1.22), "puits": Rect2(-0.4, -1.32, 1.75, 1.22),
 	"poulie": Rect2(-0.8, -1.28, 2.25, 1.64), "treuil": Rect2(-0.95, -1.28, 2.25, 1.64),
-	"trou_eau": Rect2(-0.35, -0.75, 1.4, 0.98), "trou_charbon": Rect2(-2.05, -0.1, 1.45, 0.95),
-	"trou_fumee": Rect2(-1.4, 0.15, 1.5, 1.2), "exemple": Rect2(-1.5, -1.3, 2.9, 2.05),
+	"trou_eau": Rect2(-0.35, -0.75, 1.4, 0.98), "trou_charbon": Rect2(-1.5, 0.1, 1.0, 0.72),
+	"trou_fumee": Rect2(-1.35, 0.15, 1.1, 0.78),
+	"roue_pales": Rect2(-0.4, -0.42, 1.65, 1.15), "lampe": Rect2(-0.4, -0.42, 1.1, 0.8), "trou_chute": Rect2(-0.4, -0.42, 1.65, 1.15),
+	"robinet": Rect2(-1.0, -0.3, 1.4, 1.0), "sifflet": Rect2(-0.4, 0.15, 0.9, 0.55), "marteau": Rect2(-0.5, -0.64, 1.1, 0.8),
+	"roue_a_eau": Rect2(-0.45, -0.75, 1.75, 1.55), "marmite_qui_siffle": Rect2(-1.5, -0.45, 2.0, 1.3), "roue_a_vapeur": Rect2(-1.5, -0.5, 2.25, 1.35),
+	"embrayage": Rect2(-0.8, -1.28, 2.25, 1.64), "ressort": Rect2(-0.24, -0.23, 0.48, 0.4), "cliquet": Rect2(-0.24, -0.23, 0.48, 0.4),
+	"frein": Rect2(-0.4, -0.38, 0.85, 0.6), "balancier": Rect2(-0.6, -0.78, 1.5, 1.35), "regulateur": Rect2(-0.95, -0.45, 1.4, 1.0),
+	"sirene": Rect2(-0.1, -0.3, 0.9, 0.65), "pile": Rect2(-0.4, -0.12, 0.8, 0.45), "ampoule": Rect2(-0.4, -0.12, 0.8, 0.45),
+	"interrupteur": Rect2(-0.4, -0.12, 0.8, 0.45), "dynamo": Rect2(-1.25, -0.6, 2.3, 1.4),
+	"horloge": Rect2(-0.6, -0.78, 1.5, 1.35), "marteau_a_ressort": Rect2(-0.45, -0.42, 0.9, 0.65), "pile_et_moteur": Rect2(-0.95, -1.1, 1.6, 1.7),
+	"courant_au_loin": Rect2(-1.25, -0.65, 2.4, 1.5), "machine_reglee": Rect2(-1.5, -0.45, 1.9, 1.3),
+	"moteur": Rect2(-1.5, -0.45, 1.9, 1.3), "avec_marteau": Rect2(-1.5, -0.75, 1.9, 1.6),
 }
-
-var taille := Vector2.ZERO  ## Du dessin, en pixels.
 
 var _type := ""
 var _duree_s := 0.0
-var _chemin := {}  # lien -> de combien ses points ont avancé, en mètres
+var _cadre_px := Rect2()
 
 
 func _ready() -> void:
@@ -47,25 +57,36 @@ func _survole(_id: String, _nom := "") -> bool:
 
 
 func _process(_delta: float) -> void:
-	if is_visible_in_tree():
+	if _type != "":
 		queue_redraw()
 
 
-## Une pièce sans machine, comme un lien ou la feuille blanche, ne montre rien.
+static func connait(type: String) -> bool:
+	return CADRES.has(type) or type in MondeBleu.MODELES
+
+
+## Une pièce, ou un des modèles. Vide : plus rien.
 func montrer(type: String) -> void:
 	if type == _type:
 		return
-	_type = type if CADRES.has(type) else ""
+	_type = type
 	visible = _type != ""
 	if visible:
 		_recommencer()
 
 
+## Où dessiner, en pixels, dans le repère de ce node.
+func placer(cadre: Rect2) -> void:
+	_cadre_px = cadre
+
+
 func _recommencer() -> void:
-	bleu.plan = Exemples.demonstration(_type)
+	bleu.plan = bleu.modele(_type) if _type in MondeBleu.MODELES else Exemples.demonstration(_type)
 	bleu.remettre_a_zero()
 	plan = bleu.plan
 	mecanisme = bleu.mecanisme
+	for i in roundi(60.0 * DEJA_LANCEE_S.get(_type, 0.0)):
+		mecanisme.avancer(1.0 / 60.0)
 	_duree_s = 0.0
 	_chemin.clear()
 	_bouffees.clear()
@@ -73,7 +94,7 @@ func _recommencer() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _type == "" or not is_visible_in_tree():
+	if _type == "":
 		return
 	var dt_s: float = delta * VITESSES.get(_type, RALENTI)
 	_duree_s += dt_s
@@ -85,63 +106,34 @@ func _physics_process(delta: float) -> void:
 		_chemin[id] = _chemin.get(id, 0.0) + _vitesse_m_s(id, dt_s) * delta
 
 
-## À quelle vitesse les points avancent, de « de » vers « vers ». Elle suit le débit simulé ; sans débit, ils s'arrêtent.
-func _vitesse_m_s(id: String, dt_s: float) -> float:
-	var lien: Dictionary = plan.liens[id]
-	var debit := 0.0
-	match plan.nature(lien.de, lien.port_de):
-		"gaz":
-			debit = 60.0 * mecanisme.gaz.debit_kg[mecanisme.tuyaux[id].passage] / dt_s
-		"eau":
-			var pompe: String = lien.de if mecanisme.pompes.has(lien.de) else lien.vers
-			if mecanisme.pompes.has(pompe):
-				var port: String = lien.port_de if pompe == lien.de else lien.port_vers
-				debit = 0.6 * mecanisme.pompes[pompe].debit_kg / dt_s
-				debit *= 1.0 if (port == "refoulement") == (pompe == lien.de) else -1.0
-		"charbon", "fumee":
-			var foyer: String = lien.de if mecanisme.foyers.has(lien.de) else lien.vers
-			if mecanisme.foyers.has(foyer):
-				debit = mecanisme.foyers[foyer].puissance_w / Mecanisme.CHARBON_J_KG * 300.0
-				var sort := plan.nature(lien.de, lien.port_de) == "fumee"
-				debit *= 1.0 if sort == (foyer == lien.de) else -1.0
-	return clampf(debit, -0.35, 0.35)
-
-
 # --- Dessin ---
 
 func _draw() -> void:
 	if _type == "":
 		return
-	var cadre := Rect2(Vector2.ZERO, taille)
 	# Rien ne déborde du cadre.
-	RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), true, cadre)
+	RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), true, _cadre_px)
 	RenderingServer.canvas_item_set_clip(get_canvas_item(), true)
 	_repere_ecran()
-	draw_rect(cadre, FOND)
-	_base = _cadrer()
-	_px = 1.0 / _base.x.length()
+	draw_rect(_cadre_px, FOND)
+	var vue: Rect2 = CADRES.get(_type, MondeBleu.VUE_DEPART)
+	var px_par_m := minf(_cadre_px.size.x / vue.size.x, _cadre_px.size.y / vue.size.y)
+	var centre := vue.get_center()
+	_base = Transform2D(Vector2(px_par_m, 0.0), Vector2(0.0, -px_par_m), _cadre_px.get_center() + Vector2(-centre.x, centre.y) * px_par_m)
+	_px = 1.0 / px_par_m
 	_repere(Transform2D.IDENTITY)
 	_machine()
-	if _type != "exemple":
+	if not _type in MondeBleu.MODELES:
 		_repere_ecran()
-		draw_rect(cadre, Color(FOND, ESTOMPE))
+		draw_rect(_cadre_px, Color(FOND, ESTOMPE))
 		_repere(Transform2D.IDENTITY)
 		_mettre_en_avant()
 	_dessiner_bouffees()
 	_repere_ecran()
-	draw_rect(cadre.grow(-0.5), FIN, false, 1.0)
 
 
 func _repere_ecran() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
-func _cadrer() -> Transform2D:
-	var ou := Rect2(Vector2.ZERO, taille)
-	var vue: Rect2 = CADRES[_type]
-	var px_par_m := minf(ou.size.x / vue.size.x, ou.size.y / vue.size.y)
-	var centre := vue.get_center()
-	return Transform2D(Vector2(px_par_m, 0.0), Vector2(0.0, -px_par_m), ou.get_center() + Vector2(-centre.x, centre.y) * px_par_m)
 
 
 func _mettre_en_avant() -> void:
@@ -151,23 +143,9 @@ func _mettre_en_avant() -> void:
 	for id: String in liens:
 		if plan.nature(plan.liens[id].de, plan.liens[id].port_de) not in ["pousse", "tourne"]:
 			_lien(id)
-			_points(id)
+			_points(id, _chemin.get(id, 0.0))
 	for id: String in siennes:
 		_dessiner(id)
 	for id: String in liens:
 		if plan.nature(plan.liens[id].de, plan.liens[id].port_de) in ["pousse", "tourne"]:
 			_lien(id)
-
-
-## Des points qui suivent le tuyau.
-func _points(id: String) -> void:
-	var lien: Dictionary = plan.liens[id]
-	var couleur: Color = {"gaz": TRAIT, "eau": Color(0.55, 0.8, 1.0), "charbon": MAL, "fumee": FIN}.get(plan.nature(lien.de, lien.port_de), Color.TRANSPARENT)
-	var trace := bleu.trace(lien)
-	var reste := fposmod(_chemin.get(id, 0.0), PAS_POINTS_M)
-	for i in trace.size() - 1:
-		var long := trace[i].distance_to(trace[i + 1])
-		while reste < long:
-			draw_circle(trace[i].lerp(trace[i + 1], reste / long), 3.5 * _px, couleur)
-			reste += PAS_POINTS_M
-		reste -= long

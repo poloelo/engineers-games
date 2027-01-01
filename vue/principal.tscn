@@ -18,6 +18,8 @@
 [ext_resource type="Script" path="res://vue/son_machine.gd" id="son_machine"]
 [ext_resource type="Script" path="res://vue/bande.gd" id="bande"]
 [ext_resource type="Script" path="res://vue/fiche.gd" id="fiche"]
+[ext_resource type="Script" path="res://vue/barre.gd" id="barre"]
+[ext_resource type="Script" path="res://vue/calque.gd" id="calque"]
 [ext_resource type="Script" path="res://monde/jeu.gd" id="jeu"]
 [ext_resource type="Script" path="res://vue/partie.gd" id="partie"]
 [ext_resource type="Script" path="res://vue/menu.gd" id="menu"]
@@ -349,6 +351,15 @@ script = ExtResource("monde_bleu")
 script = ExtResource("plan")
 bleu = NodePath("..")
 
+[node name="Modele" type="Node2D" parent="MondeBleu" node_paths=PackedStringArray("bleu")]
+script = ExtResource("calque")
+bleu = NodePath("..")
+
+[node name="Suite" type="Node2D" parent="MondeBleu" node_paths=PackedStringArray("bleu")]
+script = ExtResource("calque")
+bleu = NodePath("..")
+seulement_la_suite = true
+
 [node name="Son" type="AudioStreamPlayer" parent="MondeBleu" node_paths=PackedStringArray("monde")]
 script = ExtResource("son_machine")
 monde = NodePath("..")
@@ -368,6 +379,15 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("fiche")
+bleu = NodePath("../..")
+
+[node name="Barre" type="Control" parent="MondeBleu/Bande" node_paths=PackedStringArray("bleu")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("barre")
 bleu = NodePath("../..")
 
 [node name="Jeu" type="Node3D" parent="." node_paths=PackedStringArray("planete", "joueur", "bleu")]

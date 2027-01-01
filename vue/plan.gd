@@ -6,6 +6,7 @@ const BOUFFEE_KG := 0.0002  # la plus petite bouffée dessinée
 const BOUFFEE_VIE_S := 1.1
 const JET_KG := 0.03
 const NB_BOUFFEES_MAX := 400
+const Textes := preload("res://vue/textes_bleu.gd")
 const SECOUSSE_M := 0.03  # quand une paroi lâche avec 5 kJ de vapeur derrière
 
 @export var bleu: MondeBleu
@@ -14,6 +15,8 @@ var _bouffees: Array[Dictionary] = []
 var _secousse_m := 0.0
 var _entieres := {}  # les pièces forgées qui tenaient encore à l'image d'avant
 var _en_attente := {}  # masse sortie par chaque ouverture, pas encore dessinée
+var _chemin := {}  # lien -> de combien ses points ont avancé, en mètres
+var _coups := {}  # marteau -> ses coups déjà montrés
 
 
 func _process(delta: float) -> void:
@@ -28,14 +31,18 @@ func _process(delta: float) -> void:
 	if plan.version != bleu._version:
 		return
 	_px = 1.0 / bleu.transform.x.length()
-	_souffler(delta * bleu.ralenti)
+	var dt_s := delta * bleu.ralenti * bleu.rythme
+	if dt_s > 0.0:
+		_souffler(dt_s)
+		for id: String in plan.liens:
+			_chemin[id] = _chemin.get(id, 0.0) + _vitesse_m_s(id, get_physics_process_delta_time() * bleu.ralenti * bleu.rythme) * dt_s
 	_secousse_m *= exp(-7.0 * delta)
 	position = _secousse_m * Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
 	queue_redraw()
 
 
 func _survole(id: String, nom := "") -> bool:
-	return bleu.survol.get("id", "") == id and bleu.survol.get("nom", "") == nom
+	return (bleu.survol.get("id", "") == id and bleu.survol.get("nom", "") == nom) or (nom == "" and id in bleu.choisis)
 
 
 # --- Ce qui sort ---
@@ -59,6 +66,27 @@ func _souffler(delta: float) -> void:
 	for id: String in mecanisme.soupapes:
 		_sortir(id, g.debit_kg[mecanisme.soupapes[id].passage], Pieces.position(plan.pieces[id]) + Vector2(0.0, 0.02),
 				Vector2(1.0 if Engine.get_process_frames() % 2 else -1.0, 0.4))
+	for id: String in mecanisme.sifflets:
+		_sortir(id, g.debit_kg[mecanisme.sifflets[id].passage], Pieces.position(plan.pieces[id]) + Vector2(0.018, 0.03), Vector2(1.0, 0.6))
+	for id: String in mecanisme.sirenes:
+		_sortir(id, g.debit_kg[mecanisme.sirenes[id].passage], Pieces.attache(plan, id, "entree") + Vector2(0.06, 0.0), Vector2(1.0, 0.3))
+	for id: String in mecanisme.robinets:
+		for port: String in ["entree", "sortie"]:
+			if not mecanisme._est_pris(id, port):
+				var sens := 1.0 if port == "sortie" else -1.0
+				_sortir(id + port, sens * g.debit_kg[mecanisme.robinets[id].passage], Pieces.attache(plan, id, port), Vector2(sens, 0.2))
+	for id: String in mecanisme.roues:
+		var ici := Pieces.position(plan.pieces[id])
+		var r: float = plan.pieces[id].rayon_m
+		_sortir(id, g.debit_kg[mecanisme.roues[id].passage], ici + Vector2(0.06, r), Vector2(1.0, 0.1))
+		_sortir(id + "e", mecanisme.roues[id].eau_kg_s * delta, ici + Vector2(r, -0.04), Vector2(-0.15, -1.0), 1.0, true)
+	for id: String in mecanisme.marteaux:
+		var coups: int = mecanisme.marteaux[id].coups
+		if coups > _coups.get(id, coups):
+			for cote: float in [-1.0, -0.6, 0.6, 1.0]:
+				_bouffees.append({"position": Pieces.position(plan.pieces[id]) + Vector2(MondeBleu.MARTEAU_X_M + 0.06 * cote, MondeBleu.MARTEAU_BAS_M),
+						"age": 0.5, "rayon": 0.02, "eau": false, "clarte": 3.0, "vitesse": Vector2(1.2 * cote, 0.5)})
+		_coups[id] = coups
 	for id: String in mecanisme.chaudieres:
 		if mecanisme.chaudieres[id].has("paroi") and mecanisme.chaudieres[id].paroi:
 			_souffler_forgee(id, mecanisme.chaudieres[id])
@@ -131,9 +159,16 @@ func _draw() -> void:
 		return
 	_papier()
 	_machine()
+	for id: String in plan.liens:
+		if _chemin.has(id) and plan.nature(plan.liens[id].de, plan.liens[id].port_de) not in MondeBleu.DIRECTS:
+			_points(id, _chemin[id])
+	_dessiner_bouffees()
+	_choix()
+	_manques()
+	_poignees()
 	_attaches()
 	_cote()
-	_dessiner_bouffees()
+	_lien_du_calque()
 
 
 ## Toutes les pièces et leurs liens, du fond vers l'avant.
@@ -180,20 +215,95 @@ func _papier() -> void:
 	_boite(aire, 3.0)
 
 
+## Les pièces choisies ensemble, et le cadre en train de les choisir.
+func _choix() -> void:
+	for id in bleu.choisis:
+		if plan.pieces.has(id):
+			_couleur = MOUVEMENT
+			_cercle(Pieces.position(plan.pieces[id]), 16.0 * _px, 2.0)
+			_couleur = TRAIT
+	if bleu.geste == MondeBleu.Geste.CHOISIR:
+		var r := bleu.cadre_choix()
+		draw_rect(r, Color(MOUVEMENT, 0.1))
+		draw_rect(r, MOUVEMENT, false, 1.5 * _px)
+
+
+## Ce qui manque ou bloque : un rond orange qui bat, à l'attache en cause ou sur la pièce.
+func _manques() -> void:
+	if bleu.geste not in [MondeBleu.Geste.RIEN, MondeBleu.Geste.VUE, MondeBleu.Geste.RELIER] or plan.version != bleu._version:
+		return
+	var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)
+	for c in bleu.constats:
+		if not c.grave or not plan.pieces.has(c.id):
+			continue
+		var ici := bleu.place_attache(c.id, c.port) if c.port != "" else Pieces.position(plan.pieces[c.id])
+		_couleur = Color(MAL, 0.55 + 0.45 * bat)
+		_cercle(ici, (11.0 + 3.0 * bat) * _px, 2.5)
+		_couleur = TRAIT
+	# La roue à lancer, et dans quel sens.
+	if bleu.elan and plan.pieces.has(bleu.elan.id):
+		var centre := Pieces.position(plan.pieces[bleu.elan.id])
+		var r := maxf(0.06, Pieces.rayon_m(plan.pieces[bleu.elan.id])) + 0.04
+		var depart: float = 0.5 * PI + 0.5 * bat * bleu.elan.sens
+		var fin: float = depart + 1.1 * bleu.elan.sens
+		draw_arc(centre, r, depart, fin, 24, MOUVEMENT, 3.0 * _px)
+		var bout := centre + Vector2.from_angle(fin) * r
+		var u: Vector2 = Vector2.from_angle(fin).orthogonal() * bleu.elan.sens * 0.035
+		for cote: float in [-0.5, 0.5]:
+			_ligne(bout, bout - u.rotated(cote), 3.0, MOUVEMENT)
+
+
+## Ce qu'on peut tirer sur la pièce survolée : un petit carré par réglage.
+func _poignees() -> void:
+	if bleu.geste not in [MondeBleu.Geste.RIEN, MondeBleu.Geste.REGLER]:
+		return
+	var id: String = bleu.survol.get("id", "")
+	var points := bleu.poignees(id)
+	for nom: String in points:
+		var demi := (7.0 if bleu.survol.get("nom", "") == nom else 5.0) * _px
+		var carre := Rect2(points[nom] - Vector2(demi, demi), 2.0 * Vector2(demi, demi))
+		draw_rect(carre, MOUVEMENT if bleu.survol.get("nom", "") == nom else FOND)
+		draw_rect(carre, MOUVEMENT, false, 1.5 * _px)
+	if bleu.survol.get("nom", "") != "" and points.has(bleu.survol.nom):
+		_mot(points[bleu.survol.nom], _nom_de(plan.pieces[id].type, "reglages", bleu.survol.nom), MOUVEMENT)
+
+
+func _nom_de(type: String, partie: String, nom: String) -> String:
+	return Textes.PIECES[type][partie][nom][0] if Textes.PIECES.has(type) and Textes.PIECES[type][partie].has(nom) else ""
+
+
+## Le lien que le modèle demande : un trait pointillé entre les deux attaches.
+func _lien_du_calque() -> void:
+	if not bleu.suite.has("lien") or bleu.geste == MondeBleu.Geste.RELIER:
+		return
+	var a := bleu.place_attache(bleu.suite.de, bleu.suite.port_de)
+	var b := bleu.place_attache(bleu.suite.vers, bleu.suite.port_vers)
+	draw_dashed_line(a, b, MOUVEMENT, 2.5 * _px, 10.0 * _px)
+	_couleur = MOUVEMENT
+	for p: Vector2 in [a, b]:
+		_cercle(p, (10.0 + 3.0 * sin(Time.get_ticks_msec() * 0.006)) * _px, 2.5)
+	_couleur = TRAIT
+
+
 ## Les points d'attache de la pièce survolée. Pendant qu'on relie : tous ceux qui conviennent.
 func _attaches() -> void:
 	var g := bleu.geste
 	if g == MondeBleu.Geste.RELIER:
 		var depart := bleu.place_attache(bleu.tenu.id, bleu.tenu.port)
 		var bout := bleu.souris
+		var couleur: Color = COULEURS[plan.nature(bleu.tenu.id, bleu.tenu.port)]
+		var bat := 1.5 * sin(Time.get_ticks_msec() * 0.008)
+		if bleu.aimant:
+			bout = bleu.place_attache(bleu.aimant.id, bleu.aimant.port)
+		_trait(MondeBleu.coudes(depart, bout, plan.nature(bleu.tenu.id, bleu.tenu.port)), 3.0, couleur)
+		_point(depart, 7.0, couleur)
 		for id: String in plan.pieces:
 			for port: String in Pieces.ATTACHES.get(plan.pieces[id].type, {}):
 				if plan.peut_relier(bleu.tenu.id, bleu.tenu.port, id, port):
 					var vise: bool = bleu.aimant.get("id", "") == id and bleu.aimant.get("port", "") == port
+					_point(bleu.place_attache(id, port), 11.0 if vise else 8.0 + bat, couleur)
 					if vise:
-						bout = bleu.place_attache(id, port)
-					_point(bleu.place_attache(id, port), 9.0 if vise else 6.0)
-		_trait(MondeBleu.coudes(depart, bout, plan.nature(bleu.tenu.id, bleu.tenu.port)), 2.0)
+						_mot(bleu.place_attache(id, port), _nom_de(plan.pieces[id].type, "attaches", port), couleur)
 		return
 	if g not in [MondeBleu.Geste.RIEN, MondeBleu.Geste.VUE]:
 		return
@@ -203,15 +313,19 @@ func _attaches() -> void:
 			if plan.nature(id, port) == "tourne":
 				continue
 			var ici := bleu.place_attache(id, port)
+			var couleur: Color = COULEURS[plan.nature(id, port)]
 			if bleu.survol.get("id", "") == id and bleu.survol.get("port", "") == port:
-				_point(ici, 9.0)
-			elif pres or not mecanisme._est_pris(id, port):
-				_point(ici, 4.0)
+				_point(ici, 9.0, couleur)
+				_mot(ici, _nom_de(plan.pieces[id].type, "attaches", port), couleur)
+			elif not mecanisme._est_pris(id, port) and (pres or plan.nature(id, port) != "levier"):  # un robinet s'en passe très bien
+				_point(ici, 6.0, couleur)
+			elif pres:
+				_point(ici, 4.0, couleur)
 
 
-func _point(ici: Vector2, rayon_px: float) -> void:
+func _point(ici: Vector2, rayon_px: float, couleur := TRAIT) -> void:
 	draw_circle(ici, rayon_px * _px, FOND)
-	draw_circle(ici, (rayon_px - 1.5) * _px, Color(TRAIT, 0.9))
+	draw_circle(ici, (rayon_px - 1.5) * _px, couleur)
 
 
 ## Ligne de cote, comme sur un plan, quand on survole ou tire un bord. Sans chiffre.

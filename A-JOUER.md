@@ -17,6 +17,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | E | prendre un outil, saisir ou lâcher un rondin ou un morceau de roche, vider le sac sur un plateau ; se servir de ce qu'on regarde : fourneau, machine (allumer, puis lancer le volant), brouette, cale, bateau, tour, forge |
 | Maj + E | éteindre la machine |
 | Tab | monde bleu : régler sa machine |
+| Dans le monde bleu | Clic sur un levier ou un interrupteur : le manœuvrer. Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
 | B puis clic | poser sa machine dehors ou dans le bateau |
 | X | démonter la machine regardée, tout est rendu |
 | T maintenu | le temps des machines, de la mine et du bateau passe plus vite |
@@ -44,7 +45,7 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 
 - Aller : cliquer sur la carte, ou choisir un biome ou un lieu. Le même bouton encore : le suivant.
 - Monde : changer de graine ou de curseurs en restant sur place, régler l'heure et la vitesse du temps. L'essai va dans une partie à part.
-- Moi : voler, voir son personnage, se donner des objets, remplir les dépôts.
+- Moi : voler, voir son personnage, se donner des objets, la hache et la pioche, poser un filon ou un arbre devant soi, remplir les dépôts.
 - Mesures : images par seconde, accrocs, temps de chargement. « Copier cet endroit » donne une ligne à coller dans le chat ou dans la case en dessous : elle ramène au même point du même monde.
 
 ## La forge
@@ -97,7 +98,7 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 
 ## Choix faits à ta place
 
-- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe ni son treuil. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
+- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, son treuil, sa lampe, son marteau ni sa chute d'eau. Les freins, les ressorts, les balanciers et l'électricité restent aussi dans le bleu. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
 - Ce qui tourne lourd se paie en pierre, ce qui tient la pression en cuivre, le reste en bois.
 - Dehors, le bois et l'eau descendent seuls dans la machine. Sans eau, le foyer se ferme : elle n'éclate pas à sec.
 - Un arbre donne son propre poids de bois, moins les copeaux. Une charge ralentit, la brouette porte 150 kg.
@@ -121,18 +122,17 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 - Forge : les sons sont fabriqués par calcul et n'ont pas été écoutés.
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
 - Seuls les trois arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
-- On ne voit pas encore de mains sur le manche, et le feuillage disparaît d'un coup quand les branches cassent.
+- Une seule main tient le manche, et le feuillage disparaît d'un coup quand les branches cassent.
 - Un rondin ne se fend pas dans la longueur, et on ne taille rien.
 - Les rivières n'entraînent ni le joueur ni les objets : leur courant ne se voit qu'à la surface. Créer un monde prend environ cinq secondes.
 - Dans de rares mondes, la rampe d'une tour est trop étroite pour monter (une tour sur douze mondes essayés).
 - La fluidité sur une vraie carte graphique n'a pas été mesurée (1 à 2,5 millions de triangles, 600 à 1000 appels de dessin par image).
 - Allumée, la machine d'exemple met 3 min 20 à monter en pression (50 s avec T), et rien ne dit d'attendre.
 - La marche jusqu'à la plage est longue et vide, environ 7 minutes en courant.
-- Rien n'explique la courroie, la cale ou B : c'est peut-être trop caché.
+- Rien n'explique la cale ou B : c'est peut-être trop caché.
 - Ce qu'on pose ne roule pas et ne s'empile pas. La mer n'a pas de vagues.
 - Après un rechargement, une machine repart avec son eau, sa chaleur et sa vitesse, mais la vapeur en route dans les cylindres est perdue.
 - Les sons des gestes sont pauvres, et aucun son n'a été écouté, seulement calculé.
-- Refaire toute la machine d'exemple pièce par pièce à la souris n'a pas été vérifié : c'est la tâche 11.
 - La partie automatique (trois parties à la fois) prend 3 min 10, un peu plus que les 3 minutes visées.
 - Le robot de test saute les longues marches : la durée d'une heure est une estimation.
 

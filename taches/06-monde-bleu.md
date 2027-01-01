@@ -46,7 +46,7 @@ Une aire vide avec des trous sur les bords (charbon, eau, fumée, axe), et des p
 - [x] B4. Refaire la machine de l'étape 1 avec ces pièces, à 2 % près sur 60 s.
 - [x] B5. Une pompe et un puits : la machine a toujours du travail.
 - [x] B6. Le plan est une donnée : poser, relier, régler, retirer, annuler, refaire, sauvegarder, recharger.
-- [ ] B7. Construire à la souris.
+- [x] B7. Construire à la souris. Voir `07-monde-bleu-facile.md`.
 - [x] B8. Essayer de tout casser : 500 montages au hasard.
 
 ### La méthode

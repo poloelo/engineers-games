@@ -1,0 +1,192 @@
+extends RefCounted
+## Pourquoi une machine ne marche pas : ce qui manque, ce qui bloque, ce qui attend.
+## Lit le plan et la simulation, ne change rien. Les phrases sont dans vue/textes_bleu.gd.
+##
+## Chaque constat : {id, code, port, grave}. port : l'attache en cause, ou "". grave : cette pièce ne peut pas servir.
+
+const Plan := preload("res://sim/plan.gd")
+const Pieces := preload("res://sim/pieces.gd")
+const Mecanisme := preload("res://sim/mecanisme.gd")
+const Mouvement := preload("res://sim/mouvement.gd")
+const Chambre := preload("res://sim/chambre.gd")
+
+## Écart d'angle entre tiroir et piston hors duquel la vapeur entre au mauvais moment.
+## Mesuré sur la machine d'exemple : en dehors, elle cale.
+const CALAGE_MIN_RAD := 0.15
+const CALAGE_MAX_RAD := 2.5
+const PRESSION_UTILE_PA := 2.0e4
+const ARRET_RAD_S := 0.5
+const GLISSE_M_S := 0.3
+const DETENDU_RAD := 0.6
+
+## Les attaches sans lesquelles une pièce ne sert à rien, dans l'ordre où on les cherche.
+const INDISPENSABLES := {
+	"cylindre": ["lumiere", "tige"],
+	"tiroir": ["cylindre", "admission", "tige"],
+	"pompe": ["tige", "aspiration"],
+	"soupape": ["entree"],
+	"sifflet": ["entree"],
+	"robinet": ["entree", "sortie"],
+	"poulie": ["gorge"],
+	"embrayage": ["gorge"],
+	"regulateur": ["bras"],
+	"sirene": ["entree"],
+	"pile": ["fil"],
+	"dynamo": ["fil"],
+	"ampoule": ["fil"],
+	"interrupteur": ["gauche", "droite"],
+	"manivelle": ["maneton"],
+	"excentrique": ["maneton"],
+}
+
+
+static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
+	var trouves: Array[Dictionary] = []
+	for id: String in plan.pieces:
+		var piece: Dictionary = plan.pieces[id]
+		for port: String in INDISPENSABLES.get(piece.type, []):
+			if not m._est_pris(id, port):
+				trouves.append(_constat(id, "%s_%s" % [piece.type, port], port))
+		match piece.type:
+			"foyer":
+				_foyer(trouves, id, m.foyers[id])
+			"chaudiere", "forgee":
+				_chaudiere(trouves, id, m)
+			"cylindre":
+				_cylindre(trouves, id, piece, m.cylindres[id])
+				if m.cylindres[id].eclate:
+					trouves.append(_constat(id, "eclate"))
+			"pompe":
+				_cylindre(trouves, id, piece, m.pompes[id])
+			"tiroir":
+				_tiroir(trouves, id, plan, m)
+			"robinet":
+				if piece.ouverture < 0.02:
+					trouves.append(_constat(id, "robinet_ferme", "", false))
+			"roue_pales":
+				if not m._est_pris(id, "jet") and not m._est_pris(id, "eau"):
+					trouves.append(_constat(id, "roue_sans_jet", "jet"))
+			"lampe":
+				if m.lampes[id].grillee:
+					trouves.append(_constat(id, "lampe_grillee"))
+			"embrayage":
+				if piece.serrage < 0.02:
+					trouves.append(_constat(id, "embrayage_ouvert", "", false))
+			"frein":
+				if piece.serrage > 0.02 and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
+					trouves.append(_constat(id, "frein_serre", "", false))
+			"ressort":
+				if absf(m.ressorts[id].tordu_rad) < DETENDU_RAD and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
+					trouves.append(_constat(id, "ressort_detendu", "", false))
+			"balancier":
+				if Mouvement.amplitude_rad(m.balanciers[id], m.gravite_m_s2) < Mouvement.BALANCIER_MIN_RAD:
+					trouves.append(_constat(id, "balancier_arrete"))
+			"sirene":
+				if m._est_pris(id, "entree") and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
+					trouves.append(_constat(id, "sirene_arretee", "", false))
+			"pile":
+				if m.piles[id].reste_c <= 0.0:
+					trouves.append(_constat(id, "pile_vide"))
+			"interrupteur":
+				if piece.ferme < 0.5:
+					trouves.append(_constat(id, "interrupteur_ouvert", "", false))
+			"ampoule":
+				if m.ampoules[id].grillee:
+					trouves.append(_constat(id, "lampe_grillee"))
+			"engrenage":
+				if m.axes.est_bloque(m.axe_de[id]) and not _bielle_coincee(m, m.axe_de[id]):
+					trouves.append(_constat(id, "engrenages_coinces"))
+	for id: String in m.courroies:
+		if absf(m.axes.courroies[m.courroies[id]].glisse_m_s) > GLISSE_M_S:
+			trouves.append(_constat(id, "courroie_glisse", "", false))
+	return trouves
+
+
+static func _constat(id: String, code: String, port := "", grave := true) -> Dictionary:
+	return {"id": id, "code": code, "port": port, "grave": grave}
+
+
+static func _foyer(trouves: Array[Dictionary], id: String, f: Dictionary) -> void:
+	if f.chaudiere == "":
+		trouves.append(_constat(id, "foyer_seul"))
+	if not f.alimente:
+		trouves.append(_constat(id, "foyer_eteint" if f.charbon_kg <= 0.0 else "foyer_charbon", "charbon", f.charbon_kg <= 0.0))
+	if f.tirage < 1.0:
+		trouves.append(_constat(id, "foyer_fumee", "fumee", false))
+
+
+static func _chaudiere(trouves: Array[Dictionary], id: String, m: Mecanisme) -> void:
+	var c: Dictionary = m.chaudieres[id]
+	if c.eclatee:
+		trouves.append(_constat(id, "eclate"))
+	elif c.chambre.eau_kg < 0.02 * c.chambre.volume_m3 * Chambre.RHO_EAU_KG_M3:
+		trouves.append(_constat(id, "chaudiere_vide"))
+	elif not m.foyers.values().any(func(f: Dictionary) -> bool: return f.chaudiere == id):
+		trouves.append(_constat(id, "chaudiere_sans_feu"))
+
+
+static func _cylindre(trouves: Array[Dictionary], id: String, piece: Dictionary, c: Dictionary) -> void:
+	if c.axe < 0:
+		return
+	if c.impossible:
+		trouves.append(_constat(id, "trop_pres"))
+	elif 2.0 * c.r_m > 1.001 * piece.course_m:
+		trouves.append(_constat(id, "piston_sort", "", false))
+
+
+## Le tiroir et le piston doivent être décalés sur leur axe commun.
+static func _tiroir(trouves: Array[Dictionary], id: String, plan: Plan, m: Mecanisme) -> void:
+	var ecart := calage_rad(plan, m, id)
+	if is_finite(ecart) and (absf(ecart) < CALAGE_MIN_RAD or absf(ecart) > CALAGE_MAX_RAD):
+		trouves.append(_constat(Pieces.voisin(plan, id, "tige")[0], "calage"))
+
+
+## Avance du tiroir sur le piston. Positive : la machine tourne dans le sens des aiguilles d'une montre.
+static func calage_rad(plan: Plan, m: Mecanisme, tiroir: String) -> float:
+	var bout := Pieces.voisin(plan, tiroir, "cylindre")
+	if bout.is_empty() or not m.cylindres.has(bout[0]):
+		return NAN
+	var t: Dictionary = m.tiroirs[tiroir]
+	var c: Dictionary = m.cylindres[bout[0]]
+	return wrapf(t.phase_rad - c.phase_rad, -PI, PI) if t.axe >= 0 and t.axe == c.axe else NAN
+
+
+static func _bielle_coincee(m: Mecanisme, axe: int) -> bool:
+	return (m.cylindres.values() + m.pompes.values()).any(func(c: Dictionary) -> bool: return c.axe == axe and c.impossible)
+
+
+## Une machine à vapeur prête et arrêtée : il lui faut un élan. Renvoie {id, sens}, ou rien.
+static func a_lancer(plan: Plan, m: Mecanisme) -> Dictionary:
+	for id: String in m.tiroirs:
+		var ecart := calage_rad(plan, m, id)
+		if not is_finite(ecart) or absf(ecart) < CALAGE_MIN_RAD or absf(ecart) > CALAGE_MAX_RAD:
+			continue
+		var axe: int = m.tiroirs[id].axe
+		if m.freins.values().any(func(f: Dictionary) -> bool: return f.axe == axe and f.couple_nm > 1.0):
+			continue  # il faut d'abord desserrer le frein
+		if m.axes.est_bloque(axe) or absf(m.axes.vitesse_rad_s[axe]) > ARRET_RAD_S or not _arrive_de_la_vapeur(plan, m, id):
+			continue
+		var roue := ""
+		for autre: String in m.axe_de:
+			if m.axe_de[autre] == axe and (roue == "" or Pieces.rayon_m(plan.pieces[autre]) > Pieces.rayon_m(plan.pieces[roue])):
+				roue = autre
+		return {"id": roue, "sens": -1.0 if ecart > 0.0 else 1.0}
+	return {}
+
+
+static func _arrive_de_la_vapeur(plan: Plan, m: Mecanisme, tiroir: String) -> bool:
+	var vus := {tiroir: true}
+	var port := "admission"
+	var ici := tiroir
+	while true:
+		var bout := Pieces.voisin(plan, ici, port)
+		if bout.is_empty() or vus.has(bout[0]):
+			return false
+		ici = bout[0]
+		vus[ici] = true
+		if m.chaudieres.has(ici):
+			return m.chaudieres[ici].chambre.pression_pa() - Chambre.PRESSION_ATM_PA > PRESSION_UTILE_PA
+		if not m.robinets.has(ici) or plan.pieces[ici].ouverture < 0.02:
+			return false
+		port = "sortie" if bout[1] == "entree" else "entree"
+	return false

@@ -291,7 +291,7 @@ func _eveiller(v: Dictionary) -> RigidBody3D:
 # --- Les gestes ---
 
 func libre() -> bool:
-	return jeu.en_cours and not jeu.a_bord and not jeu.pose_en_cours and not jeu.pousse_brouette and not jeu.bleu.visible and not jeu.joueur.objet_tenu
+	return jeu.en_cours and not jeu.a_bord and not jeu.pose_en_cours and not jeu.pousse_brouette and not jeu.bleu.visible and not jeu.joueur.objet_tenu and not (jeu.forge and jeu.forge.ouverte)
 
 
 func mains_prises() -> bool:

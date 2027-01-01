@@ -211,7 +211,7 @@ func test_demonstrations() -> bool:
 	var ok := true
 	for type: String in Pieces.REGLAGES:
 		if type == "forgee":
-			continue  # faite par le joueur : sans sa forme, il n'y a rien à montrer
+			continue  # chacune est différente : elle n'a pas de démonstration
 		var plan := Exemples.demonstration(type)
 		var m := Mecanisme.new(plan)
 		var marche := false
@@ -221,6 +221,12 @@ func test_demonstrations() -> bool:
 				marche = marche or absf(v) > 3.0
 			for s: Dictionary in m.soupapes.values():
 				marche = marche or m.gaz.debit_kg[s.passage] > 0.0
+			for s: Dictionary in m.sifflets.values():
+				marche = marche or m.gaz.debit_kg[s.passage] > 0.0
+			for b: Dictionary in m.balanciers.values():
+				marche = marche or b.tics > 2
+			for a: Dictionary in m.ampoules.values():
+				marche = marche or a.temperature_k > 2000.0
 		var presente := plan.pieces.values().any(func(p: Dictionary) -> bool: return p.type == type)
 		var entiere := m.chaudieres.values().all(func(c: Dictionary) -> bool: return not c.eclatee)
 		if not (marche and presente and entiere):
