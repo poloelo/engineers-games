@@ -5,12 +5,15 @@ global uniform vec3 monde_centre; // de la planète, dans le monde affiché
 global uniform vec3 monde_depart; // l'atelier
 global uniform vec3 monde_est;
 global uniform vec3 monde_nord;
+global uniform float monde_rayon_m;
+global uniform vec3 monde_teinte; // la planète entière, en couleurs d'écran
+global uniform vec3 monde_sable;
+global uniform float monde_neige_m; // altitude des neiges
 
 uniform sampler2DArray sols : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 sols_moyens[10];
 uniform sampler2D bruit : filter_linear_mipmap, repeat_enable; // r : bruit doux qui se répète
 
-const float RAYON_M = 159155.0;
 const int HERBE = 0;
 const int TERRE_FORET = 1;
 const int SABLE = 2;
@@ -31,7 +34,7 @@ vec3 ecran(float r, float g, float b) {
 vec2 plan_de(vec3 monde, float altitude_m) {
 	vec3 trajet = monde - monde_depart;
 	// Ramené au niveau zéro : les verticales s'écartent quand on monte.
-	return vec2(dot(trajet, monde_est), dot(trajet, monde_nord)) * RAYON_M / (RAYON_M + altitude_m);
+	return vec2(dot(trajet, monde_est), dot(trajet, monde_nord)) * monde_rayon_m / (monde_rayon_m + altitude_m);
 }
 
 // Ombre des nuages : de grandes taches qui glissent avec le vent. 1 : plein soleil.
@@ -73,10 +76,10 @@ vec3 teinte_sol(vec4 m, vec4 m2, float corail, float glace, float altitude_m, ve
 	vec3 c = prairie * reste + foret * m.r + rouge * m.g + ciel * m.b + feu * m.a + ecran(0.84, 0.90, 0.96) * glace
 			+ champi * m2.r + sel * m2.g + sources * m2.b + marais * m2.a + recif * corail;
 	float sable = smoothstep(7.5, 4.0, altitude_m + 3.0 * (moyen - 0.5)) * (1.0 - smoothstep(0.3, 0.6, m2.a));
-	vec3 plage = mix(ecran(0.95, 0.87, 0.67), ecran(0.34, 0.31, 0.33), m.a);
-	plage = mix(ecran(0.72, 0.62, 0.45), plage, smoothstep(0.35, 0.9, altitude_m));
+	vec3 plage = mix(pow(monde_sable, vec3(2.2)), ecran(0.34, 0.31, 0.33), m.a);
+	plage = mix(0.55 * plage, plage, smoothstep(0.35, 0.9, altitude_m));
 	c = mix(c, plage, sable);
-	return mix(c, ecran(0.84, 0.90, 0.96), (1.0 - m.a) * smoothstep(690.0, 790.0, altitude_m + 120.0 * (moyen - 0.5)));
+	return mix(c * pow(monde_teinte, vec3(2.2)), ecran(0.84, 0.90, 0.96), (1.0 - m.a) * smoothstep(-50.0, 50.0, altitude_m - monde_neige_m + 120.0 * (moyen - 0.5)));
 }
 
 // Le sol d'un seul milieu, par son numéro : voir monde/archipel.gd.

@@ -144,6 +144,35 @@ func parts_naturelles(px: float, py: float, pz: float, latitude: float, altitude
 	return parts
 
 
+## roche : près d'un volcan ou d'un cratère, le premier milieu de la liste l'emporte.
+## Une autre planète : ses milieux se disputent le sol, chacun avec son avance. Le marais ne prend que les basses terres.
+func parts_de(avances: Dictionary, px: float, py: float, pz: float, altitude: float, roche := 0.0) -> PackedFloat32Array:
+	var parts := PackedFloat32Array()
+	parts.resize(TOTAL)
+	var echelle := 1.0 / (5200.0 * _reglages.milieux)
+	var tx: float = px + 700.0 * _bruit.call(py, pz, px, 1.0 / 1500.0) + 150.0 * _bruit.call(pz, px, py, 1.0 / 330.0)
+	var ty: float = py + 700.0 * _bruit.call(pz, px, py, 1.0 / 1500.0) + 150.0 * _bruit.call(px, py, pz, 1.0 / 330.0)
+	var notes := {}
+	var mieux := -INF
+	for i: int in avances:
+		var note: float = avances[i] + 0.75 * _bruit.call(tx + 9000.0 * i, ty, pz - 7000.0 * i, echelle)
+		if notes.is_empty():
+			note += roche
+		if i == MARAIS:
+			note -= 1.2 * (smoothstep(8.0, 46.0, altitude) + smoothstep(-25.0, -70.0, altitude))
+		notes[i] = note
+		mieux = maxf(mieux, note)
+	var large: float = 0.05 + 0.05 * _bruit.call(pz, py, px, 1.0 / 800.0) + 0.02
+	var total := 0.0
+	for i: int in notes:
+		var p := maxf(0.0, 1.0 - (mieux - notes[i]) / large)
+		parts[i] = p * p
+		total += p * p
+	for i: int in notes:
+		parts[i] /= total
+	return parts
+
+
 static func _ceder(parts: PackedFloat32Array, de: int, a: int, part: float) -> void:
 	parts[a] += parts[de] * part
 	parts[de] *= 1.0 - part

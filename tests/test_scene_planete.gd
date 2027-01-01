@@ -82,3 +82,69 @@ func test_objets_retrouves_apres_un_long_voyage(arbre: SceneTree) -> bool:
 	ok = atelier.get_node("Casserole").process_mode != Node.PROCESS_MODE_DISABLED and ok
 	atelier.free()
 	return ok
+
+
+func _touche(code: Key, bas: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.pressed = bas
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## On vole vers chaque planète en la visant, on s'y pose, on tient debout dessus, et on revient.
+func test_voyage_vers_les_autres_planetes(arbre: SceneTree) -> bool:
+	var atelier := await _ouvrir(arbre)
+	var planete: Planete = atelier.get_node("Planete")
+	var joueur: CharacterBody3D = atelier.get_node("Joueur")
+	var camera: Camera3D = joueur.get_node("Camera")
+	var ok := true
+	var avant := _places(planete)
+	var depart := planete.position_de(joueur.global_position)
+	var base := joueur.global_basis
+	for i in range(1, planete.astres.size()):
+		var f := planete.astres[i]
+		# Toujours depuis l'atelier : d'une autre planète, celle-ci peut être sous l'horizon.
+		joueur.global_transform = Transform3D(base, planete.point_de(depart))
+		planete.recentrer(joueur.global_position.round())
+		planete.choisir_astre()
+		joueur.en_vol = true
+		_touche(KEY_W, true)
+		var pas := 0
+		var pire_rotation := 0.0
+		while pas < 60 * 240:
+			if pas % 20 == 0:
+				# Le joueur vise la planète, comme avec la souris.
+				var vers := (planete.point_de(Planete.Position.new(f.x_m, f.y_m, f.z_m)) - camera.global_position).normalized()
+				var devant := (vers - joueur.global_basis.y * vers.dot(joueur.global_basis.y))
+				if devant.length() > 0.05:
+					joueur.global_basis = Basis.looking_at(devant.normalized(), joueur.global_basis.y)
+				camera.rotation.x = clampf(asin(clampf(vers.dot(joueur.global_basis.y), -1.0, 1.0)), -1.5, 1.5)
+			var regard := -camera.global_basis.z
+			joueur._physics_process(1.0 / 60.0)
+			planete._physics_process(1.0 / 60.0)
+			pire_rotation = maxf(pire_rotation, regard.angle_to(-camera.global_basis.z))
+			pas += 1
+			if planete.ici == i and planete.altitude_m(joueur.global_position) - maxf(0.0, planete.altitude_sol_m(joueur.global_position)) < 3.0:
+				break
+		_touche(KEY_W, false)
+		joueur.en_vol = false
+		for k in 400:
+			await arbre.physics_frame
+			if joueur.is_on_floor() or planete.altitude_m(joueur.global_position) < 0.0:
+				break
+		await _attendre(arbre, 5)
+		var haut := planete.altitude_m(joueur.global_position)
+		var sol := maxf(0.0, planete.altitude_sol_m(joueur.global_position))
+		var g := joueur.get_gravity()
+		print("  %s : %.0f s de vol, sol à %.0f m, pieds à %.2f m, %.2f m/s2, regard tourné de %.3f rad au pire" % [f.nom, pas / 60.0, sol, haut - sol, g.length(), pire_rotation])
+		ok = planete.ici == i and pas < 60 * 120 and absf(g.length() / (f.g_m_s2 * pow(f.rayon_m / (f.rayon_m + haut), 2.0)) - 1.0) < 0.01 and ok
+		ok = joueur.up_direction.dot(planete.haut_en(joueur.global_position)) > 0.9999 and haut - sol > -1.0 and haut - sol < 4.0 and pire_rotation < 0.1 and ok
+	joueur.global_transform = Transform3D(base, planete.point_de(depart))
+	planete.recentrer(joueur.global_position.round())
+	planete.choisir_astre()
+	await _attendre(arbre, 90)
+	avant.erase(joueur)
+	ok = _verifier("écart au retour", _pire_saut_m(avant, _places(planete))) and planete.ici == 0 and ok
+	atelier.free()
+	return ok

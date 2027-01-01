@@ -38,6 +38,7 @@ var _vu: Position = null
 func _ready() -> void:
 	planete.recentre.connect(func(_d: Vector3) -> void: _replacer())
 	planete.change.connect(recommencer)
+	planete.astre_change.connect(recommencer)
 	recommencer()
 
 
@@ -53,7 +54,7 @@ func recommencer() -> void:
 	for c: StaticBody3D in _corps.values():
 		c.queue_free()
 	_corps.clear()
-	_semis = Semis.new(planete.relief)
+	_semis = Semis.new(planete.sol)
 	_vu = null
 
 
@@ -69,7 +70,7 @@ func occupe() -> bool:
 
 func _physics_process(_delta: float) -> void:
 	_recevoir()
-	var ici := planete.position_de(planete.joueur.global_position)
+	var ici := planete.locale_de(planete.joueur.global_position)
 	if _vu == null or Vector3(ici.x_m - _vu.x_m, ici.y_m - _vu.y_m, ici.z_m - _vu.z_m).length() > PAS_M:
 		_vu = ici
 		_lister(ici)
@@ -91,14 +92,14 @@ func _lister(ici: Position) -> void:
 	var utiles := {}
 	_voulues.clear()
 	var nb := ceili(portee_m / (0.8 * CELLULE_M))
-	if r - Relief.RAYON_M < 3000.0:
+	if r - planete.sol.rayon_m < minf(3000.0, 0.1 * r) + maxf(0.0, planete.sol.altitude_m(haut.x, haut.y, haut.z)):
 		for i in range(-nb, nb + 1):
 			for j in range(-nb, nb + 1):
 				var e := Vector2(i, j) * 0.8 * CELLULE_M
 				if e.length() > portee_m:
 					continue
-				var d := haut + (base.x * e.x + base.z * e.y) / Relief.RAYON_M
-				var id := Cube.trouver(d.x, d.y, d.z, Semis.NIVEAU)
+				var d := haut + (base.x * e.x + base.z * e.y) / planete.sol.rayon_m
+				var id := Cube.trouver(d.x, d.y, d.z, Semis.NIVEAU + planete.sol.niveau_fin - 13)
 				utiles[id] = e.length()
 				if e.length() < FINE_M:
 					utiles[id + Vector4i(Semis.FINE, 0, 0, 0)] = e.length() + 60.0
@@ -168,7 +169,7 @@ func _creer_corps(c: Semis.Cellule) -> StaticBody3D:
 	for g in c.grottes:
 		Formes.solide(corps, mesh_grotte(c, g).create_trimesh_shape())
 	add_child(corps)
-	corps.global_position = planete.point_de(c.centre)
+	corps.global_position = planete.point_local(c.centre)
 	return corps
 
 
@@ -209,4 +210,4 @@ static func mesh_grotte(c: Semis.Cellule, g: Dictionary) -> ArrayMesh:
 
 func _replacer() -> void:
 	for id in _corps:
-		_corps[id].global_position = planete.point_de(cellules[id].centre)
+		_corps[id].global_position = planete.point_local(cellules[id].centre)

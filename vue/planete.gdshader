@@ -63,7 +63,7 @@ void fragment() {
 	if (m2.b > part) { dessus = SABLE; part = m2.b; }
 	if (m2.a > part) { dessus = TERRE_FORET; part = m2.a; }
 	if (corail > part) { dessus = SABLE; part = corail; }
-	if (glace > part || altitude_m > 740.0) { dessus = NEIGE; }
+	if (glace > part || altitude_m > monde_neige_m) { dessus = NEIGE; }
 	if (altitude_m < 5.0 && m2.a < 0.5) { dessus = SABLE; }
 	vec3 pinceau = mix(touche(dessus, v_plan / 4.0), touche(dessus, v_plan / 31.0), smoothstep(12.0, 90.0, loin));
 	plat *= mix(vec3(1.0), pinceau, 0.75);

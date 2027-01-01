@@ -91,6 +91,7 @@ const GRAND_BALLONS := 9
 class Cellule:
 	var id: Vector4i
 	var centre := Position.new()
+	var rayon_m := Relief.RAYON_M  ## De la planète.
 	## [modèle, place, teinte, part de mousse]
 	var pieces: Array[Array] = []
 	## Les ponts de racines : deux bouts, dans le repère de la cellule.
@@ -110,7 +111,8 @@ func semer(id: Vector4i) -> Cellule:
 	c.id = id
 	var milieu := _direction(id, 0.5, 0.5)
 	var h0 := _relief.altitude_m(milieu[0], milieu[1], milieu[2])
-	var r0 := Relief.RAYON_M + h0
+	var r0 := _relief.rayon_m + h0
+	c.rayon_m = _relief.rayon_m
 	c.centre = Position.new(roundf(milieu[0] * r0), roundf(milieu[1] * r0), roundf(milieu[2] * r0))
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = hash([id, _relief.reglages.graine])
@@ -145,6 +147,8 @@ func _poser(c: Cellule, milieu: int, semis: Array, hasard: RandomNumberGenerator
 	var tour := hasard.randf_range(0.0, TAU)
 	var taille: float = lerpf(semis[2], semis[3], roundf(hasard.randf() * (TAILLES - 1)) / (TAILLES - 1))
 	var nuance := hasard.randf_range(0.88, 1.1)
+	if _relief.fiche and milieu in [Archipel.CHAMPI, Archipel.MARAIS, Archipel.CORAIL]:
+		taille *= _relief.fiche.geant
 	if semis[6] and not _relief.bosquet(d, 0.35 * (tirage - 0.5)):
 		return
 	var h := _relief.altitude_m(d[0], d[1], d[2])
@@ -153,9 +157,9 @@ func _poser(c: Cellule, milieu: int, semis: Array, hasard: RandomNumberGenerator
 		etage.x = 0.3
 	if h < etage.x or h > etage.y or tirage > _parts(d, h).get(milieu, 0.0):
 		return
-	if milieu != Archipel.GLACE and h > 640.0 and semis[0] not in A_TEINDRE:
+	if milieu != Archipel.GLACE and h > 640.0 and not _relief.fiche and semis[0] not in A_TEINDRE:
 		return  # au-dessus, plus rien ne pousse
-	var plan := Relief.plan(d)
+	var plan := _relief.place(d)
 	var emprise: float = EMPRISES.get(semis[0], 0.0) * taille
 	if is_finite(plan.x):
 		var large: float = maxf((4.0 if semis[2] < 3.0 else 9.0) + taille, emprise + 4.0)
@@ -204,14 +208,14 @@ func _eboulis(c: Cellule, hasard: RandomNumberGenerator) -> void:
 		var n := _normale(d, h, base, 11.0)
 		if n.dot(base.y) > 0.86 or _normale(d, h, base, 1.5).dot(base.y) < 0.72:
 			continue  # il faut une paroi au-dessus, et un sol où s'arrêter
-		var plan := Relief.plan(d)
+		var plan := _relief.place(d)
 		if is_finite(plan.x) and (_relief.archipel.ecart_chemin_m(plan) < 7.0 or _relief.rivieres.ecart_m(plan.x, plan.y) < 1.0
 				or not _relief.grottes.entrees_pres(plan.x, plan.y, 8.0).is_empty()):
 			continue
 		var milieu := _milieu_dominant(d, h)
 		for k in hasard.randi_range(2, 6):
 			var taille := lerpf(0.25, 1.1, roundf(pow(hasard.randf(), 2.0) * 4.0) / 4.0)
-			var ecart := (base.x * hasard.randfn(0.0, 3.0) + base.z * hasard.randfn(0.0, 3.0)) / Relief.RAYON_M
+			var ecart := (base.x * hasard.randfn(0.0, 3.0) + base.z * hasard.randfn(0.0, 3.0)) / _relief.rayon_m
 			var l := sqrt(pow(d[0] + ecart.x, 2.0) + pow(d[1] + ecart.y, 2.0) + pow(d[2] + ecart.z, 2.0))
 			var q := PackedFloat64Array([(d[0] + ecart.x) / l, (d[1] + ecart.y) / l, (d[2] + ecart.z) / l])
 			var penche := base * Basis(Vector3(cos(tour), 0.0, sin(tour)), hasard.randf_range(0.0, 0.7)) * Basis(Vector3.UP, tour + k)
@@ -221,7 +225,7 @@ func _eboulis(c: Cellule, hasard: RandomNumberGenerator) -> void:
 
 ## Arches sur les sentiers, arbre géant, jardins suspendus, entrées de grotte : ce qu'on remarque de loin.
 func _lieux(c: Cellule, hasard: RandomNumberGenerator) -> void:
-	var centre := Relief.plan(_direction(c.id, 0.5, 0.5))
+	var centre := _relief.place(_direction(c.id, 0.5, 0.5))
 	if not is_finite(centre.x) or centre.length() > Archipel.RAYON_M:
 		return
 	for ou in _relief.geants:
@@ -323,7 +327,7 @@ func _au(c: Cellule, ou: Vector2, altitude: float) -> Vector3:
 
 
 static func _point(c: Cellule, d: PackedFloat64Array, altitude: float) -> Vector3:
-	var r := Relief.RAYON_M + altitude
+	var r := c.rayon_m + altitude
 	return Vector3(d[0] * r - c.centre.x_m, d[1] * r - c.centre.y_m, d[2] * r - c.centre.z_m)
 
 
@@ -346,9 +350,9 @@ func _normale(d: PackedFloat64Array, h: float, base: Basis, pas: float) -> Vecto
 
 
 func _hauteur_a_cote(d: PackedFloat64Array, sens: Vector3, pas: float) -> float:
-	var x := d[0] + sens.x * pas / Relief.RAYON_M
-	var y := d[1] + sens.y * pas / Relief.RAYON_M
-	var z := d[2] + sens.z * pas / Relief.RAYON_M
+	var x := d[0] + sens.x * pas / _relief.rayon_m
+	var y := d[1] + sens.y * pas / _relief.rayon_m
+	var z := d[2] + sens.z * pas / _relief.rayon_m
 	var l := sqrt(x * x + y * y + z * z)
 	return _relief.altitude_m(x / l, y / l, z / l)
 
@@ -356,7 +360,7 @@ func _hauteur_a_cote(d: PackedFloat64Array, sens: Vector3, pas: float) -> float:
 ## Les milieux d'un point, avec la prairie et la plage. Seulement ceux qui comptent.
 func _parts(d: PackedFloat64Array, h: float) -> Dictionary:
 	var liste := _relief.milieux_en(d[0], d[1], d[2], h)
-	var plage := 1.0 - smoothstep(5.0, 9.0, h)
+	var plage := 0.0 if _relief.fiche else 1.0 - smoothstep(5.0, 9.0, h)
 	var total := {}
 	var reste := 1.0
 	plage *= 1.0 - smoothstep(0.3, 0.6, liste[Archipel.MARAIS])
