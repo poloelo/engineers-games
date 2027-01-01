@@ -107,11 +107,11 @@ func _batir() -> void:
 	for i in 3:
 		Formes.boite(corps, Vector3(0.36, 0.014, 0.28), Formes.CUIVRE.darkened(0.12 * i), Transform3D(Basis(Vector3.UP, 0.2 + 0.25 * i), TAS + Vector3(0.0, 0.21 + 0.018 * i, 0.0)), false)
 	Formes.boite(corps, Vector3(0.44, 0.2, 0.34), Formes.BOIS, Transform3D(Basis(Vector3.UP, 0.2), TAS + Vector3(0.0, 0.1, 0.0)))
-	# Pour s'installer, on peut viser n'importe où dans l'abri.
+	# Pour s'installer, on peut viser n'importe où dans l'abri, debout et le regard droit devant aussi.
 	var volume := Formes.corps("forge", Formes.VISABLE)
 	var v := BoxShape3D.new()
-	v.size = Vector3(3.6, 1.2, 1.5)
-	Formes.solide(volume, v, Formes.en(0.0, 0.6, 0.0))
+	v.size = Vector3(3.9, 2.3, 1.5)
+	Formes.solide(volume, v, Formes.en(0.0, 1.15, 0.0))
 	add_child(corps)
 	add_child(volume)
 
@@ -387,7 +387,12 @@ func _viser() -> void:
 	for nom: String in POSTES:
 		var boite := AABB(POSTES[nom][0] - POSTES[nom][1], 2.0 * POSTES[nom][1])
 		var ou: Variant = boite.intersects_ray(rayon[0], rayon[1])
-		if ou != null and rayon[0].distance_to(ou) < proche:
+		if ou == null:
+			continue
+		if nom == "anneau":
+			survol = nom  # il dépasse derrière la forme : dès qu'on le voit, on peut le cliquer
+			return
+		if rayon[0].distance_to(ou) < proche:
 			proche = rayon[0].distance_to(ou)
 			survol = nom
 

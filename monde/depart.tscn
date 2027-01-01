@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://monde/joueur.gd" id="joueur"]
+[ext_resource type="Script" path="res://monde/planete.gd" id="planete"]
+
+[sub_resource type="CapsuleShape3D" id="forme_joueur"]
+radius = 0.25
+height = 1.7
+
+[node name="Atelier" type="Node3D"]
+
+[node name="Planete" type="Node3D" parent="." node_paths=PackedStringArray("joueur")]
+script = ExtResource("planete")
+joueur = NodePath("../Joueur")
+
+[node name="Joueur" type="CharacterBody3D" parent="." node_paths=PackedStringArray("planete")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.86, 1.1)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("joueur")
+planete = NodePath("../Planete")
+
+[node name="Forme" type="CollisionShape3D" parent="Joueur"]
+shape = SubResource("forme_joueur")
+
+[node name="Camera" type="Camera3D" parent="Joueur"]
+transform = Transform3D(1, 0, 0, 0, 0.8660254, 0.5, 0, -0.5, 0.8660254, 0, 0.7, 0)
+fov = 70.0
+near = 0.05

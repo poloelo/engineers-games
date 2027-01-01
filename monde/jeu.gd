@@ -961,7 +961,7 @@ func _descendre() -> void:
 
 # --- Touche E ---
 
-## Renvoie false si rien n'est à portée : le fourneau peut alors répondre.
+## Renvoie false si rien n'est à portée : rien ne répond.
 func utiliser() -> bool:
 	if pousse_brouette:
 		lacher_brouette()

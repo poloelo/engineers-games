@@ -1,0 +1,189 @@
+extends Control
+## Le nom de ce qu'on regarde, et la touche qui s'en sert, sous le viseur. À la forge : le geste du moment.
+## Demande de Paul (01/01/2027) : il ne savait pas à quoi servaient les objets du départ.
+## Ça dit à quoi sert une chose, pas comment réussir. Les nombres restent dans F3.
+
+const Jeu := preload("res://monde/jeu.gd")
+const Recolte := preload("res://monde/recolte.gd")
+const Forge := preload("res://monde/forge.gd")
+const Arbres := preload("res://monde/arbres.gd")
+const Mine := preload("res://monde/mine.gd")
+const Machine := preload("res://monde/machine.gd")
+const Habillage := preload("res://vue/habillage.gd")
+
+const OBJETS := {"bois": "Bûche", "pierre": "Pierre", "cuivre": "Cuivre", "seau": "Seau"}
+const RESERVES := {"bois": "Réserve de bois", "pierre": "Réserve de pierre", "cuivre": "Réserve de cuivre"}
+const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler", "anneau": "Anneau : relever la pièce", "tas": "Prendre une plaque neuve"}
+const RECOIT := {"tas": "Réserve", "brouette": "Brouette", "machine": "Ta machine", "bateau": "Bateau"}
+const FROID_K := 700.0  # en dessous, le cuivre durcit sous les coups
+
+@export var recolte: Recolte
+
+var _vu := ["", "", ""]  # le nom, le geste, et le poste de la forge sous la souris
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resized.connect(queue_redraw)
+
+
+func _physics_process(_delta: float) -> void:
+	var jeu := recolte.jeu
+	var vu := ["", "", ""]
+	if jeu.en_cours and not jeu.bleu.visible:
+		if jeu.forge and jeu.forge.ouverte:
+			vu = _a_la_forge(jeu.forge)
+		elif jeu.pose_en_cours:
+			vu = ["Poser ta machine", "Clic : poser ici    B : annuler", ""]
+		else:
+			vu = _ce_qu_on_regarde(jeu) + [""]
+	if vu != _vu or vu[2]:
+		_vu = vu
+		queue_redraw()
+
+
+# --- Dehors ---
+
+func _ce_qu_on_regarde(jeu: Jeu) -> Array:
+	if jeu.a_bord:
+		return ["", ""]
+	if jeu.pousse_brouette:
+		return ["Brouette", "E : lâcher. Près des réserves, elle se vide seule"]
+	var v := jeu.viser()
+	var corps: Node = v.collider if v else null
+	var porte: String = jeu.porte.get("quoi", "")
+	if recolte.tenu:
+		# Un gros rondin cache ce qu'il y a derrière : on regarde à travers, comme le fait le clic.
+		var la: String = RECOIT.get(recolte.derriere_tenu().get_meta("role", "") if recolte.derriere_tenu() else "", "")
+		return [la, "Clic : mettre dedans" if la else "E : lâcher"]
+	match corps.get_meta("role", "") if corps else "":
+		"forge":
+			return ["Forge : faire une pièce de tes mains", "E : s'installer"]
+		"outil":
+			return ["Hache" if corps.get_meta("outil") == "hache" else "Pioche", "E : prendre"]
+		"objet":
+			if porte:
+				return ["", "Clic : poser"]
+			for p in jeu.poses:
+				if p.noeud == corps:
+					return [OBJETS[p.quoi], "Clic : prendre"]
+		"tas":
+			var nom: String = RESERVES[corps.get_meta("quoi")] + " : elle paie tes machines"
+			if porte and porte != "seau":
+				return [nom, "Clic : déposer"]
+			return [nom, "E : vider ton sac" if recolte.sac_kg() > 0.0 else "Clic : en reprendre    Tab : dessiner une machine    B : la poser"]
+		"bassin":
+			return ["Eau douce pour ta machine", "Clic : remplir le seau" if porte == "seau" else "Il faut un seau"]
+		"brouette":
+			if porte:
+				return ["Brouette", "Clic : mettre dedans"]
+			return ["Brouette", "E : pousser" + ("    Clic : reprendre" if jeu.brouette.contenu else "")]
+		"machine":
+			return _machine(corps as Machine, porte)
+		"mine":
+			return ["Mine noyée, pleine de cuivre", "La roue de la pompe attend une machine posée tout près (B)"]
+		"cale":
+			return ["Cale : construire un bateau", "E : construire, avec le bois et le cuivre de la réserve d'ici"]
+		"bateau":
+			return ["Bateau", "Clic : charger" if porte else "E : monter    B : y poser ta machine"]
+		"phare":
+			return ["La tour", "E : allumer" if not jeu.lumiere_allumee else ""]
+		"bois":
+			return ["Tronc" if corps.ancre else "Rondin", _frapper("hache", "pour l'abattre") if corps.ancre else "E : porter ou traîner" + _couper()]
+		"bloc":
+			return ["Rocher", _frapper("pioche", "dans ses fentes") if corps.ancre else "E : ramasser"]
+		"arbre":
+			return ["Arbre", _frapper("hache", "pour l'abattre")]
+		"decor":
+			var trouve := recolte.decor.piece_touchee(corps, v.shape)
+			var nom: String = trouve[0].pieces[trouve[1]][0] if trouve else ""
+			if nom in Arbres.COUPABLES:
+				return ["Arbre", _frapper("hache", "pour l'abattre")]
+			if nom.begins_with("bloc_"):
+				return ["Rocher", _frapper("pioche", "dans ses fentes")]
+	return ["", ""]
+
+
+func _frapper(outil: String, pourquoi: String) -> String:
+	if recolte.en_main == outil:
+		return "Clic : tenir pour lever, lâcher pour frapper"
+	if outil in recolte.possedes:
+		return "%d : sortir la %s %s" % [1 if outil == "hache" else 2, outil, pourquoi]
+	return "Il faut la %s, près de l'atelier" % outil
+
+
+func _couper() -> String:
+	return "    Clic : couper" if recolte.en_main == "hache" else ""
+
+
+func _machine(m: Machine, porte: String) -> Array:
+	if porte == "seau":
+		return ["Ta machine", "Clic : verser l'eau"]
+	if porte == "bois":
+		return ["Ta machine", "Clic : donner la bûche"]
+	var p := m.posee
+	var manque: Array[String] = []
+	if p.bois_kg <= 0.0:
+		manque.append("du bois")
+	if p.eau_kg <= 0.0 and p.niveau() < 0.3:
+		manque.append("de l'eau")
+	if manque and not p.allumee:
+		return ["Ta machine", "Il lui faut " + " et ".join(manque) + "    X : démonter"]
+	if not p.allumee:
+		return ["Ta machine", "E : allumer    X : démonter"]
+	if absf(p.vitesse_rad_s()) > 1.0:
+		return ["Ta machine tourne", "Maj + E : éteindre"]
+	return ["Ta machine chauffe", "E : lancer le volant, quand la pression est là    T maintenu : accélérer le temps"]
+
+
+# --- À la forge ---
+
+func _a_la_forge(f: Forge) -> Array:
+	if f.en_attente:
+		return ["", "", ""]
+	var t := f.tole
+	var nom := "Forge"
+	var geste := ""
+	match t.lieu:
+		Forge.Tole.Lieu.FEU:
+			nom = "La plaque chauffe"
+			geste = "Clic droit : la porter sur l'enclume"
+		Forge.Tole.Lieu.ENCLUME:
+			if t.plus_chaud_k() < FROID_K:
+				nom = "Le cuivre est froid, il durcit"
+				geste = "Clic droit : la remettre au feu"
+			else:
+				nom = "Étaler la plaque"
+				geste = "Tenir le clic pour lever la masse, lâcher pour frapper    Assez grande : cliquer la forme, à droite"
+		Forge.Tole.Lieu.FORME:
+			if t.roule < 1.0:
+				nom = "Rouler la plaque en tube"
+				geste = "Tenir le clic et pousser la souris vers le haut"
+			elif not t.est_fermee():
+				nom = "Fermer la couture"
+				geste = "Tenir le clic et suivre la fente au chalumeau"
+			else:
+				nom = "Le tube est fermé"
+				geste = "Cliquer l'anneau bleu : il part dans le monde bleu"
+	return [nom, geste + "    E : sortir", POSTES.get(f.survol, "") if f.trajet >= 1.0 and f.scan < 0.0 else ""]
+
+
+# --- Dessin ---
+
+func _draw() -> void:
+	var k := size.y / Habillage.HAUTEUR_PX
+	var forge := recolte.jeu.forge if recolte.jeu.en_cours else null
+	var dedans: bool = forge != null and forge.ouverte
+	var y := size.y * (0.9 if dedans else 0.56)
+	_ecrire(_vu[0], Vector2(0.0, y), size.x, roundi(25.0 * k), Habillage.TRAIT)
+	_ecrire(_vu[1], Vector2(0.0, y + 28.0 * k), size.x, roundi(19.0 * k), Habillage.PALE)
+	if dedans and _vu[2]:
+		_ecrire(_vu[2], forge.souris_px + Vector2(-200.0, -18.0) * k, 400.0 * k, roundi(20.0 * k), Habillage.CHAUD)
+
+
+func _ecrire(texte: String, ou: Vector2, large: float, corps: int, couleur: Color) -> void:
+	if texte.is_empty() or corps < 1:
+		return
+	var police := ThemeDB.fallback_font
+	draw_string_outline(police, ou, texte, HORIZONTAL_ALIGNMENT_CENTER, large, corps, maxi(2, corps / 3), Color(0.02, 0.05, 0.1, 0.8))
+	draw_string(police, ou, texte, HORIZONTAL_ALIGNMENT_CENTER, large, corps, couleur)
