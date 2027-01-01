@@ -158,7 +158,7 @@ func calme(est: float, nord: float) -> float:
 # --- Le relief ---
 
 ## Ce que chaque milieu garde des grandes chaînes. Le sel et le marais n'en ont pas : ce sont des poches.
-const CHAINES := {FORET: 1.0, ROUGE: 0.55, CIEL: 0.6, FEU: 0.6, GLACE: 0.9, CHAMPI: 0.75, SEL: 0.0, SOURCES: 0.9, MARAIS: 0.0, CORAIL: 0.5}
+const CHAINES := {FORET: 1.0, ROUGE: 0.55, CIEL: 0.6, FEU: 0.6, GLACE: 0.9, CHAMPI: 0.75, SEL: 0.0, SOURCES: 0.3, MARAIS: 0.0, CORAIL: 0.5}
 
 
 ## L'ossature : des chaînes de collines et de falaises qui se rejoignent et enferment des plaines.
@@ -377,7 +377,7 @@ func degager(riviere_en: Callable) -> void:
 		var t := _tours[maille]
 		for k in 9:
 			var q := Vector2(t.x, t.y) + Vector2.from_angle(k * TAU / 9.0) * (t.z + 2.0 * RAMPE_M)
-			if riviere_en.call(q.x, q.y) < 40.0:
+			if is_finite(riviere_en.call(q.x, q.y)):
 				_tours.erase(maille)
 				break
 
@@ -440,7 +440,7 @@ func _tours_m(est: float, nord: float, cote_m: float, tours_max: int) -> float:
 static func _tour_m(e: Vector2, r: float, t: Vector4) -> float:
 	var angle := e.angle()
 	# Contour irrégulier, le même à toutes les hauteurs.
-	var creux := 1.0 + 0.10 * sin(3.0 * angle + t.z) + 0.05 * sin(7.0 * angle + t.w)
+	var creux := 1.0 + 0.07 * sin(3.0 * angle + t.z) + 0.03 * sin(7.0 * angle + t.w)
 	var u := maxf(0.0, (r / creux - t.z) / RAMPE_M) + angle / TAU + 0.5
 	# Une spire par tranche de hauteur, pour que la rampe ne dépasse jamais 13 degrés.
 	var spires := maxf(1.0, t.w / (0.22 * TAU * (t.z + RAMPE_M)))

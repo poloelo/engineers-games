@@ -136,7 +136,7 @@ void fragment() {
 	SPECULAR = 0.0;
 	if (UV2.x < -0.01) {
 		// Un bassin : l'eau chaude est bleue au milieu, verte puis ocre au bord, selon ce qui y vit.
-		float eau = clamp(-UV2.x, 0.0, 1.0);
+		float eau = clamp(-UV2.x, 0.0, 1.0) * smoothstep(0.90, 0.97, pente);  // l'eau ne tient pas sur une pente
 		float ride = texture(bruit, v_plan / 7.0 + vec2(0.01, 0.02) * TIME).r - 0.5;
 		vec3 bain = mix(ecran(0.93, 0.60, 0.26), ecran(0.50, 0.78, 0.58), smoothstep(0.15, 0.5, eau));
 		bain = mix(bain, ecran(0.20, 0.66, 0.78), smoothstep(0.45, 0.95, eau));
