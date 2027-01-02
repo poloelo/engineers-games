@@ -6,7 +6,7 @@ const ANCIENNE := "user://monde.json"  ## Du temps où il n'y avait qu'une parti
 var dossier := "user://parties/"
 
 
-## De la dernière jouée à la plus ancienne : {fichier, nom, personnage, monde, graine, duree_s, date_s, image}.
+## De la dernière jouée à la plus ancienne : {fichier, nom, personnage, monde, graine, dev, duree_s, date_s, image}.
 func lister() -> Array[Dictionary]:
 	_reprendre_l_ancienne()
 	var liste: Array[Dictionary] = []
@@ -18,7 +18,7 @@ func lister() -> Array[Dictionary]:
 		if e is not Dictionary or not e.has("joueur") or not e.has("monde"):
 			continue
 		liste.append({"fichier": dossier + f, "nom": e.get("nom", ""), "personnage": e.get("personnage", {}).get("nom", ""),
-				"monde": e.monde, "graine": int(e.monde.get("graine", 0)), "duree_s": float(e.get("duree_s", 0.0)),
+				"monde": e.monde, "graine": int(e.monde.get("graine", 0)), "dev": bool(e.get("dev", true)), "duree_s": float(e.get("duree_s", 0.0)),
 				"date_s": FileAccess.get_modified_time(dossier + f), "image": image(dossier + f)})
 	liste.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.date_s > b.date_s or a.date_s == b.date_s and a.fichier > b.fichier)
 	return liste

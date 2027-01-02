@@ -271,7 +271,7 @@ func aller_milieu(milieu: int, en_vol := false) -> bool:
 ## nom -> endroits, en (est, nord, altitude du sol ou NAN).
 func lieux() -> Dictionary:
 	var a := jeu.archipel()
-	var l := {"Départ": [jeu.REVEIL], "Forge": [_devant_forge()], "Mine": [Vector2(jeu.MINE.x, jeu.MINE.y + 3.0)], "Plage": [jeu.plage(4.0, 8.0)],
+	var l := {"Départ": [jeu.reveil()], "Forge": [_devant_forge()], "Mine": [Vector2(jeu.MINE.x, jeu.MINE.y + 3.0)], "Plage": [jeu.plage(4.0, 8.0)],
 			"Sommet": [a.sommet], "Lumière": [a.phare + Vector2(6.0, 0.0)], "Deuxième île": [a.ile2],
 			"Lac": Array(a.lacs).map(func(v: Vector2) -> Vector2: return v + Vector2(1.9 * Archipel.LAC_M, 0.0)),
 			"Arbre géant": Array(jeu.planete.relief.geants).map(func(v: Vector2) -> Vector2: return v + Vector2(14.0, 0.0)),
@@ -320,7 +320,7 @@ func refaire(reglages: Reglages) -> void:
 		jeu.sauvegarder()
 		jeu.fichier = essai
 		DirAccess.make_dir_recursive_absolute(essai.get_base_dir())
-	jeu.commencer({"nom": "Essai de dev", "personnage": jeu.personnage, "monde": reglages.en_texte()})
+	jeu.commencer({"nom": "Essai de dev", "dev": true, "personnage": jeu.personnage, "monde": reglages.en_texte()})
 	vus.clear()
 	tours_de_lieu.clear()
 	_retours.clear()

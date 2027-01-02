@@ -90,6 +90,7 @@ func _ready() -> void:
 	_construire()
 	_panneau.hide()
 	chronometrer()
+	menu.partie_dev.connect(_tout_donner)
 
 
 func _exit_tree() -> void:
@@ -336,7 +337,7 @@ func dire(texte: String) -> void:
 # --- À chaque image ---
 
 func _process(delta: float) -> void:
-	# Le mode dev coupé depuis le menu : tout redevient comme pour un joueur.
+	# Une partie sans mode dev : tout redevient comme pour un joueur.
 	if not ModeDev.actif:
 		if visible:
 			_tout_rendre()
@@ -368,6 +369,14 @@ func _process(delta: float) -> void:
 	_heure_texte.text = "Soleil : %s" % ("%d h %02d" % [int(heure), int(fmod(heure, 1.0) * 60.0)] if is_finite(heure) else "celui du jeu")
 	_detail.text = _resume()
 	_suivre_recolte()
+
+
+## Une partie en dev commence : les outils en main, la réserve pleine, et le panneau ouvert sur les machines.
+func _tout_donner() -> void:
+	get_parent().get_node("Recolte").donner_outils()
+	outils.remplir_depots()
+	_montrer_onglet("Moi")
+	ouvrir()
 
 
 func _tout_rendre() -> void:

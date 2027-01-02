@@ -435,6 +435,9 @@ func _regler() -> void:
 	await _taper(KEY_TAB)
 	var bleu := jeu.bleu
 	await _verifier(bleu.visible, "le monde bleu ne s'ouvre pas")
+	await _verifier(bleu.plan.pieces.is_empty(), "la feuille bleue n'est pas vide au départ")
+	(scene.get_node("MondeBleu/Bande/Barre").boutons["poser avec_pompe"] as Button).pressed.emit()
+	await _verifier(not bleu.plan.pieces.is_empty(), "le modèle ne se pose pas")
 	for id: String in bleu.plan.pieces.keys():
 		var piece: Dictionary = bleu.plan.pieces[id]
 		match [reglage, piece.type]:
