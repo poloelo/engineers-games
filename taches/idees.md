@@ -80,7 +80,12 @@ Idées de Claude, pas validées :
 - Un poulailler qui se ferme seul le soir, avec l'horloge ou une cellule : la première machine qui protège quelque chose.
 - L'eau de la chaudière passe d'abord dans un serpentin, chauffe une serre, et arrive tiède aux plantes.
 
+## Une grotte noyée à pomper (Claude, pas validé)
+
+L'ancienne mine le faisait, sans qu'on comprenne quoi faire. À reprendre seulement si l'on voit le minerai sous l'eau claire depuis l'entrée, et l'eau qui baisse dès que la pompe tourne.
+
 ## Génération du monde, à reprendre après le passage de la roche (Paul, 02/01/2027, 14:28)
 
 - Elle n'est pas parfaite, il a deux ou trois remarques à donner.
 - Peut-être un monde de départ plus petit, une planète plus petite, avec des options de création à revoir.
+- La première grotte est à 580 m du départ dans certains mondes, à 2 080 m dans d'autres, et la rivière la plus proche à 350 m au moins. À rapprocher et à garantir.

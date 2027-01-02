@@ -145,7 +145,7 @@ func test_monter(p_arbre: SceneTree) -> bool:
 	jeu._descendre_du_chariot()
 	await _attendre(30)
 	ok = _dire("Descendu, à côté (m)", not jeu.a_bord and jeu.joueur.global_position.distance_to(c.siege.global_position) < 3.0, jeu.joueur.global_position.distance_to(c.siege.global_position)) and ok
-	ok = _dire("Pas de câble à un chariot", not jeu.tient_en_place(c.machine) and jeu.machine_de_la_pompe() == null, "") and ok
+	ok = _dire("Pas de câble à un chariot", not jeu.tient_en_place(c.machine), "") and ok
 	jeu._retirer(jeu.machines.pop_back())
 	await _attendre(3)
 	ok = _dire("Démonté, il ne reste rien", jeu.planete.objets.all(func(o: Node) -> bool: return not o is Chariot), jeu.machines.size()) and ok

@@ -1,7 +1,6 @@
 extends RefCounted
-## Les lois ajoutées pour la partie : machine posée dehors, mine noyée, bateau.
+## Les lois ajoutées pour la partie : machine posée dehors, bateau.
 
-const Galerie := preload("res://sim/galerie.gd")
 const Coque := preload("res://sim/coque.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
 const Exemples := preload("res://sim/exemples.gd")
@@ -11,22 +10,6 @@ func _proche(nom: String, valeur: float, attendu: float, tolerance: float) -> bo
 	var ok := absf(valeur - attendu) <= tolerance
 	print("%s %s : attendu %s, obtenu %s (tolérance %s)" % ["ok    " if ok else "ECART ", nom, String.num(attendu, 6), String.num(valeur, 6), String.num(tolerance, 9)])
 	return ok
-
-
-# Pleine : 1000 x 1,1 x (1,2 x 1,9 + 1,9² / 0,85) = 7179,76 kg.
-# Pompe au bord : 1000 x 9,81 x 0,3 x 0,0038 / (2 pi x 0,6) = 2,96649 N.m.
-# 1000 J y montent 1000 x 0,6 / (9,81 x 0,3) = 203,874 kg.
-func test_mine_noyee() -> bool:
-	var g := Galerie.new()
-	var ok := _proche("Eau de la mine pleine (kg)", g.eau_kg, 7179.76, 0.01)
-	ok = _proche("Hauteur retrouvée (m)", g.hauteur_m(), 1.9, 1e-9) and ok
-	ok = _proche("Couple de la pompe (N.m)", g.couple_pompe_nm(), 2.96649, 1e-4) and ok
-	g.avancer(1.0, 1000.0)
-	ok = _proche("Eau montée (kg)", g.montee_kg, 203.874, 0.001) and ok
-	for i in 600:
-		g.avancer(1.0, 100.0 if i < 300 else 0.0)
-	ok = _proche("Eau conservée (kg)", g.eau_kg + g.montee_kg - g.venue_kg, 7179.76, 0.01) and ok
-	return _proche("Travail utile, 60 % du reçu (J)", g.travail_utile_j, 0.6 * 31000.0, 1e-6) and ok
 
 
 # 1000 kg sur 4,2 m² d'eau de mer : 1000 / (1025 x 4,2) = 0,232288 m.

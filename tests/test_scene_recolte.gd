@@ -223,7 +223,7 @@ func test_decor_coupable_et_sauvegarde(p_arbre: SceneTree) -> bool:
 	return ok
 
 
-## Au départ, il ne reste que le neuf : la forge, la mine, les arbres, les outils et les blocs de roche.
+## Au départ, il ne reste que le neuf : la forge, la mare, les arbres, les outils et les blocs de roche.
 func test_depart_sans_vieux_objets(p_arbre: SceneTree) -> bool:
 	await _ouvrir(p_arbre)
 	var roles := {}
@@ -231,9 +231,9 @@ func test_depart_sans_vieux_objets(p_arbre: SceneTree) -> bool:
 		var a: Vector4 = jeu._ancres[n]
 		if Vector2(a.x, a.y).length() < 60.0:
 			roles[n.get_meta("role", "")] = true
-	var ok := _dire("Ce qui entoure le départ", roles.keys().all(func(r: String) -> bool: return r in ["arbre", "mine", "forge", "", "objet"]), roles.keys())
-	var poses := jeu.poses.filter(func(p: Dictionary) -> bool: return Vector2(p.est, p.nord).length() < 60.0 and p.quoi != "seau" and not jeu.mine.dedans(jeu.mine.global_transform.affine_inverse() * p.noeud.global_position))
-	ok = _dire("Rien de semé par terre hors de la mine", poses.is_empty(), poses.size()) and ok
+	var ok := _dire("Ce qui entoure le départ", roles.keys().all(func(r: String) -> bool: return r in ["arbre", "forge", "", "objet"]), roles.keys())
+	var poses := jeu.poses.filter(func(p: Dictionary) -> bool: return Vector2(p.est, p.nord).length() < 60.0 and p.quoi != "seau")
+	ok = _dire("Rien de semé par terre", poses.is_empty(), poses.size()) and ok
 	_fermer()
 	return ok
 
@@ -287,20 +287,24 @@ func test_rondin_donne_par_la_manette(p_arbre: SceneTree) -> bool:
 	return ok
 
 
-## Le seau se remplit dans la mine, et l'eau prise manque à la mine. Sur l'herbe, il se pose.
-func test_seau_dans_la_mine(p_arbre: SceneTree) -> bool:
+## Le seau se remplit dans la mare, à deux pas du départ. Sur l'herbe, il se pose.
+func test_seau_dans_la_mare(p_arbre: SceneTree) -> bool:
 	await _ouvrir(p_arbre)
-	var m := jeu.mine
-	var avant: float = m.galerie.eau_kg
+	var rivieres := jeu.planete.relief.rivieres
+	var bord := jeu.au_bord_de_la_mare()
+	var ok := _dire("À moins de 45 m du réveil (m)", bord.distance_to(jeu.reveil()) < 45.0, bord)
+	var fond: float = rivieres.surface_m(rivieres.mare.x, rivieres.mare.y) - jeu.sol_m(rivieres.mare.x, rivieres.mare.y)
+	ok = _dire("Profondeur (m)", fond > 0.35 and fond < 0.7, fond) and ok
+	ok = _dire("Le bord est au sec", rivieres.surface_m(bord.x, bord.y) < jeu.sol_m(bord.x, bord.y), jeu.sol_m(bord.x, bord.y)) and ok
+	ok = _dire("Deux seaux y attendent", jeu.poses.filter(func(p: Dictionary) -> bool: return p.quoi == "seau" and Vector2(p.est, p.nord).distance_to(bord) < 2.0).size() == 2, bord) and ok
 	jeu.porte = {"quoi": "seau", "kg": 1.0, "eau_kg": 4.0}
-	jeu.joueur.global_position = m.global_transform * Vector3(0.0, 2.8, -5.6)
+	jeu.teleporter(bord.x, bord.y, jeu.sol_m(bord.x, bord.y) + 0.87)
 	await _attendre(2)
-	_regarder(m.global_transform * Vector3(0.0, 1.0, -7.1))
+	var vers := bord + (rivieres.mare - bord).normalized() * 2.0
+	_regarder(jeu.point(vers.x, vers.y, jeu.sol_m(vers.x, vers.y)))
 	await _attendre(1)
 	jeu.cliquer()
-	var pris: float = avant - m.galerie.eau_kg
-	var ok := _dire("Eau dans le seau (kg)", absf(jeu.porte.get("eau_kg", 0.0) - jeu.SEAU_EAU_KG) < 1e-9, jeu.porte)
-	ok = _dire("Eau en moins dans la mine, 6 kg à 1 kg d'infiltration près", absf(pris - 6.0) < 1.0, pris) and ok
+	ok = _dire("Eau dans le seau (kg)", absf(jeu.porte.get("eau_kg", 0.0) - jeu.SEAU_EAU_KG) < 1e-9, jeu.porte) and ok
 	jeu.teleporter(0.5, 2.0, jeu.sol_m(0.5, 2.0) + 0.87)
 	_regarder(jeu.point(0.5, 3.2, jeu.sol_m(0.5, 3.2)))
 	await _attendre(1)

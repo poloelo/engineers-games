@@ -9,7 +9,6 @@ const Forge := preload("res://monde/forge.gd")
 const Arbres := preload("res://monde/arbres.gd")
 const Bloc := preload("res://monde/bloc.gd")
 const Blocs := preload("res://monde/blocs.gd")
-const Mine := preload("res://monde/mine.gd")
 const Machine := preload("res://monde/machine.gd")
 const Habillage := preload("res://vue/habillage.gd")
 
@@ -108,10 +107,6 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 			if porte:
 				return _machine(corps.get_parent() as Machine, porte)
 			return _prise(jeu, corps.get_parent() as Machine, corps.get_meta("prise"))
-		"mine":
-			if porte == "seau":
-				return ["Mine noyée", "Clic dans l'eau : remplir le seau"]
-			return ["Mine noyée, pleine de cuivre", "La roue de la pompe attend une machine posée tout près (B)"]
 		"cale":
 			return ["Cale : construire un bateau", "E : construire, avec le bois et le cuivre de la réserve d'ici"]
 		"bateau":

@@ -27,7 +27,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Dans le monde bleu | Clic sur un levier ou un interrupteur : le manœuvrer. Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
 | B puis clic | poser sa machine dehors ou dans le bateau. Dehors, elle prend ce qui traîne à moins de 15 m, et le sac |
 | X | démonter la machine regardée, tout est rendu, par terre ou au dépôt de la plage |
-| T maintenu | le temps des machines, de la mine et du bateau passe plus vite |
+| T maintenu | le temps des machines et du bateau passe plus vite |
 | H | rentrer au départ si on est coincé |
 | Échap | menu. La partie se garde seule |
 | À la forge, souris | cliquer un poste y porte la plaque, clic droit : du feu à l'enclume et retour |
@@ -40,7 +40,7 @@ Regarder une chose donne son nom et la touche qui s'en sert.
 On se réveille devant l'atelier, les mains vides.
 
 - L'atelier : la forge sous son abri, la cage à marteaux, la hache dans son billot et la pioche plantée à côté.
-- La mine noyée, avec deux seaux au pied de sa rampe.
+- Une mare à une trentaine de mètres, avec deux seaux au bord.
 - Des arbres à couper et neuf blocs de roche à casser, dont trois tachés de vert, qui cachent du cuivre.
 
 Rien d'autre : pas de réserve, pas de brouette, une feuille bleue vide et aucune pièce forgée dans une autre partie. Ce qu'on amène par terre, à moins de 15 m, paie la machine (B).
@@ -101,7 +101,7 @@ Le tas à gauche refond la plaque, sans rien coûter. La première est donnée. 
 - La première planète est surtout faite de milieux classiques : prairie, forêt, désert rouge à canyons, montagnes et neige, côtes, un peu de marais. Sur l'île, la prairie couvre plus de la moitié des terres. Les milieux bizarres (jardins suspendus, champignons géants, sel, sources chaudes, corail sec) sont de petites poches, environ 1 % de l'île chacun, pas tous présents dans chaque monde. Le curseur étrangeté règle leur nombre et leur taille. Des chaînes de collines et de falaises enferment des plaines.
 - Trois autres planètes, visibles au nord-ouest dans le ciel du départ : feu (1 800 km, mers de lave, volcans avec leur lac), toxique (3 000 km, brume, marais acides, champignons géants) et glace (1 000 km, petite, gravité six fois plus faible, montagnes de plusieurs kilomètres). On y va avec F4, en visant la planète et en gardant W ; Maj va cinq fois plus vite. Sans Maj, compter une minute environ. La vitesse baisse toute seule à l'approche, puis F4 pour se poser. La partie se sauvegarde aussi là-bas, et H ramène au départ.
 - Trois étages : des grottes à filon de cuivre dans les parois, le sol, et des jardins portés par des plantes-ballons, reliés aux tours par des ponts.
-- Les rivières suivent la pente jusqu'à la mer. Elles se passent à gué. Le seau s'y remplit, comme dans la mer et dans le creux de la mine.
+- Les rivières suivent la pente jusqu'à la mer. Elles se passent à gué. Le seau s'y remplit, comme dans la mer et dans la mare du départ.
 - Espace : sauter. Le chapeau d'un champignon fait rebondir, un peu moins haut à chaque fois.
 - Les tours rocheuses se montent par une rampe qui tourne autour. Les tests vérifient sur quatre mondes que sommets, tours, grottes et cœurs des milieux se rejoignent à pied.
 - Les modèles de `monde/modeles/` et les textures de `vue/textures/` sont provisoires, faits par `outils/modeles.py`. Un fichier du même nom les remplace.
@@ -118,10 +118,10 @@ Pour essayer tout de suite : F1, « Moi », « Foreuse » ou « Chariot à marte
 
 ## Finir la partie
 
-1. Prendre la hache et la pioche. Abattre un arbre, le débiter, casser un bloc de roche et un bloc taché de vert, et amener les morceaux près de la mine (la butte grise avec une rampe, à l'ouest).
+1. Prendre la hache et la pioche. Abattre un arbre, le débiter, casser un bloc de roche et un bloc taché de vert, et amener les morceaux en tas, pas trop loin de la mare.
 2. Tab : régler la machine. Tab encore, puis B au milieu des morceaux. Les jauges disent ce qui manque. Il faut environ 100 kg de pierre, 15 kg de bois et 5 kg de cuivre.
-3. Donner à la machine un rondin et deux seaux d'eau. Les seaux sont au pied de la rampe, l'eau est dans la mine. E pour allumer, attendre la pression, E pour lancer.
-4. À moins de 9 m de la roue de la pompe, une courroie se met seule. Quand l'eau a baissé, traverser le couloir et prendre le cuivre.
+3. Donner à la machine un rondin et deux seaux d'eau. Les seaux et l'eau sont à la mare. E pour allumer, attendre la pression, E pour lancer.
+4. Casser d'autres filons, les blocs tachés de vert, jusqu'à 25 kg de cuivre environ, et les emporter. La machine se démonte avec X et rend tout.
 5. Suivre la lumière rose, jusqu'à la plage (environ 2,6 km). Construire le bateau sur la cale avec E : 20 bûches et 20 kg de cuivre.
 6. Poser une machine dans le bateau (B en le regardant), la charger, la lancer, monter avec E.
 7. Aller s'échouer sur le rocher, descendre avec E, puis E au pied de la tour.
@@ -133,7 +133,6 @@ Pour essayer tout de suite : F1, « Moi », « Foreuse » ou « Chariot à marte
 - Saisir un tronc trop lourd par un bout : il se traîne. Coupé plus court, il se porte.
 - Frapper un bloc dans ses fentes sombres, puis n'importe où : les fentes demandent bien moins de coups.
 - Les blocs tachés de vert cachent du cuivre. Les petits morceaux vont dans le sac (25 kg), les gros se portent.
-- Une machine trop petite devant la mine : l'eau remonte.
 - Un feu plus fort ou un plus gros cylindre dans le bateau : la traversée passe de 5,6 à 4 minutes.
 - Partir sans bois, puis tenir T : on dérive jusqu'à la plage.
 - Charger trop de pierres : le bateau coule, et tout revient sur la plage.
@@ -149,12 +148,11 @@ Pour essayer tout de suite : F1, « Moi », « Foreuse » ou « Chariot à marte
 - Deux bras soulèvent 49 kg. Au-delà, on traîne ou on fait rouler.
 - Le sol ne se creuse pas : on casse des blocs posés dessus. Neuf blocs sont placés près du départ, d'autres remplacent des rochers de la prairie.
 - Un tronc en mouvement traverse le joueur sans lui faire mal. Immobile et lourd, il redevient solide : on peut monter dessus.
-- Le départ est vidé de ses vieux objets : table, fourneau, casserole, pierres, fontaine, plateaux, bassin, brouette, et les pierres et le cuivre semés par terre. Il reste la forge, la mine, les outils, les arbres et les blocs.
+- Le départ est vidé de ses vieux objets : table, fourneau, casserole, pierres, fontaine, plateaux, bassin, brouette, et les pierres et le cuivre semés par terre. L'ancienne mine, le bloc gris plein d'eau, est partie aussi : on n'arrivait pas à y passer, et on ne savait pas à quoi elle servait. Il reste la forge, la mare, les outils, les arbres et les blocs.
 - Plus de dépôt au départ : une machine se bâtit avec ce qui traîne autour d'elle, au kilo près. Compte ce que deux bras soulèvent, ou qui ne se casse plus. Ce qui reste d'un morceau entamé est posé à côté.
-- Le seul dépôt est celui de la plage, pour le bateau. Mine, cale, bateau et tour n'ont pas été touchés, sauf le bassin de la plage : on puise dans la mer.
+- Le seul dépôt est celui de la plage, pour le bateau. Cale, bateau et tour n'ont pas été touchés, sauf le bassin de la plage : on puise dans la mer.
 - Une partie commencée avant ce nettoyage perd ce qu'il y avait sur les plateaux du départ et dans la brouette. Mieux vaut en commencer une neuve.
-- La mine est une butte posée sur le terrain, pour ne pas creuser l'île.
-- Un filon de surface donne environ 60 kg de cuivre : avec la pioche, la mine et les grottes ne sont plus obligatoires pour le bateau.
+- Un filon de surface donne environ 60 kg de cuivre : avec la pioche, les grottes ne sont pas obligatoires pour le bateau.
 - Le bateau jette l'ancre quand on descend. Rien ne se perd en mer : tout revient sur la plage.
 - « Nouvelle partie » garde le plan du monde bleu.
 - Une machine éteinte, froide et arrêtée n'est plus calculée. Elle reprend dès qu'on y touche.
@@ -188,8 +186,8 @@ Pour essayer tout de suite : F1, « Moi », « Foreuse » ou « Chariot à marte
 ## Questions
 
 0. Abattre et casser : est-ce amusant en soi ? Trop de coups, pas assez ? Le bruit est-il juste ?
-1. La marche vers la plage : garder, ou rapprocher la mine et le départ ?
-2. Devine-t-on seul qu'il faut une machine devant la mine ?
+1. La marche vers la plage : garder, ou rapprocher le départ ?
+2. Voit-on seul à quoi servent les seaux et la mare ?
 3. Les attentes (chauffer, pomper, traverser) sont-elles agréables avec T, ou trop longues ?
 4. Le bateau est-il plaisant à barrer ?
 5. Qu'est-ce qui manque le plus avant la passe 2 ?

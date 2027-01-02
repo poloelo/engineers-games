@@ -271,7 +271,7 @@ func aller_milieu(milieu: int, en_vol := false) -> bool:
 ## nom -> endroits, en (est, nord, altitude du sol ou NAN).
 func lieux() -> Dictionary:
 	var a := jeu.archipel()
-	var l := {"Départ": [jeu.reveil()], "Forge": [_devant_forge()], "Mine": [Vector2(jeu.MINE.x, jeu.MINE.y + 3.0)], "Plage": [jeu.plage(4.0, 8.0)],
+	var l := {"Départ": [jeu.reveil()], "Forge": [_devant_forge()], "Mare": [jeu.au_bord_de_la_mare()], "Plage": [jeu.plage(4.0, 8.0)],
 			"Sommet": [a.sommet], "Lumière": [a.phare + Vector2(6.0, 0.0)], "Deuxième île": [a.ile2],
 			"Lac": Array(a.lacs).map(func(v: Vector2) -> Vector2: return v + Vector2(1.9 * Archipel.LAC_M, 0.0)),
 			"Arbre géant": Array(jeu.planete.relief.geants).map(func(v: Vector2) -> Vector2: return v + Vector2(14.0, 0.0)),
@@ -393,10 +393,6 @@ func remplir_depots() -> void:
 		for quoi: String in d.stock:
 			d.stock[quoi] = maxf(d.stock[quoi], RESERVE_KG)
 		jeu._montrer_stock(d)
-
-
-func vider_mine() -> void:
-	jeu.mine.galerie.eau_kg = 0.0
 
 
 ## Le bateau, à l'eau, sans rien payer.
