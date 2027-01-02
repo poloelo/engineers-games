@@ -100,6 +100,41 @@ func test_roche() -> bool:
 	return _proche("Reçu, à 4,5 cm de la fente (J)", loin.recu_j[0], 0.847766, 1e-5) and ok
 
 
+# Dans une fente ouverte, la pointe fait coin : 2 J x 1 / 1,5 x 0,85 = 1,13333 J vont au joint suivant.
+# Dans une grosse masse, 100 J s'écrasent sous la pointe : (165 - 100) / 1,5 = 43,3333 J. Un coup de 100 J n'ouvre rien.
+func test_coin_et_masse() -> bool:
+	var r := _deux_cubes()
+	r.joints.append(r.joints[0].duplicate())
+	r.joints[1].merge({"solidite_j": 10.0, "centre": Vector3(0.05, 1, 0), "points": PackedVector3Array([Vector3(0.05, 1, 0), Vector3(0.05, 1.1, 0), Vector3(0.05, 1.1, 0.1)])}, true)
+	r.joints[0].voisins = [1]
+	r.recu_j = PackedFloat64Array([1.9, 0.0])
+	r.frapper(Vector3(0.05, 0, 0), 2.0)
+	var ok := _proche("Au fond de la fente ouverte (J)", r.recu_j[1], 1.13333, 1e-5)
+	var gros := _deux_cubes()
+	gros.joints[0].solidite_j = 1000.0
+	gros.ecrase_j = Roche.ECRASE_MASSE_J
+	gros.frapper(Vector3(0.05, 0, 0), 100.0)
+	ok = _proche("Trop faible, rien ne s'ouvre (J)", gros.recu_j[0], 0.0, 0.0) and ok
+	gros.frapper(Vector3(0.05, 0, 0), 165.0)
+	return _proche("Un coup de pioche dans la masse (J)", gros.recu_j[0], 43.3333, 1e-4) and ok
+
+
+## Un gros morceau détaché se recoupe en petits, sans rien perdre. Un petit ne se recoupe plus.
+func test_recoupe() -> bool:
+	var ok := true
+	for k in range(Blocs.NB, Blocs.TOUS):
+		var r := Blocs.neuf(k)
+		ok = ok and r.au_sol() and r.groupes().size() == 1 and r.masses_kg()[1] > 100.0
+		for i: int in [3, 60, 90]:
+			var q := Blocs.recoupe(k, i)
+			if q < 0:
+				continue
+			var fils := Blocs.neuf(q)
+			ok = _proche("Morceau %d du gros rocher %d (kg)" % [i, k], fils.masse_kg(), r.extraire([i]).masse_kg(), 1e-6) and ok
+			ok = ok and fils.groupes().size() == 1 and Blocs.recoupe(q, 0) == -1
+	return ok
+
+
 ## Tous les modèles de blocs : aucune matière perdue à la découpe, et aucun coup ne donne plus qu'il n'a.
 func test_blocs() -> bool:
 	var ok := true

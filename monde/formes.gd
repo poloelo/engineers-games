@@ -53,11 +53,12 @@ static func montrer(parent: Node3D, mesh: Mesh, couleur: Color, place := Transfo
 	return m
 
 
-static func solide(parent: CollisionObject3D, forme: Shape3D, place := Transform3D()) -> void:
+static func solide(parent: CollisionObject3D, forme: Shape3D, place := Transform3D()) -> CollisionShape3D:
 	var c := CollisionShape3D.new()
 	c.shape = forme
 	c.transform = place
 	parent.add_child(c)
+	return c
 
 
 ## Un modèle de monde/modeles/. Sa matière est posée par l'affichage, qui cherche ce groupe.

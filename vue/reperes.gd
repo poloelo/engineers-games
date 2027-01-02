@@ -7,6 +7,8 @@ const Jeu := preload("res://monde/jeu.gd")
 const Recolte := preload("res://monde/recolte.gd")
 const Forge := preload("res://monde/forge.gd")
 const Arbres := preload("res://monde/arbres.gd")
+const Bloc := preload("res://monde/bloc.gd")
+const Blocs := preload("res://monde/blocs.gd")
 const Mine := preload("res://monde/mine.gd")
 const Machine := preload("res://monde/machine.gd")
 const Habillage := preload("res://vue/habillage.gd")
@@ -119,7 +121,7 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 		"bois":
 			return ["Tronc" if corps.ancre else "Rondin", _frapper("hache", "pour l'abattre") if corps.ancre else "E : porter ou traîner" + _couper()]
 		"bloc":
-			return ["Rocher", _frapper("pioche", "dans ses fentes") if corps.ancre else "E : ramasser"]
+			return [_rocher(corps, v.position), _frapper("pioche", "dans ses fentes") if corps.ancre or recolte.en_main == "pioche" else "E : ramasser"]
 		"arbre":
 			return ["Arbre", _frapper("hache", "pour l'abattre")]
 		"decor":
@@ -128,8 +130,17 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 			if nom in Arbres.COUPABLES:
 				return ["Arbre", _frapper("hache", "pour l'abattre")]
 			if nom.begins_with("bloc_"):
-				return ["Rocher", _frapper("pioche", "dans ses fentes")]
+				return ["Gros rocher" if Blocs.est_gros(int(nom.trim_prefix("bloc_"))) else "Rocher", _frapper("pioche", "dans ses fentes")]
 	return ["", ""]
+
+
+## Pioche en main, ce qui est sous la pointe : une fente cède bien plus vite que la roche pleine.
+func _rocher(b: Bloc, ou: Vector3) -> String:
+	if recolte.en_main == "pioche" and b.sim.fente_en(b.to_local(ou - recolte.jeu.joueur.oeil().basis.z * Recolte.POINTE_M)):
+		return "Fente"
+	if b.matiere_en(ou) == Recolte.Roche.CUIVRE:
+		return "Cuivre"
+	return "Gros rocher" if Blocs.est_gros(b.rang) and b.sim.presents.size() > 1 else "Rocher"
 
 
 func _frapper(outil: String, pourquoi: String) -> String:

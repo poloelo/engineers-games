@@ -48,6 +48,7 @@ const ELAN_RENDU := 0.5  # part de l'élan de la tête qui passe au morceau dét
 const FILON_SUR := 5  # un bloc de la prairie sur tant est un filon
 
 const REMPLACE := "rocher_b"
+const REMPLACE_GROS := "rocher_c"
 const TEINTE := Color(0.76, 0.71, 0.60)  # la roche de la prairie, dans monde/semis.gd
 
 @export var jeu: Jeu
@@ -135,13 +136,28 @@ func _premiers() -> void:
 		_poser_outil(nom)
 	var h := RandomNumberGenerator.new()
 	h.seed = jeu.planete.relief.reglages.graine
+	# Deux gros rochers d'abord, qu'on voit du départ et que la pioche entame à peine.
+	var g := RandomNumberGenerator.new()
+	g.seed = h.seed + 7
+	for i in 2:
+		for essai in 60:
+			var ou := Vector2.from_angle(g.randf_range(0.0, TAU)) * g.randf_range(28.0, 46.0)
+			if jeu._libre(ou) and _plat(ou) and jeu.archipel().ecart_chemin_m(ou) > 5.0 and not jeu.arbres.any(func(a: Dictionary) -> bool: return Vector2(a.est, a.nord).distance_to(ou) < 5.0) \
+					and not vivants.any(func(v: RigidBody3D) -> bool: return v.global_position.distance_to(jeu.point(ou.x, ou.y, jeu.sol_m(ou.x, ou.y))) < 15.0):
+				poser_bloc(ou.x, ou.y, "gros", i)
+				break
 	for i in 9:
 		for essai in 40:
 			var ou := Vector2.from_angle(h.randf_range(0.0, TAU)) * h.randf_range(13.0, 48.0)
 			var pris_ici := jeu.arbres.any(func(a: Dictionary) -> bool: return Vector2(a.est, a.nord).distance_to(ou) < 3.0)
-			if jeu._libre(ou) and not pris_ici:
+			if jeu._libre(ou) and not pris_ici and not vivants.any(func(v: RigidBody3D) -> bool: return Blocs.est_gros(v.rang) and v.global_position.distance_to(jeu.point(ou.x, ou.y, jeu.sol_m(ou.x, ou.y))) < 5.0):
 				poser_bloc(ou.x, ou.y, "cuivre" if i % 3 == 0 else "pierre", h.randi())
 				break
+
+
+func _plat(ou: Vector2) -> bool:
+	var z := jeu.sol_m(ou.x, ou.y)
+	return [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)].all(func(e: Vector2) -> bool: return absf(jeu.sol_m(ou.x + e.x, ou.y + e.y) - z) < 0.5)
 
 
 const PLACES_OUTILS := {"hache": Vector2(-1.9, 4.2), "pioche": Vector2(2.3, 4.6)}
@@ -176,7 +192,11 @@ func _prendre_outil(nom: String) -> void:
 
 
 func poser_bloc(est: float, nord: float, matiere := "pierre", tirage := 0) -> RigidBody3D:
-	var k := Blocs.PIERRES + tirage % Blocs.FILONS if matiere == "cuivre" else tirage % Blocs.PIERRES
+	var k := tirage % Blocs.PIERRES
+	if matiere == "cuivre":
+		k = Blocs.PIERRES + tirage % Blocs.FILONS
+	elif matiere == "gros":
+		k = Blocs.NB + tirage % Blocs.GROS
 	var b := Bloc.creer(Blocs.neuf(k), k, true, TEINTE)
 	_ajouter(b, jeu.repere(est, nord, jeu.sol_m(est, nord), fposmod(tirage * 0.7, TAU)))
 	return b
@@ -233,10 +253,13 @@ func _filtrer(c: Semis.Cellule) -> void:
 		if i in partis:
 			continue
 		var piece := c.pieces[i].duplicate()
-		if piece[0] == REMPLACE and piece[4] == Semis.PRAIRIE:
+		if piece[0] in [REMPLACE, REMPLACE_GROS] and piece[4] == Semis.PRAIRIE:
 			var place: Transform3D = piece[1]
 			var k := absi(hash([c.id, i]))
-			k = Blocs.PIERRES + k % Blocs.FILONS if (k / 97) % FILON_SUR == 0 else k % Blocs.PIERRES
+			if piece[0] == REMPLACE_GROS:
+				k = Blocs.NB + k % Blocs.GROS
+			else:
+				k = Blocs.PIERRES + k % Blocs.FILONS if (k / 97) % FILON_SUR == 0 else k % Blocs.PIERRES
 			piece[0] = Blocs.nom(k)
 			# Posé droit, à la hauteur du sol.
 			var haut := Decor._haut(c)
@@ -494,7 +517,7 @@ func lots_autour(centre: Vector3, rayon_m: float) -> Array[Dictionary]:
 						sac[quoi] += kg[quoi]})
 	for v in vivants:
 		var milieu := v.global_transform * v.center_of_mass
-		var entier: bool = v is Bloc and v.sim.presents.size() == 1  # la pioche n'en fera pas plus petit
+		var entier: bool = v is Bloc and v.sim.presents.size() == 1 and Blocs.recoupe(v.rang, v.sim.presents[0]) < 0  # la pioche n'en fera pas plus petit
 		if v.ancre or v.mass * 9.81 > FORCE_N and not entier or milieu.distance_to(centre) > rayon_m:
 			continue
 		var ici := jeu.reperer(milieu)
@@ -621,9 +644,12 @@ func _separer(b: Bois, ou: Dictionary) -> void:
 
 func _fendre(b: Bloc, o: Outil, info: Dictionary) -> void:
 	info.matiere = "cuivre" if b.matiere_en(info.ou) == Roche.CUIVRE else "pierre"
+	b.recouper()
 	var pointe := b.to_local(info.ou + info.direction * POINTE_M)
 	var c := b.sim.frapper(pointe, o.energie_j() * o.casse)
+	b.marquer(info.ou, info.normale, 0.05 * sqrt(o.energie_j() * o.casse / 165.0))
 	info.entre = o.casse if c.rompus else 0.5 * o.casse
+	info.usure = 1.0 if c.rompus else b.sim.usure(c.atteints[0]) if c.atteints else 0.0
 	o.reprendre(0.0)
 	var groupes: Array[Array] = b.sim.groupes()
 	if groupes.size() == 1 and (not b.ancre or b.sim.au_sol()):

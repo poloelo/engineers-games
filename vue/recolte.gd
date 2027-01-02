@@ -199,7 +199,8 @@ func _sur_coup(c: Dictionary) -> void:
 			_eclats(c.ou, vers, int(7 * force), Color(1.0, 0.75, 0.35), Vector3(0.006, 0.006, 0.03), 5.5 * force, 0.28, -haut, true)
 			_jouer("pioche_pierre" if c.matiere == "pierre" else "cuivre", c.ou, force, randf_range(0.94, 1.06))
 			if c.corps is RigidBody3D and c.entre > 0.3:
-				_jouer("fente", c.ou, 0.5 * force, randf_range(0.8, 1.2))
+				# Plus la fente est longue, plus la roche sonne creux.
+				_jouer("fente", c.ou, 0.5 * force, lerpf(1.35, 0.65, c.get("usure", 0.5)) * randf_range(0.95, 1.05))
 		_:
 			_eclats(c.ou, vers, 6, Color(0.42, 0.33, 0.22), Vector3(0.02, 0.02, 0.02), 2.0 * force, 0.7, -haut)
 			_jouer("terre", c.ou, 0.7 * force, randf_range(0.9, 1.1))
