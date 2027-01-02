@@ -16,6 +16,7 @@ const JAUGE_HAUT_M := 0.5  # de la soute de bois et du tonneau d'eau
 
 var machine: Machine
 var _pieces := Pieces3D.new()
+var _sauf := {}  # les roues d'un chariot : voir vue/chariot.gd
 var _flammes := {}  # foyer -> sa place
 var _bois: MeshInstance3D
 var _eau: MeshInstance3D
@@ -33,9 +34,12 @@ func _ready() -> void:
 	var plan := machine.posee.plan
 	var base := machine.cadre.size
 	# Le bâti : un plancher, aussi profond que la machine.
-	_boite(self, Vector3(base.x, 0.06, machine.profond.y - machine.profond.x - 0.05), Formes.BOIS, Vector3(0.0, 0.03, 0.5 * (machine.profond.x + machine.profond.y)))
+	_boite(self, Vector3(base.x, 0.06, machine.profond.y - machine.profond.x - 0.05), Formes.BOIS, Vector3(0.0, machine.plancher_m + 0.03, 0.5 * (machine.profond.x + machine.profond.y)))
 	for id: String in plan.pieces:
-		_batir(id, plan.pieces[id])
+		if machine.chariot and plan.pieces[id].type == "roue":
+			_sauf[id] = true
+		else:
+			_batir(id, plan.pieces[id])
 	for id: String in machine.posee.mecanisme.manettes:
 		_pieces.z_de[id] = machine.profond.y + Machine.MANETTE_Z_M
 	for id: String in machine.posee.mecanisme.prises:
@@ -55,6 +59,12 @@ func _boite(parent: Node3D, taille: Vector3, couleur: Color, ou := Vector3.ZERO)
 	return Formes.boite(parent, taille, couleur, Transform3D(Basis(), ou), false)
 
 
+## Du bas du bâti jusqu'à cette hauteur. large : le long du plan, et en profondeur.
+func _poteau(large: Vector2, x: float, haut_m: float, z: float, couleur := Formes.BOIS) -> void:
+	var long := maxf(0.05, haut_m - machine.plancher_m)
+	_boite(self, Vector3(large.x, long, large.y), couleur, Vector3(x, machine.plancher_m + 0.5 * long, z))
+
+
 ## Ce qui porte les pièces : un poteau derrière chaque axe et chaque pièce électrique, des pieds sous le feu et sous les manettes.
 func _batir(id: String, piece: Dictionary) -> void:
 	var ici := machine.place(Pieces.position(piece), Pieces.profondeur_m(piece))
@@ -62,39 +72,39 @@ func _batir(id: String, piece: Dictionary) -> void:
 		# Un seul par axe, derrière sa pièce la plus loin.
 		var arriere := MondeBleu.epaisseur_m(piece).x + ici.z
 		for autre: Dictionary in machine.posee.plan.pieces.values():
-			if autre.type in Pieces.TOURNANTES and Pieces.position(autre).distance_to(Pieces.position(piece)) < Pieces.MEME_AXE_M:
+			if autre.type in Pieces.TOURNANTES and not (machine.chariot and autre.type == "roue") and Pieces.position(autre).distance_to(Pieces.position(piece)) < Pieces.MEME_AXE_M:
 				if MondeBleu.epaisseur_m(autre).x + Pieces.profondeur_m(autre) < arriere:
 					return
-		if ici.y > 0.1:
-			_boite(self, Vector3(0.05, ici.y + 0.03, 0.05), Formes.BOIS, Vector3(ici.x, 0.5 * ici.y, arriere - 0.05))
+		if ici.y > machine.plancher_m + 0.1:
+			_poteau(Vector2(0.05, 0.05), ici.x, ici.y + 0.015, arriere - 0.05)
 		return
 	match piece.type:
 		"foyer":
 			_flammes[id] = ici
-			if ici.y > 0.15:
+			if ici.y > machine.plancher_m + 0.15:
 				for x: float in [-0.13, 0.13]:
-					_boite(self, Vector3(0.05, ici.y, 0.25), Formes.PIERRE, Vector3(ici.x + x, 0.5 * ici.y - 0.04, ici.z))
+					_poteau(Vector2(0.05, 0.25), ici.x + x, ici.y - 0.04, ici.z, Formes.PIERRE)
 			_boite(self, Vector3(0.09, 0.9, 0.09), FONTE, ici + CHEMINEE)
 		"cylindre":
-			_boite(self, Vector3(0.05, maxf(0.05, ici.y), 0.1), Formes.BOIS, Vector3(ici.x + 0.05, 0.5 * ici.y, ici.z))
+			_poteau(Vector2(0.05, 0.1), ici.x + 0.05, ici.y, ici.z)
 		"ampoule", "pile", "interrupteur":
-			_boite(self, Vector3(0.04, maxf(0.05, ici.y + 0.04), 0.03), Formes.BOIS, Vector3(ici.x, 0.5 * (ici.y + 0.04), ici.z - 0.06))
+			_poteau(Vector2(0.04, 0.03), ici.x, ici.y + 0.04, ici.z - 0.06)
 		"trou_fil":
-			_boite(self, Vector3(0.05, maxf(0.05, ici.y), 0.03), Formes.BOIS, Vector3(ici.x, 0.5 * ici.y, machine.profond.y + Machine.MANETTE_Z_M - 0.03))
+			_poteau(Vector2(0.05, 0.03), ici.x, ici.y, machine.profond.y + Machine.MANETTE_Z_M - 0.03)
 		"trou_levier":
 			# Un support devant le bâti, qu'on voit de loin.
 			var z := machine.profond.y + Machine.MANETTE_Z_M
-			_boite(self, Vector3(0.05, maxf(0.05, ici.y - Pieces.MANETTE_PIED_M), 0.05), Formes.BOIS, Vector3(ici.x, 0.5 * (ici.y - Pieces.MANETTE_PIED_M), z))
+			_poteau(Vector2(0.05, 0.05), ici.x, ici.y - Pieces.MANETTE_PIED_M, z)
 
 
 ## La soute de bois, le tonneau d'eau, le tube de niveau et le manomètre. Sans feu ni chaudière, il n'y a rien à remplir.
 func _batir_jauges() -> void:
 	if machine.posee.mecanisme.foyers.is_empty() and machine.posee.mecanisme.chaudieres.is_empty():
 		return
-	var x := -0.5 * machine.cadre.size.x - 0.2
-	_boite(self, Vector3(0.24, 0.04, 0.3), FONTE, Vector3(x, 0.02, 0.1))
+	var x := machine.cote_soute * (0.5 * machine.cadre.size.x + 0.2)
+	_boite(self, Vector3(0.24, 0.04, 0.3), FONTE, Vector3(x, machine.plancher_m + 0.02, 0.1))
 	_bois = _boite(self, Vector3(0.22, 1.0, 0.28), Formes.BOIS, Vector3(x, 0.0, 0.1))
-	_boite(self, Vector3(0.24, 0.04, 0.3), FONTE, Vector3(x, 0.02, -0.25))
+	_boite(self, Vector3(0.24, 0.04, 0.3), FONTE, Vector3(x, machine.plancher_m + 0.02, -0.25))
 	_eau = _boite(self, Vector3(0.22, 1.0, 0.28), Formes.EAU, Vector3(x, 0.0, -0.25))
 	for id: String in machine.posee.mecanisme.chaudieres:
 		var piece: Dictionary = machine.posee.plan.pieces[id]
@@ -133,7 +143,7 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	_pieces.visible = camera == null or camera.global_position.distance_to(global_position) < VUE_M
 	if _pieces.visible:
-		_pieces.suivre(posee.plan, m)
+		_pieces.suivre(posee.plan, m, _sauf)
 	var chauffe := 0.0
 	for id: String in _flammes:
 		chauffe += m.foyers[id].puissance_w
@@ -156,4 +166,4 @@ func _process(_delta: float) -> void:
 func _remplir(tas: MeshInstance3D, part: float) -> void:
 	tas.visible = part > 0.001
 	tas.scale.y = maxf(0.001, JAUGE_HAUT_M * part)
-	tas.position.y = 0.04 + 0.5 * tas.scale.y
+	tas.position.y = machine.plancher_m + 0.04 + 0.5 * tas.scale.y

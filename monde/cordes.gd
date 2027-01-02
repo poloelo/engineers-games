@@ -123,3 +123,6 @@ func avancer(duree_s: float) -> void:
 		if k.tension_n > 0.0:
 			b.apply_force(vers.normalized() * k.tension_n, point - b.global_position)
 			b.sleeping = false
+			var porteur := jeu.chariot_de(a.machine)
+			if porteur:
+				porteur.tirer(-vers.normalized() * k.tension_n, tambour(a.machine, a.treuil))

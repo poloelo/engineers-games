@@ -9,6 +9,7 @@ extends Node3D
 ## - La rivière et la mer ne baissent pas quand on y puise. La mine, si.
 ## - Loin du joueur, une machine et ce qu'elle entraîne sont en pause, comme les objets.
 ## - Les vagues ramènent le nageur, mais ne poussent pas le bateau.
+## - Loin du joueur, un chariot s'arrête où il est.
 ## - Le bateau est à l'ancre quand personne n'est à bord.
 
 signal evenement(nom: String)  ## Pour les sons : prise, pose, coup, chute, refus, construit, lumiere
@@ -26,6 +27,7 @@ const Mine := preload("res://monde/mine.gd")
 const Machine := preload("res://monde/machine.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
 const Bateau := preload("res://monde/bateau.gd")
+const Chariot := preload("res://monde/chariot.gd")
 const Coque := preload("res://sim/coque.gd")
 const Reglages := preload("res://monde/reglages.gd")
 const Plan := preload("res://sim/plan.gd")
@@ -50,6 +52,7 @@ const AUTOUR_M := 15.0  # sans dépôt, elle prend ce qui traîne jusque-là
 const MOUILLAGE_M := 120.0  # du bateau au dépôt de la plage
 const MINE := Vector3(-22.0, 2.0, 0.3)  # est, nord, cap
 const POMPE_PORTEE_M := 9.0
+const LACHE_M := 0.05  # un chariot se pose d'un peu plus haut que le sol
 const MACHINES_MAX := 4  # celles qui ont un axe : elles coûtent cher à calculer
 const POSTES_MAX := 12  # les autres : lampadaires, relais
 const FORGE_M := 8.5  # du départ
@@ -84,7 +87,8 @@ var machines: Array[Machine] = []
 var mine: Mine
 var forge: Forge
 var bateau: Bateau
-var a_bord := false
+var a_bord := false  ## Assis à la barre, du bateau ou d'un chariot.
+var conduit: Chariot = null  ## Le chariot qu'il conduit. Rien : à bord, c'est le bateau.
 var lumiere_allumee := false
 var duree_s := 0.0
 var _depuis_air_s := INF
@@ -264,6 +268,10 @@ func commencer(etat: Dictionary) -> void:
 		joueur.global_position += planete.haut_en(joueur.global_position) * 0.3
 	joueur.regarder_droit()
 	a_bord = etat.get("a_bord", false) and bateau != null
+	var au_volant := int(etat.get("conduit", -1))
+	var c := chariot_de(machines[au_volant]) if au_volant >= 0 and au_volant < machines.size() else null
+	if c:
+		_monter(c)
 	for nom in annexes:
 		annexes[nom].commencer(etat.get(nom, {}))
 	en_cours = true
@@ -284,8 +292,12 @@ func _vider() -> void:
 	poses.clear()
 	arbres.clear()
 	depots.clear()
+	for m in machines:
+		if chariot_de(m):
+			_retirer(m)
 	machines.clear()
 	a_bord = false
+	conduit = null
 	pose_en_cours = false
 
 
@@ -295,7 +307,7 @@ func etat() -> Dictionary:
 	var e := {
 		"nom": nom, "personnage": personnage.duplicate(),
 		"monde": planete.relief.reglages.en_texte(), "duree_s": duree_s, "lumiere_allumee": lumiere_allumee, "mine_eau_kg": mine.galerie.eau_kg,
-		"porte": porte.duplicate(), "a_bord": a_bord,
+		"porte": porte.duplicate(), "a_bord": en_bateau(), "conduit": machines.find(conduit.machine) if conduit else -1,
 		"joueur": {"est": j.x, "nord": j.y, "alt": j.z, "cap": joueur.cap_rad(repere(j.x, j.y, j.z).basis), "vol": joueur.en_vol},
 		"poses": [], "coupes": {}, "depots": {}, "machines": [], "bateau": null,
 	}
@@ -312,7 +324,7 @@ func etat() -> Dictionary:
 	for d in depots:
 		e.depots[d.nom] = d.stock.duplicate()
 	for m in machines:
-		var a := _ancres[m]
+		var a := _place_de(m)
 		var em := m.etat()
 		em.merge({"est": a.x, "nord": a.y, "alt": a.z, "cap": a.w})
 		e.machines.append(em)
@@ -371,8 +383,9 @@ func teleporter(est: float, nord: float, alt: float, cap := 0.0) -> void:
 
 ## La touche de secours : retour à pied sec, au départ. Ce qu'on portait reste sur place.
 func rentrer() -> void:
-	if a_bord:
-		a_bord = false
+	if conduit:
+		_descendre_du_chariot()
+	a_bord = false
 	if porte:
 		_lacher_ici()
 	teleporter(REVEIL.x, REVEIL.y, sol_m(REVEIL.x, REVEIL.y) + pieds_m() + 0.05, PI)
@@ -683,6 +696,8 @@ func viser() -> Dictionary:
 ## La machine visée, ou celle dont on vise une manette, une prise ou le crochet.
 static func _machine_de(v: Dictionary) -> Machine:
 	var corps: Node = v.collider if v else null
+	if corps and corps.get_meta("role", "") == "siege":
+		return (corps.get_parent() as Chariot).machine
 	return (corps.get_parent() if corps and ["manette", "prise", "crochet"].any(corps.has_meta) else corps) as Machine
 
 
@@ -730,7 +745,7 @@ func cliquer() -> bool:
 func _donner(corps: Node, role: String, v: Dictionary) -> void:
 	var pris := false
 	match role:
-		"machine", "manette", "prise", "crochet":
+		"machine", "manette", "prise", "crochet", "siege":
 			var m: MachinePosee = _machine_de(v).posee
 			if porte.quoi == "bois" and m.bois_kg + porte.kg <= MachinePosee.RESERVE_MAX_KG:
 				m.bois_kg += porte.kg
@@ -833,8 +848,44 @@ func _poser_machine() -> void:
 func _creer_machine(plan: Plan, e: Dictionary, est: float, nord: float, alt: float, cap: float) -> void:
 	var m := Machine.new(plan, e)
 	machines.append(m)
-	_ancrer(m, est, nord, alt, cap)
+	if Chariot.a_des_roues(m.posee.plan):
+		var c := Chariot.new(m)
+		c.transform = repere(est, nord, alt + LACHE_M, cap)
+		add_child(c)
+		planete.objets.append(c)
+	else:
+		_ancrer(m, est, nord, alt, cap)
 	m.respirer(planete.air_en(m.global_position))
+
+
+static func chariot_de(m: Machine) -> Chariot:
+	return m.get_parent() as Chariot
+
+
+## Posée pour de bon : ni dans le bateau, ni sur des roues.
+func tient_en_place(m: Machine) -> bool:
+	return m in machines and chariot_de(m) == null
+
+
+## est, nord, altitude, cap.
+func _place_de(m: Machine) -> Vector4:
+	var c := chariot_de(m)
+	if c == null:
+		return _ancres[m]
+	var ou := reperer(c.global_position)
+	var droite := repere(ou.x, ou.y, ou.z).basis.inverse() * c.global_basis.x
+	return Vector4(ou.x, ou.y, ou.z, atan2(-droite.z, droite.x))
+
+
+func _retirer(m: Machine) -> void:
+	var c := chariot_de(m)
+	if c == null:
+		_oter(m)
+		return
+	if conduit == c:
+		_descendre_du_chariot()
+	planete.oublier(c)
+	c.queue_free()
 
 
 ## Ce qui est accroché à une corde se décroche, un câble branché à la prise visée se débranche. Sinon la machine part, avec tous les siens.
@@ -876,7 +927,7 @@ func demonter() -> void:
 		m.queue_free()
 	else:
 		machines.erase(m)
-		_oter(m)
+		_retirer(m)
 	evenement.emit("construit")
 
 
@@ -904,7 +955,7 @@ func machine_de_la_pompe() -> Machine:
 	var distance := POMPE_PORTEE_M
 	for m in machines:
 		var e := (m.global_transform * m.place_sortie()).distance_to(axe)
-		if m.posee.sortie and e < distance:
+		if m.posee.sortie and chariot_de(m) == null and e < distance:
 			distance = e
 			proche = m
 	return proche
@@ -972,7 +1023,7 @@ func _repecher() -> void:
 		bateau.machine.queue_free()
 		bateau.machine = null
 	_montrer_stock(depots[0])
-	if a_bord:
+	if en_bateau():
 		_descendre()
 	var ou := _au_mouillage()
 	bateau.est = ou.x
@@ -996,6 +1047,43 @@ func _descendre() -> void:
 	teleporter(mieux.x, mieux.y, maxf(sol_m(mieux.x, mieux.y), -1.3) + pieds_m() + 0.05, joueur.cap_rad(repere(mieux.x, mieux.y, 0.0).basis))
 
 
+# --- Chariots ---
+
+func en_bateau() -> bool:
+	return a_bord and conduit == null
+
+
+func _monter(c: Chariot) -> void:
+	a_bord = true
+	conduit = c
+	c.conducteur = true
+	c.add_collision_exception_with(joueur)
+	joueur.global_basis = Basis.looking_at(c.global_basis.x * c.avant, c.global_basis.y)
+	joueur.regarder_droit()
+	_suivre_chariot()
+
+
+func _descendre_du_chariot() -> void:
+	var c := conduit
+	a_bord = false
+	conduit = null
+	c.conducteur = false
+	c.barre = 0.0
+	c.remove_collision_exception_with(joueur)
+	# Sur le côté, devant les manettes.
+	var ou := reperer(c.global_transform * (c.place_conducteur() + Vector3(0.0, 0.0, 0.5 * c.machine.profond.y + 1.2)))
+	teleporter(ou.x, ou.y, sol_m(ou.x, ou.y) + pieds_m() + 0.1, joueur.cap_rad(repere(ou.x, ou.y, ou.z).basis))
+
+
+func _suivre_chariot() -> void:
+	joueur.accompagner(conduit.global_transform * conduit.place_conducteur(), _place_de(conduit.machine).w)
+
+
+## Dehors, le temps des machines ne passe plus vite que si aucun véhicule ne bouge.
+func _un_chariot_roule() -> bool:
+	return machines.any(func(m: Machine) -> bool: return chariot_de(m) != null and chariot_de(m).roule())
+
+
 # --- Touche E ---
 
 ## Renvoie false si rien n'est à portée.
@@ -1009,6 +1097,10 @@ func utiliser() -> bool:
 		"machine":
 			(corps as Machine).utiliser()
 			return true
+		"siege":
+			if not a_bord:
+				_monter(corps.get_parent() as Chariot)
+				return true
 		"prise":
 			evenement.emit("prise" if cables.tirer(corps.get_parent() as Machine, corps.get_meta("prise")) else "refus")
 			return true
@@ -1043,6 +1135,9 @@ func utiliser() -> bool:
 				joueur.regarder_droit()
 				_suivre_bateau()
 				return true
+	if conduit:
+		_descendre_du_chariot()
+		return true
 	if a_bord:
 		_descendre()
 		return true
@@ -1091,12 +1186,17 @@ func _physics_process(delta: float) -> void:
 	if _sauvee_s > SAUVEGARDE_S:
 		sauvegarder()
 	var gaffe := 0.0
-	if a_bord:
+	if conduit:
+		var veut := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
+		if veut:
+			conduit.commander(veut > 0.0)
+		conduit.barre = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
+	elif a_bord:
 		gaffe = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 		bateau.barre = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	pas_par_image = 1
-	if Input.is_physical_key_pressed(KEY_T) and not cordes.tire():
-		var en_panne := a_bord and (not bateau.machine or absf(bateau.machine.posee.vitesse_rad_s()) < 0.1 and not bateau.machine.posee.allumee)
+	if Input.is_physical_key_pressed(KEY_T) and not cordes.tire() and not _un_chariot_roule():
+		var en_panne := en_bateau() and (not bateau.machine or absf(bateau.machine.posee.vitesse_rad_s()) < 0.1 and not bateau.machine.posee.allumee)
 		pas_par_image = PAS_DERIVE if en_panne else PAS_VITE
 	var debut := Time.get_ticks_usec()
 	for i in pas_par_image:
@@ -1105,7 +1205,9 @@ func _physics_process(delta: float) -> void:
 			break  # trop de machines pour aller plus vite
 	if bateau:
 		_placer_bateau()
-	if a_bord:
+	if conduit:
+		_suivre_chariot()
+	elif a_bord:
 		_suivre_bateau()
 	if pose_en_cours:
 		_viser_pose()
@@ -1118,8 +1220,20 @@ func _avancer(duree: float, gaffe: float) -> void:
 	actives.assign(machines.filter(func(m: Machine) -> bool: return m.global_position.distance_to(joueur.global_position) <= DISTANCE_ACTIVE_M))
 	cables.avancer(duree, actives)
 	cordes.avancer(duree)
+	_depuis_air_s += duree
+	var change_d_air := _depuis_air_s > AIR_S
+	if change_d_air:
+		_depuis_air_s = 0.0
 	for m in actives:
-		if m == entraine:
+		var c := chariot_de(m)
+		if c:
+			if change_d_air:
+				m.respirer(planete.air_en(c.global_position))
+			if planete.sol_pret(c) and c.can_process():
+				c.avancer(duree, planete.gravite_en(c.global_position), 1.0 / pas_par_image)
+			else:
+				c.attendre()
+		elif m == entraine:
 			var couple := mine.galerie.couple_pompe_nm()
 			travail_pompe_j = m.avancer(duree, func(_w: float) -> float: return couple)
 			mine.angle_pompe_rad = fposmod(mine.angle_pompe_rad + m.posee.vitesse_rad_s() * duree, TAU)
@@ -1127,12 +1241,10 @@ func _avancer(duree: float, gaffe: float) -> void:
 			m.avancer(duree)
 	if mine.global_position.distance_to(joueur.global_position) < DISTANCE_ACTIVE_M:
 		mine.galerie.avancer(duree, travail_pompe_j)
-	if bateau and (a_bord or bateau.global_position.distance_to(joueur.global_position) < DISTANCE_ACTIVE_M):
-		_depuis_air_s += duree
-		if bateau.machine and _depuis_air_s > AIR_S:
-			_depuis_air_s = 0.0
+	if bateau and (en_bateau() or bateau.global_position.distance_to(joueur.global_position) < DISTANCE_ACTIVE_M):
+		if bateau.machine and change_d_air:
 			bateau.machine.respirer(planete.air_en(bateau.global_position))
-		if a_bord:
+		if en_bateau():
 			_naviguer(duree, gaffe)
 		else:
 			# À l'ancre : la machine peut tourner, le bateau ne bouge pas.

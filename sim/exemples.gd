@@ -277,6 +277,31 @@ static func treuil_a_vapeur() -> Plan:
 	return plan
 
 
+## La machine réglée sur quatre roues. Une manette serre les embrayages et il part, une autre serre le frein.
+## L'engrenage retourne le sens : il avance vers la gauche, la chaudière devant.
+static func chariot_a_vapeur(embraye := 0.0) -> Plan:
+	var plan := machine_reglee(6.0, true)
+	for id: String in plan.pieces:
+		if plan.pieces[id].type == "foyer":
+			plan.regler(id, "feu", 8.0)
+		elif plan.pieces[id].type == "volant":
+			plan.regler(id, "rayon_m", 0.22)  # moins lourd à monter dans les côtes
+	var manette := plan.poser("trou_levier", 0.86, 0.3, {"position": embraye})
+	# Un embrayage seul patinerait dans la moindre côte : trois courroies côte à côte passent le triple.
+	for rang: int in [2, 3, 4]:
+		var menante := plan.poser("poulie", 0.0, 0.0, {"rayon_m": 0.15, "rang": rang})
+		var menee := plan.poser("embrayage", 0.6, 0.0, {"rayon_m": 0.15, "serrage": 0.0, "rang": rang})
+		plan.relier(menante, "gorge", menee, "gorge")
+		plan.relier(manette, "tringle", menee, "levier")
+	plan.poser("engrenage", 0.6, 0.0, {"dents": 20.0, "rang": 6})
+	plan.relier(plan.poser("trou_levier", 1.0, 0.3, {"position": 0.0}), "tringle", plan.poser("frein", 0.6, 0.0, {"serrage": 0.0, "rang": 5}), "levier")
+	var y := -80.0 * Pieces.MODULE_M
+	plan.poser("engrenage", 0.6, y, {"dents": 140.0, "rang": 6})
+	plan.poser("roue", 0.6, y, {"rayon_m": 0.42, "rang": 8})
+	plan.poser("roue", -1.15, y - 0.42 + 0.26, {"rayon_m": 0.26, "directrice": 1.0, "rang": 8})
+	return plan
+
+
 ## Un banc d'essai pour une pièce forgée : un foyer dessous, son charbon et sa fumée. Renvoie la pièce.
 static func sur_le_feu(plan: Plan, piece: Etagere.PieceForgee, x: float, y: float) -> String:
 	plan.commencer_geste()
@@ -325,6 +350,8 @@ static func demonstration(type: String) -> Plan:
 			return avec_pompe()
 		"treuil":
 			return avec_treuil()
+		"roue":
+			return chariot_a_vapeur(1.0)
 		"roue_pales", "lampe", "trou_chute":
 			return roue_a_eau()
 		"robinet", "sifflet":

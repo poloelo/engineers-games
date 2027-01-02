@@ -18,6 +18,7 @@ const REGLAGES := {
 	"manivelle": {"rayon_m": [0.08, 0.03, 0.15], "phase_rad": [0.0, -PI, PI]},
 	"excentrique": {"phase_rad": [0.0, -PI, PI]},
 	"volant": {"rayon_m": [0.3, 0.1, 0.42]},
+	"roue": {"rayon_m": [0.3, 0.12, 0.45], "directrice": [0.0, 0.0, 1.0]},
 	"engrenage": {"dents": [48.0, 12.0, 160.0]},
 	"poulie": {"rayon_m": [0.08, 0.02, 0.25]},
 	"embrayage": {"rayon_m": [0.08, 0.02, 0.25], "serrage": [1.0, 0.0, 1.0]},
@@ -85,16 +86,16 @@ const COMPATIBLES := {"gaz": "gaz", "eau": "eau", "pousse": "tourne", "tourne": 
 const EXCLUSIVES := ["pousse"]
 
 const TOURNANTES := ["manivelle", "excentrique", "volant", "engrenage", "poulie", "treuil", "roue_pales", "marteau", "lampe", "trou_axe",
-		"embrayage", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo", "aiguille"]
+		"embrayage", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo", "aiguille", "roue"]
 ## Des pièces légères : seules sur leur axe, elles tournent sur des pivots fins.
 const LEGERES := ["engrenage", "roue_pales", "marteau", "lampe", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo", "aiguille"]
 const LEVIER_ECART_M := 0.045  # du bord de la pièce à son levier
 const LEVIER_COURSE_M := 0.1
 const MANETTE_PIED_M := 0.03
 const PILE_BAS_M := 0.06  # sous le milieu de la pièce
-const ENTIERS := ["dents", "tours", "trous", "etages", "ferme"]
+const ENTIERS := ["dents", "tours", "trous", "etages", "ferme", "directrice"]
 ## Un clic les fait passer d'un bout à l'autre de ce réglage.
-const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme", "trou_levier": "position"}
+const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme", "trou_levier": "position", "roue": "directrice"}
 const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil"]
 
 const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)

@@ -11,6 +11,7 @@ const Moteur := preload("res://sim/machine_vapeur.gd")
 const Mouvement := preload("res://sim/mouvement.gd")
 const Recepteurs := preload("res://sim/recepteurs.gd")
 const Solides := preload("res://vue/solides.gd")
+const Roulage := preload("res://sim/roulage.gd")
 
 const ATM_PA := 101325.0
 const PRESSION_PLEINE_PA := 1.0e6
@@ -144,6 +145,40 @@ func _volant(_id: String, piece: Dictionary, _n: Node3D, t: Node3D) -> Variant:
 	# Un repère sur la jante : on voit le sens de rotation.
 	Solides.boite(t, Vector3(0.026, 0.02, 0.004), Solides.rouge(), Vector3(r - 0.014, 0.0, -0.094))
 	return null
+
+
+## Une roue de charron, et sous elle le rouleau qui fait la route. Une fourche à pivot : elle tourne avec la barre du conducteur.
+func _roue(_id: String, piece: Dictionary, n: Node3D, t: Node3D) -> Variant:
+	var r: float = piece.rayon_m
+	roue_de_charron(t, r)
+	if piece.directrice > 0.5:
+		fourche(n, r)
+	var rouleau := Node3D.new()
+	n.add_child(rouleau)
+	rouleau.position.y = -r - MondeBleu.ROULEAU_M
+	Solides.rondin(rouleau, MondeBleu.ROULEAU_M, 0.12, Solides.fonte(), Vector3.ZERO, ROTATION_AVANT)
+	Solides.boite(rouleau, Vector3(0.03, 0.014, 0.004), Solides.rouge(), Vector3(0.03, 0.0, 0.061))
+	return func() -> void:
+		rouleau.rotation.z = mecanisme.axes.angle_rad[mecanisme.axe_sol] / MondeBleu.ROULEAU_M
+
+
+## En bois, cerclée de fer. Un rayon est peint : on voit le sens de rotation.
+static func roue_de_charron(t: Node3D, r: float) -> void:
+	var e := 0.5 * Roulage.JANTE_M
+	Solides.couronne(t, Solides.cercle(r, 48), r - 0.012, -e, e, Solides.fonte())
+	Solides.couronne(t, Solides.cercle(r - 0.012, 48), r - 0.05, -0.8 * e, 0.8 * e, Solides.bois())
+	for i in 8:
+		var b := Basis(Vector3.BACK, i * TAU / 8.0)
+		Solides.boite(t, Vector3(r - 0.08, 0.026, 0.026), Solides.bois_clair() if i else Solides.rouge(), b * Vector3(0.5 * r, 0.0, 0.0), b)
+	Solides.rondin(t, 0.045, 2.6 * e, Solides.bois(), Vector3.ZERO, ROTATION_AVANT)
+
+
+static func fourche(n: Node3D, r: float) -> void:
+	var z := 0.5 * Roulage.JANTE_M + 0.02
+	for cote: float in [-1.0, 1.0]:
+		Solides.boite(n, Vector3(0.03, r + 0.05, 0.014), Solides.fonte(), Vector3(0.0, 0.5 * (r + 0.05), cote * z))
+	Solides.boite(n, Vector3(0.04, 0.02, 2.0 * z + 0.014), Solides.fonte(), Vector3(0.0, r + 0.05, 0.0))
+	Solides.rondin(n, 0.016, 0.08, Solides.laiton(), Vector3(0.0, r + 0.09, 0.0))
 
 
 func _roue_a_rayons(t: Node3D, r: float, jante: float, z0: float, z1: float, matiere: Material) -> void:

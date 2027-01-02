@@ -48,7 +48,7 @@ static func _touche(c: Dictionary, m: Machine, prise: String) -> bool:
 # --- Les gestes ---
 
 func tirer(m: Machine, prise: String) -> bool:
-	if jeu.porte or not m in jeu.machines:
+	if jeu.porte or not jeu.tient_en_place(m):
 		return false
 	en_main = {"machine": m, "prise": prise}
 	return true
@@ -60,7 +60,7 @@ func lacher() -> void:
 
 ## Ce qu'il manque pour brancher ici : "" si rien, "deja", "cuivre".
 func empeche(m: Machine, prise: String) -> String:
-	if not m in jeu.machines or m == en_main.machine and prise == en_main.prise:
+	if not jeu.tient_en_place(m) or m == en_main.machine and prise == en_main.prise:
 		return "deja"
 	if liste.any(func(c: Dictionary) -> bool: return _touche(c, m, prise) and _touche(c, en_main.machine, en_main.prise)):
 		return "deja"

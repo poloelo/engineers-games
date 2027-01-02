@@ -28,7 +28,7 @@ const CADRES := {
 	"robinet": Rect2(-1.0, -0.3, 1.4, 1.0), "sifflet": Rect2(-0.4, 0.15, 0.9, 0.55), "marteau": Rect2(-0.5, -0.64, 1.1, 0.8),
 	"roue_a_eau": Rect2(-0.45, -0.75, 1.75, 1.55), "marmite_qui_siffle": Rect2(-1.5, -0.45, 2.0, 1.3), "roue_a_vapeur": Rect2(-1.5, -0.5, 2.25, 1.35),
 	"embrayage": Rect2(-0.8, -1.28, 2.25, 1.64), "ressort": Rect2(-0.24, -0.23, 0.48, 0.4), "cliquet": Rect2(-0.24, -0.23, 0.48, 0.4),
-	"frein": Rect2(-0.6, -0.42, 1.1, 0.8), "balancier": Rect2(0.04, 0.2, 0.32, 0.23), "aiguille": Rect2(-0.38, 0.1, 0.76, 0.54), "trou_levier": Rect2(-0.6, -0.42, 1.1, 0.8), "trou_fil": Rect2(-0.6, -0.72, 1.2, 0.42), "lampadaire": Rect2(-1.35, -0.95, 2.7, 1.9), "centrale": Rect2(-1.5, -0.45, 2.1, 1.35), "treuil_a_vapeur": Rect2(-1.5, -1.28, 2.5, 2.2), "regulateur": Rect2(-0.95, -0.45, 1.4, 1.0),
+	"frein": Rect2(-0.6, -0.42, 1.1, 0.8), "balancier": Rect2(0.04, 0.2, 0.32, 0.23), "aiguille": Rect2(-0.38, 0.1, 0.76, 0.54), "trou_levier": Rect2(-0.6, -0.42, 1.1, 0.8), "trou_fil": Rect2(-0.6, -0.72, 1.2, 0.42), "lampadaire": Rect2(-1.35, -0.95, 2.7, 1.9), "roue": Rect2(-1.5, -0.85, 2.7, 1.9), "chariot_a_vapeur": Rect2(-1.5, -0.85, 2.7, 1.9), "centrale": Rect2(-1.5, -0.45, 2.1, 1.35), "treuil_a_vapeur": Rect2(-1.5, -1.28, 2.5, 2.2), "regulateur": Rect2(-0.95, -0.45, 1.4, 1.0),
 	"sirene": Rect2(-0.1, -0.3, 0.9, 0.65), "pile": Rect2(-0.4, -0.12, 0.8, 0.45), "ampoule": Rect2(-0.4, -0.12, 0.8, 0.45),
 	"interrupteur": Rect2(-0.4, -0.12, 0.8, 0.45), "dynamo": Rect2(-1.25, -0.6, 2.3, 1.4),
 	"horloge": Rect2(-0.65, -0.75, 1.5, 1.35), "marteau_a_ressort": Rect2(-0.6, -0.42, 1.1, 0.8), "pile_et_moteur": Rect2(-0.95, -1.1, 1.6, 1.7),

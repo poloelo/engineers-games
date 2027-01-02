@@ -18,6 +18,8 @@ const Electricite := preload("res://sim/electricite.gd")
 const Cuivre := preload("res://sim/cuivre.gd")
 const Etagere := preload("res://sim/etagere.gd")
 const Paroi := preload("res://sim/paroi.gd")
+const Poids := preload("res://sim/poids.gd")
+const Roulage := preload("res://sim/roulage.gd")
 
 const SOUS_PAS_S := Machine.SOUS_PAS_S
 const PAS_THERMIQUE := Machine.PAS_THERMIQUE
@@ -63,6 +65,9 @@ var puits := {}
 var robinets := {}
 var sifflets := {}
 var roues := {}  ## Roues à pales.
+var roues_sol := {}  ## Celles qui roulent : {axe, rayon_m, pneu : rang dans axes.courroies, charge_n, elan_ns : donné au véhicule depuis rouler()}
+var axe_sol := -1  ## Le véhicule qui avance, en m/s vers la droite du plan. -1 sans roue.
+var pousse_sol_n := 0.0  ## Ce que la pente et les cordes ajoutent, vers la droite du plan.
 var lampes := {}
 var marteaux := {}
 var freins := {}
@@ -105,6 +110,7 @@ var chute_j := 0.0  ## Donnée aux roues par les chutes d'eau.
 var choc_marteau_j := 0.0
 var bobine_j := 0.0  ## Chaleur perdue dans le fil des dynamos et dans les piles.
 var travail_corde_j := 0.0  ## Donné à ce que les cordes tirent dehors, moins ce qui en est revenu.
+var sol_j := 0.0  ## Donné au véhicule par la pente, les chocs et les cordes, moins ce qu'il leur a rendu.
 var prise_j := 0.0  ## Reçue par les prises, moins ce qu'elles ont donné.
 var pile_j := 0.0  ## Donnée par les piles, moins ce qu'on y a renvoyé : elles ne se rechargent pas.
 var pertes_balancier_j := 0.0
@@ -235,6 +241,8 @@ func _monter_axes(ancien: RefCounted) -> void:
 					chute = []  # deux roues reliées entre elles ne se donnent rien
 				roues[id] = {"axe": axe, "rayon_m": piece.rayon_m, "passage": -1, "deja_kg": 0.0, "couple_vapeur_nm": 0.0,
 						"couple_eau_nm": 0.0, "chute_m": plan.pieces[chute[0]].hauteur_m if chute else 0.0, "eau_kg_s": 0.0}
+			"roue":
+				roues_sol[id] = {"axe": axe, "rayon_m": piece.rayon_m, "pneu": -1, "charge_n": 0.0, "elan_ns": 0.0}
 			"lampe":
 				var avant_k: Dictionary = ancien.lampes[id] if ancien and ancien.lampes.has(id) else {}
 				lampes[id] = {"axe": axe, "tours": piece.tours, "couple_nm": 0.0, "grillee": avant_k.get("grillee", false),
@@ -293,6 +301,41 @@ func _monter_axes(ancien: RefCounted) -> void:
 				leviers[bout].courroies.append(id)
 		if ancien and ancien.courroies.has(id):
 			axes.courroies[-1].temperature_k = ancien.axes.courroies[ancien.courroies[id]].temperature_k
+	_poser_les_roues(ancien)
+
+
+## Le sol est un axe de plus, qui va tout droit. Dans le monde bleu, les roues tournent sur un rouleau
+## aussi lourd à lancer que la machine et son conducteur : elle y roule comme elle roulerait dehors, à plat.
+func _poser_les_roues(ancien: RefCounted) -> void:
+	if roues_sol.is_empty():
+		return
+	var masse := Poids.masse_kg(plan) + Roulage.CONDUCTEUR_KG
+	axe_sol = axes.ajouter(masse)
+	if ancien and ancien.axe_sol >= 0:
+		axes.vitesse_rad_s[axe_sol] = ancien.axes.vitesse_rad_s[ancien.axe_sol]
+		axes.angle_rad[axe_sol] = ancien.axes.angle_rad[ancien.axe_sol]
+	for r: Dictionary in roues_sol.values():
+		r.charge_n = masse * gravite_m_s2 / roues_sol.size()
+		r.pneu = axes.poser_roue(r.axe, axe_sol, r.rayon_m, Roulage.ADHERENCE * r.charge_n)
+
+
+## Dehors : la vitesse du véhicule, ce qu'il pèse, ce que chaque roue porte, et ce qui le pousse en plus.
+func rouler(vitesse_m_s: float, masse_kg: float, charges_n: Dictionary, pousse_n: float) -> void:
+	var avant_j := 0.5 * axes.inertie_kg_m2[axe_sol] * pow(axes.vitesse_rad_s[axe_sol], 2.0)
+	axes.imposer_sol(axe_sol, masse_kg, vitesse_m_s)
+	sol_j += 0.5 * masse_kg * vitesse_m_s * vitesse_m_s - avant_j
+	pousse_sol_n = pousse_n
+	for id: String in roues_sol:
+		var r: Dictionary = roues_sol[id]
+		r.charge_n = charges_n.get(id, 0.0)
+		r.elan_ns = 0.0
+		axes.courroies[r.pneu].prise_n = Roulage.ADHERENCE * r.charge_n
+
+
+## Rien sous les roues : elles tournent dans le vide.
+func lever_les_roues() -> void:
+	if axe_sol >= 0:
+		rouler(0.0, axes.inertie_kg_m2[axe_sol], {}, 0.0)
 
 
 func _prise_n(id: String) -> float:
@@ -304,6 +347,8 @@ func _inertie_kg_m2(piece: Dictionary) -> float:
 	match piece.type:
 		"volant":
 			return 0.5 * Machine.RHO_ACIER_KG_M3 * PI * pow(r, 4.0) * Machine.VOLANT_EPAISSEUR_M
+		"roue":
+			return 0.5 * Roulage.masse_kg(r) * r * r
 		"engrenage":
 			return 0.5 * RHO_FONTE_KG_M3 * PI * pow(r, 4.0) * EPAISSEUR_DENTS_M
 		"poulie":
@@ -674,7 +719,7 @@ func _energie_corde_j(t: Dictionary, corde_m: float) -> float:
 func energie_attendue_j() -> float:
 	return (depart_j + chaleur_j + travail_main_j + alimentation_j - pertes_j - gaz.energie_sortie_j
 			- travail_atmosphere_j - travail_pompe_j - travail_paroi_j - axes.frottement_j - axes.refroidi_j
-			+ chute_j + pile_j + prise_j - travail_corde_j - choc_marteau_j - bobine_j - lumiere_j - pertes_balancier_j)
+			+ chute_j + pile_j + prise_j + sol_j - travail_corde_j - choc_marteau_j - bobine_j - lumiere_j - pertes_balancier_j)
 
 
 ## Eau et vapeur dans la machine et les puits, plus celle qui est partie, moins celle qui est venue.
@@ -794,6 +839,12 @@ func _tourner(dt_s: float) -> void:
 		var lourd := _axes_lourds.has(a)
 		frottements[a] = ((Machine.FROTTEMENT_PALIER_NM if lourd else PALIER_FIN_NM)
 				+ (Machine.FROTTEMENT_VISQUEUX_NM_S if lourd else VISQUEUX_FIN_NM_S) * absf(axes.vitesse_rad_s[a]))
+	if axe_sol >= 0:
+		var charge_n := 0.0
+		for r: Dictionary in roues_sol.values():
+			charge_n += r.charge_n
+		frottements[axe_sol] = Roulage.resistance_n(charge_n, axes.vitesse_rad_s[axe_sol], air.pression_pa / (Air.R_J_KG_K * air.temperature_k))
+		couples[axe_sol] = pousse_sol_n
 
 	for c: Dictionary in cylindres.values():
 		if c.axe < 0:
@@ -870,6 +921,10 @@ func _tourner(dt_s: float) -> void:
 
 	if axe_main >= 0:
 		travail_main_j += couple_main * tours[axe_main]
+	if axe_sol >= 0:
+		sol_j += pousse_sol_n * tours[axe_sol]
+		for r: Dictionary in roues_sol.values():
+			r.elan_ns += axes.courroies[r.pneu].force_n * dt_s
 	for c: Dictionary in cylindres.values():
 		if c.axe < 0:
 			continue

@@ -55,8 +55,26 @@ func engrener(a: int, b: int, rayon_a: float, rayon_b: float) -> void:
 func relier_courroie(a: int, b: int, rayon_a_m: float, rayon_b_m: float, distance_m: float, prise_n := INF) -> int:
 	var embrasse := PI - 2.0 * asin(clampf(absf(rayon_a_m - rayon_b_m) / maxf(1e-6, distance_m), 0.0, 1.0))
 	courroies.append({"a": a, "b": b, "ra": rayon_a_m, "rb": rayon_b_m, "embrasse": embrasse,
-			"prise_n": prise_n, "temperature_k": T_AMBIANTE_K, "glisse_m_s": 0.0, "force_n": 0.0})
+			"prise_n": prise_n, "sol": false, "temperature_k": T_AMBIANTE_K, "glisse_m_s": 0.0, "force_n": 0.0})
 	return courroies.size() - 1
+
+
+## Une roue posée sur un sol qui avance en ligne droite. L'axe « sol » a pour inertie la masse de ce qui roule,
+## et pour vitesse des mètres par seconde. Elle ne glisse que si l'effort dépasse prise_n.
+## Une roue qui tourne dans le sens des aiguilles d'une montre avance vers la droite.
+func poser_roue(a: int, sol: int, rayon_m: float, prise_n: float) -> int:
+	courroies.append({"a": a, "b": sol, "ra": rayon_m, "rb": -1.0, "embrasse": 0.0,
+			"prise_n": prise_n, "sol": true, "temperature_k": T_AMBIANTE_K, "glisse_m_s": 0.0, "force_n": 0.0})
+	return courroies.size() - 1
+
+
+## Le sol et ce qui roule dessus changent entre deux pas. Cet axe ne doit être engrené à aucun autre.
+func imposer_sol(sol: int, masse_kg: float, vitesse_m_s: float) -> void:
+	var g := _groupe[sol]
+	inertie_kg_m2[sol] = masse_kg
+	vitesse_rad_s[sol] = vitesse_m_s
+	_inverse[g] = 1.0 / masse_kg
+	_omega[g] = vitesse_m_s
 
 
 func bloquer(a: int) -> void:
@@ -175,34 +193,52 @@ func avancer(couples_nm: PackedFloat64Array, freins_nm: PackedFloat64Array, dt_s
 	freine.resize(nb_groupes)
 	var limites := PackedFloat64Array()
 	for c in courroies:
-		limites.append(minf(c.prise_n, force_max_n(c.embrasse, c.temperature_k)) * dt_s)
+		limites.append((c.prise_n if c.sol else minf(c.prise_n, force_max_n(c.embrasse, c.temperature_k))) * dt_s)
 		c.force_n = clampf(c.force_n * dt_s, -limites[-1], limites[-1])
 		_tirer(c, c.force_n)
+	# Ce qui ne change pas d'un passage à l'autre est sorti des dictionnaires : cette boucle est la plus lourde du jeu.
+	var nb_courroies := courroies.size()
+	var kas := PackedFloat64Array()
+	var kbs := PackedFloat64Array()
+	var gas := PackedInt32Array()
+	var gbs := PackedInt32Array()
+	var souplesses := PackedFloat64Array()
+	var forces := PackedFloat64Array()
+	for c in courroies:
+		var ka: float = c.ra * _rapport[c.a]
+		var kb: float = c.rb * _rapport[c.b]
+		var ga := _groupe[c.a]
+		var gb := _groupe[c.b]
+		kas.append(ka)
+		kbs.append(kb)
+		gas.append(ga)
+		gbs.append(gb)
+		souplesses.append((ka - kb) * (ka - kb) * _inverse[ga] if ga == gb else ka * ka * _inverse[ga] + kb * kb * _inverse[gb])
+		forces.append(c.force_n)
 	for passage in (PASSAGES if courroies else 1):
 		var change := 0.0
-		for i in courroies.size():
-			var c := courroies[i]
-			var ka: float = c.ra * _rapport[c.a]
-			var kb: float = c.rb * _rapport[c.b]
-			var ga := _groupe[c.a]
-			var gb := _groupe[c.b]
-			var souplesse := ka * ka * _inverse[ga] + kb * kb * _inverse[gb]
-			if ga == gb:
-				souplesse = (ka - kb) * (ka - kb) * _inverse[ga]
-			if souplesse <= 1e-12:
+		for i in nb_courroies:
+			if souplesses[i] <= 1e-12:
 				continue
-			var total := clampf(c.force_n - (ka * _omega[ga] - kb * _omega[gb]) / souplesse, -limites[i], limites[i])
-			change = maxf(change, absf(total - c.force_n))
-			_tirer(c, total - c.force_n)
-			c.force_n = total
+			var ga := gas[i]
+			var gb := gbs[i]
+			var force := forces[i]
+			var total := clampf(force - (kas[i] * _omega[ga] - kbs[i] * _omega[gb]) / souplesses[i], -limites[i], limites[i])
+			var ecart := total - force
+			change = maxf(change, absf(ecart))
+			_omega[ga] += ecart * kas[i] * _inverse[ga]
+			_omega[gb] -= ecart * kbs[i] * _inverse[gb]
+			forces[i] = total
 		for g in nb_groupes:
 			if _inverse[g] == 0.0:
 				continue
 			var total := clampf(freine[g] - _omega[g] / _inverse[g], -contre_plus[g], contre_moins[g])
 			_omega[g] += (total - freine[g]) * _inverse[g]
 			freine[g] = total
-		if change < 1e-12:
+		if change < 1e-9:
 			break
+	for i in nb_courroies:
+		courroies[i].force_n = forces[i]
 
 	# De combien chaque groupe a tourné, et ce que les frottements y ont pris.
 	_part_plus.resize(nb_groupes)
@@ -233,8 +269,8 @@ func avancer(couples_nm: PackedFloat64Array, freins_nm: PackedFloat64Array, dt_s
 		c.glisse_m_s = ka * _omega[_groupe[c.a]] - kb * _omega[_groupe[c.b]]
 		var chaleur_j: float = -c.force_n * (ka * tour[_groupe[c.a]] - kb * tour[_groupe[c.b]])
 		var perdue_j: float = COURROIE_W_K * (c.temperature_k - T_AMBIANTE_K) * dt_s
-		if c.prise_n < force_max_n(c.embrasse, c.temperature_k):
-			frottement_j += chaleur_j  # dans les disques de l'embrayage, puis dans l'air
+		if c.sol or c.prise_n < force_max_n(c.embrasse, c.temperature_k):
+			frottement_j += chaleur_j  # dans le sol, ou dans les disques de l'embrayage, puis dans l'air
 			chaleur_j = 0.0
 		glissement_j += chaleur_j
 		refroidi_j += perdue_j

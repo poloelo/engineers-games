@@ -14,7 +14,7 @@ const Habillage := preload("res://vue/habillage.gd")
 const OBJETS := {"bois": "Bûche", "pierre": "Pierre", "cuivre": "Cuivre", "seau": "Seau"}
 const RESERVES := {"bois": "Réserve de bois", "pierre": "Réserve de pierre", "cuivre": "Réserve de cuivre"}
 const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler", "anneau": "Anneau : relever la pièce", "tas": "Prendre une plaque neuve"}
-const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "prise": "Ta machine", "crochet": "Ta machine", "bateau": "Bateau"}
+const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "prise": "Ta machine", "crochet": "Ta machine", "siege": "Ta machine", "bateau": "Bateau"}
 const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"],
 		"interrupteur": ["Courant coupé", "Courant mis"]}
 const SOUS_TENSION_V := 1.0
@@ -48,6 +48,10 @@ func _physics_process(_delta: float) -> void:
 # --- Dehors ---
 
 func _ce_qu_on_regarde(jeu: Jeu) -> Array:
+	if jeu.conduit:
+		var vise := jeu.viser()
+		var sur_la_machine: bool = vise and vise.collider == jeu.conduit.machine
+		return ["Chariot", "Z : partir    S : s'arrêter    Q et D : tourner    " + ("E : allumer le feu, lancer le volant" if sur_la_machine else "E : descendre")]
 	if jeu.a_bord:
 		return ["", ""]
 	var v := jeu.viser()
@@ -85,6 +89,10 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 			return [nom, "E : vider ton sac" if recolte.sac_kg() > 0.0 else "Clic : en reprendre"]
 		"machine":
 			return _machine(corps as Machine, porte)
+		"siege":
+			if porte:
+				return _machine((corps.get_parent() as Jeu.Chariot).machine, porte)
+			return ["Chariot", "E : monter    X : démonter"]
 		"manette":
 			if porte:
 				return _machine(corps.get_parent() as Machine, porte)
@@ -136,8 +144,8 @@ func _couper() -> String:
 
 
 func _prise(jeu: Jeu, m: Machine, id: String) -> Array:
-	if not m in jeu.machines:
-		return ["Prise", "Aucun câble ne peut suivre un bateau"]
+	if not jeu.tient_en_place(m):
+		return ["Prise", "Aucun câble ne peut suivre un bateau ou un chariot"]
 	var p := m.posee.mecanisme
 	var vive: bool = absf(p.fils[p.fil_de[id + "/fil"]].tension_v) > SOUS_TENSION_V
 	return ["Prise, sous tension" if vive else "Prise, sans courant",

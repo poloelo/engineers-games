@@ -14,9 +14,12 @@ const Chambre := preload("res://sim/chambre.gd")
 ## Mesuré sur la machine d'exemple : en dehors, elle cale.
 const CALAGE_MIN_RAD := 0.15
 const CALAGE_MAX_RAD := 2.5
+const RESTENT := ["puits", "pompe", "marteau", "ressort", "balancier", "aiguille"]  # dans le monde bleu, quand la machine en sort
 const PRESSION_UTILE_PA := 2.0e4
 const ARRET_RAD_S := 0.5
 const GLISSE_M_S := 0.3
+const ROUE_ECART_M := 0.3  # plus près, le chariot bascule
+const ROUE_HAUTE_M := 0.06
 const DETENDU_RAD := 0.6
 
 ## Les attaches sans lesquelles une pièce ne sert à rien, dans l'ordre où on les cherche.
@@ -98,6 +101,7 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 			"engrenage":
 				if m.axes.est_bloque(m.axe_de[id]) and not _bielle_coincee(m, m.axe_de[id]):
 					trouves.append(_constat(id, "engrenages_coinces"))
+	_roues(trouves, plan, m)
 	for id: String in plan.liens:
 		var lien: Dictionary = plan.liens[id]
 		if plan.nature(lien.de, lien.port_de) == "courroie" and not Pieces.meme_rang(plan.pieces[lien.de], plan.pieces[lien.vers]):
@@ -116,6 +120,32 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 
 static func _constat(id: String, code: String, port := "", grave := true) -> Dictionary:
 	return {"id": id, "code": code, "port": port, "grave": grave}
+
+
+## Celles qui portent la machine : assez écartées, toutes par terre, et plus bas que le reste.
+static func _roues(trouves: Array[Dictionary], plan: Plan, m: Mecanisme) -> void:
+	var bas := INF
+	var x := Vector2(INF, -INF)
+	for id: String in m.roues_sol:
+		var piece: Dictionary = plan.pieces[id]
+		bas = minf(bas, piece.y - piece.rayon_m)
+		x = Vector2(minf(x.x, piece.x), maxf(x.y, piece.x))
+	for id: String in m.roues_sol:
+		var piece: Dictionary = plan.pieces[id]
+		if x.y - x.x < ROUE_ECART_M:
+			trouves.append(_constat(id, "roue_seule"))
+		elif piece.y - piece.rayon_m > bas + ROUE_HAUTE_M:
+			trouves.append(_constat(id, "roue_haute"))
+		elif plan.pieces.values().any(func(p: Dictionary) -> bool: return p.type != "roue" and not p.type in Pieces.TROUS and not p.type in RESTENT and _bas_m(p) < bas):
+			trouves.append(_constat(id, "roue_frotte", "", false))
+		elif plan.pieces.values().all(func(p: Dictionary) -> bool: return p.type != "roue" or p.directrice < 0.5):
+			trouves.append(_constat(id, "roue_tout_droit", "", false))
+		if absf(m.axes.courroies[m.roues_sol[id].pneu].glisse_m_s) > GLISSE_M_S:
+			trouves.append(_constat(id, "roue_patine", "", false))
+
+
+static func _bas_m(piece: Dictionary) -> float:
+	return piece.y - (0.5 * Pieces.FOYER_M.y if piece.type == "foyer" else Pieces.rayon_m(piece))
 
 
 static func _foyer(trouves: Array[Dictionary], id: String, f: Dictionary) -> void:

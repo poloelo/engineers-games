@@ -16,8 +16,7 @@ const Plan := preload("res://sim/plan.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Chambre := preload("res://sim/chambre.gd")
-const Machine := preload("res://sim/machine_vapeur.gd")
-const Etagere := preload("res://sim/etagere.gd")
+const Poids := preload("res://sim/poids.gd")
 
 const RESTENT_AU_BLEU := ["puits", "pompe", "trou_eau", "trou_charbon", "trou_chute", "marteau",
 		"ressort", "balancier", "aiguille"]
@@ -66,6 +65,7 @@ func _init(p_plan: Plan, etat := {}) -> void:
 			mecanisme.axes.vitesse_rad_s[a] = etat.vitesses[a]
 	mecanisme.axes.assembler()
 	mecanisme.lacher_les_poids()
+	mecanisme.lever_les_roues()  # un chariot les repose sur le vrai sol
 	for p: Dictionary in mecanisme.prises.values():
 		p.essai_v = 0.0  # dehors, il n'y a que ce qu'un câble apporte
 	sortie = _trouver_sortie()
@@ -119,33 +119,13 @@ static func alleger(p: Plan) -> Plan:
 	return copie
 
 
-## Matières pour construire, en kg. Ce qui tourne lourd est en pierre, ce qui tient la pression en cuivre.
+## Matières pour construire, en kg.
 static func cout_kg(p: Plan) -> Dictionary:
-	var c := {"bois": 10.0, "pierre": 0.0, "cuivre": 0.0}
+	var c := {"bois": Poids.BATI_KG, "pierre": 0.0, "cuivre": 0.0}
 	for piece: Dictionary in alleger(p).pieces.values():
-		match piece.type:
-			"foyer":
-				c.pierre += 15.0
-			"chaudiere":
-				c.cuivre += 12.0 * TAU * piece.rayon_m * (Pieces.longueur_chaudiere_m(piece) + piece.rayon_m)
-			"forgee":
-				c.cuivre += Etagere.prendre(piece.forme).masse_kg()
-			"cylindre":
-				c.cuivre += 30.0 * PI * piece.diametre_m * piece.course_m
-			"tiroir", "soupape", "robinet", "sifflet", "sirene", "cliquet", "regulateur", "frein", "trou_levier":
-				c.cuivre += 0.5
-			"dynamo", "lampe":
-				c.cuivre += 0.5 + 0.01 * piece.tours
-			"ampoule", "interrupteur", "trou_fil":
-				c.cuivre += 0.2
-			"pile":
-				c.cuivre += 0.05 * piece.etages
-			"volant":
-				c.pierre += Machine.RHO_ACIER_KG_M3 * PI * piece.rayon_m * piece.rayon_m * Machine.VOLANT_EPAISSEUR_M
-			"treuil":
-				c.bois += 6.0  # le tambour, et une corde de fibres tressées
-			"engrenage", "poulie", "embrayage", "manivelle", "excentrique", "roue_pales":
-				c.bois += 0.5 + 100.0 * pow(Pieces.rayon_m(piece), 2.0)
+		var kg := Poids.matieres_kg(piece)
+		for quoi: String in kg:
+			c[quoi] += kg[quoi]
 	return c
 
 

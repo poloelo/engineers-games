@@ -111,6 +111,15 @@ const PIECES := {
 		},
 		"attaches": {},
 	},
+	"roue": {
+		"nom": "Roue", "court": "Roue",
+		"quoi": "Elle fait rouler la machine. Ici elle tourne sur un rouleau, aussi dur à lancer que toute la machine et son conducteur. Dehors, il y en a une de chaque côté. Il en faut au moins deux, écartées, avec le bas à la même hauteur et plus bas que tout le reste. Si l'axe force trop, elle patine.",
+		"reglages": {
+			"rayon_m": ["Le rayon", "Tirer le bord. Plus grande, elle va plus vite pour un tour d'axe, mais elle pousse moins fort."],
+			"directrice": ["Directrice", "Un clic la met sur un pivot : dehors, le conducteur la fait tourner à gauche et à droite. Le chariot avance de ce côté-là."],
+		},
+		"attaches": {},
+	},
 	"engrenage": {
 		"nom": "Engrenage", "court": "Engrenage",
 		"quoi": "Une roue dentée. Deux roues qui se touchent tournent en sens inverse. La plus grande tourne moins vite, avec plus de force.",
@@ -430,6 +439,7 @@ const MODELES := {
 	"sirene": ["Sirène", "La vapeur lance un disque percé. La note monte avec la vitesse."],
 	"machine_reglee": ["Machine réglée", "La machine à vapeur, avec des boules qui l'empêchent de s'emballer et une manette qui coupe la vapeur."],
 	"treuil_a_vapeur": ["Treuil à vapeur", "La machine réglée, un embrayage et un tambour. Dehors, sa corde traîne les troncs."],
+	"chariot_a_vapeur": ["Chariot à vapeur", "La machine réglée, des embrayages, un frein et des roues. Dehors, on monte dessus et on roule."],
 	"lampadaire": ["Lampadaire", "Une ampoule en haut, une manette en bas, une prise. Dehors, il lui faut un câble."],
 	"centrale": ["Centrale", "La machine réglée et une dynamo, avec une prise. Dehors, elle éclaire au bout d'un câble."],
 }
@@ -453,6 +463,11 @@ const CONSTATS := {
 	"embrayage_ouvert": "il est desserré, rien ne passe. Un clic sur son levier, ou sur sa manette, le serre.",
 	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet ou d'un interrupteur.",
 	"trou_fil_fil": "aucun fil n'y mène. Relie-la à ce qui donne du courant, ou à ce qui en reçoit.",
+	"roue_seule": "une seule ne tient pas debout. Il en faut une autre, plus loin.",
+	"roue_haute": "elle ne touchera pas le sol : une autre roue descend plus bas.",
+	"roue_frotte": "le bas de la machine descend plus bas qu'elle, et frottera par terre.",
+	"roue_tout_droit": "aucune roue n'est directrice : le chariot n'ira que tout droit. Un clic en change une.",
+	"roue_patine": "elle patine : elle force trop pour le poids qu'elle porte.",
 	"frein_serre": "il est serré. Un clic sur son levier, ou sur sa manette, le lâche.",
 	"ressort_detendu": "il est détendu. Glisse sa clé, ou tourne l'axe à la main.",
 	"balancier_arrete": "il ne bat plus. Un clic le lance, mais il faut quelque chose qui pousse sa roue, comme un ressort remonté.",
@@ -493,6 +508,7 @@ const BANC_PUISSANCE := "Puissance (W)"
 const BANC_VITESSE := "Vitesse (tours/min)"
 const BANC_MESURE := "Mesure en cours."
 const BANC_BILAN := "Au mieux %s à %s, sous %s.\nElle brûle alors %s de bois par heure, et %s de la chaleur devient du mouvement.\nSi rien ne la retient, elle monte à %s."
+const BANC_ROULE := "\nSur ses rouleaux, elle roule en ce moment à [b]%s km/h[/b]."
 const BANC_DEFAUTS := {
 	"sans_moteur": "Rien à mesurer : le banc essaie les machines à feu, et il faut un foyer sous une chaudière.",
 	"sans_axe": "Rien à mesurer : aucun axe ne peut tourner.",

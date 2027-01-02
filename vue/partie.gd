@@ -18,6 +18,7 @@ const VueForge := preload("res://vue/forge.gd")
 const VueCage := preload("res://vue/cage.gd")
 const VueCables := preload("res://vue/cables.gd")
 const VueCordes := preload("res://vue/cordes.gd")
+const VueChariot := preload("res://vue/chariot.gd")
 
 const LAMPE_M := 96.0
 const DEHORS := Vector3(0.45, 0.25, 2.8)  # la caméra derrière le personnage, depuis ses yeux
@@ -135,6 +136,8 @@ func _habiller(m: Machine) -> void:
 	if not m.has_meta("habillee"):
 		m.set_meta("habillee", true)
 		m.add_child(Machine3D.new(m))
+		if jeu.chariot_de(m):
+			jeu.chariot_de(m).add_child(VueChariot.new(jeu.chariot_de(m)))
 
 
 func _montrer_forge() -> void:

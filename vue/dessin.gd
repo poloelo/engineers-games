@@ -30,7 +30,7 @@ const PAS_POINTS_M := 0.05
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "poulie", "embrayage",
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "roue", "poulie", "embrayage",
 		"engrenage", "frein", "sirene", "ressort", "dynamo", "aiguille", "balancier", "cliquet", "treuil", "marteau", "lampe", "regulateur",
 		"pile", "ampoule", "interrupteur", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
@@ -735,6 +735,28 @@ func _volant(id: String, piece: Dictionary) -> void:
 		_ligne(u * 0.03 - n, u * (r - 0.025) - n, 1.0, Color(_couleur, 0.55))
 	# Un repère sur la jante : on voit le sens de rotation.
 	draw_circle(Vector2.from_angle(angle) * (r - 0.0125), 0.008, _couleur)
+	_moyeu(id)
+
+
+## Une roue, et sous elle le rouleau qui fait la route. Un té au-dessus : elle pivote avec la barre du conducteur.
+func _roue(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var r: float = piece.rayon_m
+	var angle := _angle(id)
+	_cercle(Vector2.ZERO, r, _gras(id, "rayon_m"))
+	_cercle(Vector2.ZERO, r - 0.035, 1.0)
+	_cercle(Vector2.ZERO, 0.045, 1.5)
+	for i in 8:
+		var u := Vector2.from_angle(angle + i * TAU / 8.0)
+		_ligne(u * 0.045, u * (r - 0.035), 2.5 if i else 4.0)
+	var rouleau := Vector2(0.0, -r - MondeBleu.ROULEAU_M)
+	_cercle(rouleau, MondeBleu.ROULEAU_M, 1.0)
+	var route: float = mecanisme.axes.angle_rad[mecanisme.axe_sol] / MondeBleu.ROULEAU_M
+	for i in 3:
+		_ligne(rouleau, rouleau + Vector2.from_angle(route + i * TAU / 3.0) * MondeBleu.ROULEAU_M, 1.0, FIN)
+	if piece.directrice > 0.5:
+		_ligne(Vector2(0.0, r + 0.015), Vector2(0.0, r + 0.07), 3.0, MOUVEMENT)
+		_ligne(Vector2(-0.06, r + 0.07), Vector2(0.06, r + 0.07), 3.0, MOUVEMENT)
 	_moyeu(id)
 
 

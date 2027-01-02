@@ -33,7 +33,7 @@ const GROUPES := [
 	["Mouvement", ["roue_pales", "volant", "manivelle", "engrenage", "poulie", "excentrique"]],
 	["Régler le mouvement", ["embrayage", "frein", "cliquet", "ressort", "balancier", "regulateur"]],
 	["Feu et vapeur", ["foyer", "chaudiere", "robinet", "cylindre", "tiroir", "soupape"]],
-	["Ce que ça fait marcher", ["marteau", "treuil", "pompe", "puits", "sifflet", "sirene", "aiguille"]],
+	["Ce que ça fait marcher", ["roue", "marteau", "treuil", "pompe", "puits", "sifflet", "sirene", "aiguille"]],
 	["Électricité", ["pile", "dynamo", "interrupteur", "ampoule", "lampe"]],
 	["Entrées et sorties", ["trou_chute", "trou_charbon", "trou_fumee", "trou_eau", "trou_axe", "trou_levier", "trou_fil"]],
 ]
@@ -47,7 +47,7 @@ const PIED_PX := 30.0
 
 ## Les modèles à calquer ou à poser, du plus simple au plus compliqué.
 const MODELES := ["roue_a_eau", "marmite_qui_siffle", "roue_a_vapeur", "moteur", "moteur_serre", "avec_marteau", "avec_pompe",
-	"horloge", "marteau_a_ressort", "pile_et_moteur", "courant_au_loin", "sirene", "machine_reglee", "treuil_a_vapeur", "lampadaire", "centrale"]
+	"horloge", "marteau_a_ressort", "pile_et_moteur", "courant_au_loin", "sirene", "machine_reglee", "treuil_a_vapeur", "chariot_a_vapeur", "lampadaire", "centrale"]
 
 ## Dans quel ordre calquer : du feu vers ce qu'il fait marcher. Les autres pièces viennent après.
 const ORDRE_CALQUE := ["trou_chute", "chaudiere", "foyer", "trou_charbon", "trou_fumee", "soupape", "robinet", "sifflet", "roue_pales",
@@ -91,6 +91,8 @@ const MARTEAU_BAS_M := -0.34
 const CHUTE_ECHELLE := 0.012  # 20 m de hauteur sont dessinés sur 24 cm
 const SIFFLET_PIED_M := 0.03
 const LEVIER_M := 0.055
+const DERRIERE_M := 1e-4  # départage deux attaches au même endroit
+const ROULEAU_M := 0.05  # ce sur quoi les roues tournent, dans le monde bleu
 const ESSAI_BAS_M := 0.05  # la réglette du courant d'essai, au-dessus de la prise
 const ESSAI_M_PAR_V := 0.002
 const MANETTE_M := 0.075
@@ -114,7 +116,7 @@ const EPAISSEURS := {
 	"manivelle": [-0.015, 0.02], "excentrique": [0.025, 0.055], "roue_pales": [-0.025, 0.065], "frein": [0.03, 0.07],
 	"ressort": [0.03, 0.06], "cliquet": [0.04, 0.06], "balancier": [0.03, 0.06], "aiguille": [0.06, 0.08], "sirene": [0.04, 0.06],
 	"regulateur": [-0.02, 0.1], "lampe": [-0.03, 0.03], "dynamo": [-0.05, 0.05], "treuil": [-0.06, 0.06], "marteau": [-0.03, 0.03],
-	"foyer": [-0.15, 0.15], "trou_axe": [-0.02, 0.08],
+	"roue": [-0.03, 0.03], "foyer": [-0.15, 0.15], "trou_axe": [-0.02, 0.08],
 }
 const EPAIS_M := 0.025
 const Z_ATTACHES := {"maneton": 0.03, "tige": 0.03, "gorge": -0.05}
@@ -1380,6 +1382,11 @@ func _attache_pres(p: Vector2, portee_px: float, depart := {}, sur_la_feuille :=
 				continue
 			if not depart and ecart > PRES_PRISE_PX * pixel_m() and _est_prise(id, port):
 				continue
+			# Deux attaches l'une derrière l'autre : d'abord celle qui est libre, et au même rang que le départ.
+			if _est_prise(id, port):
+				ecart += DERRIERE_M
+			if depart and not Pieces.meme_rang(plan.pieces[id], plan.pieces[depart.id]):
+				ecart += 2.0 * DERRIERE_M
 			if ecart < plus_pres:
 				plus_pres = ecart
 				trouvee = {"id": id, "port": port}
@@ -1399,7 +1406,7 @@ func poignees(id: String) -> Dictionary:
 			var bout: float = 1.1 * piece.course_m + PISTON_M + 0.01
 			return {"course_m": ici + u * bout + Pieces.dessus(u) * 0.5 * piece.diametre_m,
 					"diametre_m": ici + u * 0.55 * bout - Pieces.dessus(u) * 0.5 * piece.diametre_m}
-		"volant", "poulie", "roue_pales", "aiguille":
+		"volant", "poulie", "roue_pales", "aiguille", "roue":
 			return {"rayon_m": ici + de_biais * piece.rayon_m}
 		"embrayage":
 			var points := {"rayon_m": ici + de_biais * piece.rayon_m}
@@ -1574,7 +1581,7 @@ func _bord_vise(id: String, p: Vector2, bord: float) -> String:
 				return "course_m"
 			if x > 0.0 and x < bout and absf(y - 0.5 * piece.diametre_m) < bord:
 				return "diametre_m"
-		"volant", "poulie", "roue_pales", "embrayage", "aiguille":
+		"volant", "poulie", "roue_pales", "embrayage", "aiguille", "roue":
 			return "rayon_m" if absf(ici.length() - piece.rayon_m) < bord else ""
 		"engrenage":
 			return "dents" if absf(ici.length() - Pieces.rayon_m(piece)) < bord else ""

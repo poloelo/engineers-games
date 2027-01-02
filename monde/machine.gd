@@ -19,6 +19,10 @@ var cadre: Rect2
 var profond: Vector2  ## De l'arrière à l'avant, en mètres.
 var plan_origine: Plan  ## Tel qu'il a été payé, pour tout rendre.
 var cout_kg := {}
+var chariot := false  ## Elle roule : monde/chariot.gd la porte.
+var cote_soute := -1.0  ## Où sont le bois et l'eau : à gauche, ou devant un chariot.
+var plancher_m := 0.0  ## Le bas du bâti : par terre, ou porté par un chariot.
+var endormie := false  ## Plus rien ne change dedans.
 
 var _pousse_s := 0.0
 var _sens := -1.0
@@ -137,7 +141,8 @@ func respirer(air: MachinePosee.Mecanisme.Air) -> void:
 
 
 func avancer(duree_s: float, couple := Callable()) -> float:
-	if _dort():
+	endormie = _dort()
+	if endormie and not chariot:
 		return 0.0
 	_pousse_s = maxf(0.0, _pousse_s - duree_s)
 	posee.pousser(_sens * POUSSEE_RAD_S if _pousse_s > 0.0 else 0.0)
@@ -147,6 +152,8 @@ func avancer(duree_s: float, couple := Callable()) -> float:
 ## Éteinte, froide, arrêtée et servie en eau : plus rien ne changerait, on ne la calcule pas.
 ## Simplification : la dernière fraction de degré ne se perd pas.
 func _dort() -> bool:
+	if chariot and posee.mecanisme.axes.vitesse_rad_s.size() > 0 and absf(posee.mecanisme.axes.vitesse_rad_s[posee.mecanisme.axe_sol]) > 0.01:
+		return false
 	if posee.allumee or _pousse_s > 0.0 or posee.manettes_bougent() or posee.courant_passe() or absf(posee.vitesse_rad_s()) > 1e-3:
 		return false
 	var m := posee.mecanisme

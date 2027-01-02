@@ -15,6 +15,7 @@ const SUITES := [
 	preload("res://tests/test_banc.gd"),
 	preload("res://tests/test_cablage.gd"),
 	preload("res://tests/test_corde.gd"),
+	preload("res://tests/test_roulage.gd"),
 	preload("res://tests/test_plan.gd"),
 	preload("res://tests/test_textes_bleu.gd"),
 	preload("res://tests/test_forge.gd"),
@@ -37,6 +38,7 @@ const SUITES_SCENE := [
 	preload("res://tests/test_scene_recolte.gd"),
 	preload("res://tests/test_scene_cables.gd"),
 	preload("res://tests/test_scene_treuil.gd"),
+	preload("res://tests/test_scene_chariot.gd"),
 ]
 const DELAI_SCENE_S := 420.0
 

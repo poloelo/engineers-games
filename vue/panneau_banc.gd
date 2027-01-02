@@ -84,9 +84,15 @@ func suivre(delta: float, echelle: float) -> void:
 	for c: String in cartes:
 		if not _courbes.has(c):
 			_courbes[c] = _courbe(cartes[c])
-	_mesures.text = _dire()
+	_mesures.text = _dire() + _rouler()
 	_graphe.queue_redraw()
 	reset_size()
+
+
+## Avec des roues : ce qu'elle roule en ce moment, sur ses rouleaux.
+func _rouler() -> String:
+	var m := bleu.mecanisme
+	return Textes.BANC_ROULE % ("%.1f" % (3.6 * absf(m.axes.vitesse_rad_s[m.axe_sol]))).replace(".", ",") if m and m.axe_sol >= 0 else ""
 
 
 func _courbe(carte: Carte) -> Dictionary:
