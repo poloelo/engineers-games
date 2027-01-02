@@ -21,7 +21,7 @@ Le cap, demandé par Paul le 02/01/2027 : un jeu jouable 10 heures d'affilée, f
 | 1 à 3 | La pioche est trop lente | gros blocs, des minutes chacun | vapeur, puis marteau et foreuse | assez de cuivre pour grossir |
 | 3 à 5 | Le bon minerai est dans la montagne | entrer dans la mine, à la lampe | pompe, foreuse de tunnel, lumière | fer et charbon |
 | 5 à 7 | Trop lourd, trop loin | porter, faire rouler | chariot, plateau, treuil, pistes | les matières du désert et de la forêt |
-| 7 à 9 | La mer | nager, sans aller loin | bateau chargé de combustible | la lumière au large, puis la deuxième île |
+| 7 à 9 | La mer | nager, sans aller loin | bateau chargé de combustible, ou avion | la lumière au large, puis la deuxième île |
 | 9 à 10 | Aller plus vite, plus loin | | tout ce qu'on a appris | les défis |
 
 ## Les gros chantiers, dans l'ordre
@@ -59,23 +59,39 @@ Aujourd'hui : chariot, râteau, plateau, treuil et bateau existent, mais sépar�
 
 Fini quand : on va chercher du fer à deux kilomètres et on le ramène sans s'ennuyer.
 
-### 4. Des raisons d'aller ailleurs
+### 4. Survivre dehors, et des raisons d'aller ailleurs
 
-Aujourd'hui : on ne récolte que dans la prairie.
+Aujourd'hui : on ne récolte que dans la prairie, et rien ne menace le joueur. Demande de Paul, 02/01/2027, 14:02.
+
+- Une barre de vie. Manger soigne et donne un vrai avantage. Ne pas manger ne tue pas.
+- Trop froid ou trop chaud, la vie baisse. Un feu, un abri ou une chaudière réchauffent. La montagne et le désert se préparent.
+- Des ennemis nuls, lents et bêtes. Idée de Claude : ils vont vers le bruit, donc vers les machines.
+- Pas d'arme toute faite : elles se construisent avec les pièces du monde bleu (canon à vapeur, catapulte à ressort, toupie à roche). Le monde bleu donne une cible d'essai.
 
 - Une ou deux matières par milieu, et chacune change ce qu'on sait construire. Pas de matière décorative.
 - Les autres planètes attendent.
 
 Fini quand : chaque milieu de l'île donne envie d'y aller au moins une fois.
 
-### 5. Tenir 10 heures
+### 5. Voler
+
+Demande de Paul, 02/01/2027, 14:02 : cerfs-volants, petits avions, et un avion qui bat des ailes, à vapeur ou électrique.
+
+- Une aile simple : portance et traînée selon son angle et la vitesse de l'air, avec un vrai décrochage.
+- Dans l'ordre : cerf-volant au bout d'un câble, planeur lancé d'une falaise ou au treuil, avion à hélice ou à ailes battantes.
+- Monde bleu : une soufflerie, qui montre ce que l'aile porte et où elle décroche.
+- Le vrai problème est le poids du moteur pour sa puissance. Il rend utiles le fer et le banc d'essai.
+
+Fini quand : on vole avec un moteur qu'on a construit, et on peut rejoindre la lumière par les airs.
+
+### 6. Tenir 10 heures
 
 - Quatre machines qui tournent au plus, aujourd'hui. Il en faudra une dizaine.
 - Une base : un endroit où tout se range, se retrouve et se répare.
 - Comprendre sans tutoriel : la pioche, la première machine, la forge.
 - Les sons, que personne n'a encore écoutés.
 
-Il avance avec les quatre autres, pas à la fin.
+Il avance avec les autres, pas à la fin.
 
 ## Ce qui est tranché
 
@@ -84,7 +100,7 @@ Choix de Claude, à corriger par Paul.
 - **But du jeu** : la lumière au large, puis la deuxième île. Ensuite, jeu libre et défis.
 - **Le sol ne se creuse pas.** On creuse les rochers et la mine, qui sont faits pour.
 - **Monde bleu** : tout y est gratuit, pour essayer. Dehors, tout se paie en matière.
-- **Pas de faim ni d'ennemis** pour l'instant.
+- **Ennemis, vie, nourriture et température** : oui (Paul, 02/01/2027), après la roche, les pièces et le transport. Les armes se construisent avec les mêmes pièces.
 - **Les bâtiments** viennent quand un passage en a besoin : le four, puis la base.
 - **En pause** : autres planètes, phare automatique, nuit, ascenseur.
 
