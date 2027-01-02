@@ -177,6 +177,24 @@ const PIECES := {
 		"reglages": {},
 		"attaches": {},
 	},
+	"trou_levier": {
+		"nom": "Manette", "court": "Manette",
+		"quoi": "La commande de la machine, au bord de la feuille. Une tringle la relie à un frein, un embrayage, un robinet ou un interrupteur. Une fois la machine posée dehors, c'est elle qu'on a sous la main. Un clic la bascule.",
+		"reglages": {
+			"position": ["Le levier", "Penché à droite, la vapeur ou le courant passe, l'embrayage ou le frein est serré. Penché à gauche, c'est l'inverse. Entre les deux, à moitié."],
+		},
+		"attaches": {
+			"tringle": ["Tringle", "Vers un levier. Une manette peut en tirer plusieurs à la fois."],
+		},
+	},
+	"aiguille": {
+		"nom": "Aiguille et cadran", "court": "Aiguille",
+		"quoi": "À poser sur un axe. Elle montre où il en est, sur un cadran partagé en soixante. Sur la roue d'une horloge, elle donne les secondes.",
+		"reglages": {
+			"rayon_m": ["Le cadran", "Tirer le bord. Plus grand, il se lit de plus loin, c'est tout."],
+		},
+		"attaches": {},
+	},
 	"robinet": {
 		"nom": "Robinet", "court": "Robinet",
 		"quoi": "Ouvre ou ferme un tuyau de vapeur. Un clic dessus suffit.",
@@ -186,7 +204,7 @@ const PIECES := {
 		"attaches": {
 			"entree": ["Un côté", "La vapeur peut venir d'ici."],
 			"sortie": ["L'autre côté", "Ou d'ici. Sans tuyau, elle part à l'air."],
-			"levier": ["Levier", "À relier à un régulateur à boules, qui le fermera tout seul."],
+			"levier": ["Levier", "À relier à une manette, pour le manœuvrer du dehors, ou à un régulateur à boules, qui le fermera tout seul."],
 		},
 	},
 	"sifflet": {
@@ -235,6 +253,7 @@ const PIECES := {
 		},
 		"attaches": {
 			"gorge": ["Courroie", "À relier à une poulie."],
+			"levier": ["Levier", "À relier à une manette : sans elle, personne ne peut l'atteindre une fois la machine posée dehors."],
 		},
 	},
 	"frein": {
@@ -243,20 +262,22 @@ const PIECES := {
 		"reglages": {
 			"serrage": ["Le levier", "Le tirer vers le haut pour serrer. À moitié serré, il ralentit sans arrêter."],
 		},
-		"attaches": {},
+		"attaches": {
+			"levier": ["Levier", "À relier à une manette : sans elle, personne ne peut l'atteindre une fois la machine posée dehors."],
+		},
 	},
 	"ressort": {
 		"nom": "Ressort à spirale", "court": "Ressort",
 		"quoi": "À poser sur un axe. Une lame d'acier enroulée garde l'effort qu'on lui donne, et le rend en se détendant. Il se remonte avec sa clé, ou en tournant l'axe à la main.",
 		"reglages": {
-			"raideur_nm_rad": ["La lame", "Tirer le bord de la spirale. Plus épaisse, elle pousse plus fort, et elle est plus dure à remonter."],
-			"remonte_tours": ["La clé", "Glisser à droite ou à gauche pour le remonter dans un sens ou dans l'autre. La barre jaune montre ce qu'il lui reste."],
+			"raideur_nm_rad": ["La lame", "Tirer le bord de la spirale. Plus il y a d'acier, plus elle pousse fort, et plus elle est grosse."],
+			"remonte_tours": ["La clé", "Glisser à droite ou à gauche pour le remonter dans un sens ou dans l'autre. Elle tourne l'autre bout de la lame, donc l'axe ne bouge pas. La barre jaune montre ce qu'il lui reste."],
 		},
 		"attaches": {},
 	},
 	"cliquet": {
 		"nom": "Roue à cliquet", "court": "Cliquet",
-		"quoi": "À poser sur un axe. Un doigt glisse sur les dents dans un sens et les bloque dans l'autre : l'axe ne peut plus revenir en arrière.",
+		"quoi": "À poser sur un axe. Un doigt glisse sur les dents dans un sens et les bloque dans l'autre : l'axe ne peut plus revenir en arrière, sauf jusqu'à la dent d'avant.",
 		"reglages": {
 			"sens": ["Le doigt", "Un clic le retourne, et change le sens permis."],
 		},
@@ -264,7 +285,7 @@ const PIECES := {
 	},
 	"balancier": {
 		"nom": "Balancier d'horloge", "court": "Balancier",
-		"quoi": "À poser sur un axe. À chaque passage, il laisse avancer la roue d'un petit cran, et la roue lui redonne un peu d'élan. L'axe tourne alors toujours à la même allure. Un clic le pousse.",
+		"quoi": "Il pend à une ancre, au-dessus d'une roue dentée à poser sur un axe. À chaque passage, un bec de l'ancre lâche une dent, qui le pousse un peu, et l'autre bec arrête la suivante. Seul, le frottement l'arrête vite : il lui faut un ressort ou un poids qui pousse la roue. Un clic le lance.",
 		"reglages": {
 			"longueur_m": ["La longueur", "Tirer le disque du bas. Plus long, il bat plus lentement. Son poids n'y change rien."],
 		},
@@ -277,7 +298,7 @@ const PIECES := {
 			"contrepoids_kg": ["Le contrepoids", "Tirer le côté du bloc. Plus lourd, les boules s'écartent plus tard et la machine tourne plus vite."],
 		},
 		"attaches": {
-			"bras": ["Bras", "À relier au levier d'un robinet, sur le tuyau de vapeur."],
+			"bras": ["Bras", "À relier au levier d'un robinet, sur le tuyau de vapeur, ou à celui d'un frein."],
 		},
 	},
 	"sirene": {
@@ -327,6 +348,7 @@ const PIECES := {
 		"attaches": {
 			"gauche": ["Un côté", "Un fil."],
 			"droite": ["L'autre côté", "L'autre fil."],
+			"levier": ["Levier", "À relier à une manette, pour couper le courant depuis le bord."],
 		},
 	},
 	"trou_chute": {
@@ -364,7 +386,7 @@ const LIENS := {
 		"quoi": "Mène le courant. Tout ce que des fils relient reçoit la même tension. Les points verts montrent où va le courant.",
 		"reglages": {},
 	},
-	"bras": {"nom": "Tringle", "quoi": "Transmet le mouvement des boules au robinet.", "reglages": {}},
+	"bras": {"nom": "Tringle", "quoi": "Une barre qui tire un levier de loin, depuis une manette ou des boules.", "reglages": {}},
 	"pousse": {
 		"nom": "Bielle",
 		"quoi": "Une barre entre une tige et une manivelle. Sa longueur suit la distance entre les deux pièces. Trop courte, elle bloque tout et devient orange.",
@@ -385,12 +407,12 @@ const MODELES := {
 	"moteur": ["Machine à vapeur", "Piston, bielle, tiroir et volant. Plus forte, avec moins de charbon."],
 	"avec_marteau": ["Marteau-pilon", "La machine à vapeur soulève un marteau et le lâche."],
 	"avec_pompe": ["Vider un puits", "La machine à vapeur fait marcher une pompe."],
-	"horloge": ["Horloge", "Un ressort, un balancier d'un mètre. Sa roue fait un tour par minute."],
-	"marteau_a_ressort": ["Marteau à ressort", "Un ressort remonté, tenu par un frein. Lâche le levier."],
+	"horloge": ["Horloge", "Un ressort, une ancre, un balancier d'un mètre et deux aiguilles. Elle s'arrête quand le ressort est à bout."],
+	"marteau_a_ressort": ["Marteau à ressort", "Un ressort remonté, tenu par un frein. Lâche la manette, au bord."],
 	"pile_et_moteur": ["Grue électrique", "Une pile, un interrupteur et un moteur qui soulève un poids."],
 	"courant_au_loin": ["Courant au loin", "L'eau fait tourner une dynamo, et le courant lève un marteau plus loin."],
 	"sirene": ["Sirène", "La vapeur lance un disque percé. La note monte avec la vitesse."],
-	"machine_reglee": ["Machine réglée", "La machine à vapeur, avec des boules qui l'empêchent de s'emballer."],
+	"machine_reglee": ["Machine réglée", "La machine à vapeur, avec des boules qui l'empêchent de s'emballer et une manette qui coupe la vapeur."],
 }
 
 ## Ce que dit sim/diagnostic.gd : ce qui manque, ou ce qui bloque.
@@ -409,10 +431,11 @@ const CONSTATS := {
 	"robinet_ferme": "il est fermé. Un clic l'ouvre.",
 	"poulie_gorge": "il lui manque une courroie vers une autre poulie.",
 	"embrayage_gorge": "il lui manque une courroie vers une poulie.",
-	"embrayage_ouvert": "il est desserré, rien ne passe. Un clic sur son levier le serre.",
-	"frein_serre": "il est serré. Un clic sur son levier le lâche.",
+	"embrayage_ouvert": "il est desserré, rien ne passe. Un clic sur son levier, ou sur sa manette, le serre.",
+	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet ou d'un interrupteur.",
+	"frein_serre": "il est serré. Un clic sur son levier, ou sur sa manette, le lâche.",
 	"ressort_detendu": "il est détendu. Glisse sa clé, ou tourne l'axe à la main.",
-	"balancier_arrete": "il ne bat plus. Un clic le pousse, et il faut quelque chose qui entraîne son axe.",
+	"balancier_arrete": "il ne bat plus. Un clic le lance, mais il faut quelque chose qui pousse sa roue, comme un ressort remonté.",
 	"regulateur_bras": "il ne ferme rien. Relie son bras au levier d'un robinet.",
 	"sirene_entree": "elle n'a pas de vapeur.",
 	"sirene_arretee": "son axe ne tourne pas, elle ne fait que souffler.",

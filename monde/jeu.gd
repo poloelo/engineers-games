@@ -666,6 +666,12 @@ func viser() -> Dictionary:
 	return _toucher(joueur.oeil().origin, -joueur.oeil().basis.z * PORTEE_M)
 
 
+## La machine visée, ou celle dont on vise une manette.
+static func _machine_de(v: Dictionary) -> Machine:
+	var corps: Node = v.collider if v else null
+	return (corps.get_parent() if corps and corps.has_meta("manette") else corps) as Machine
+
+
 func role_vise() -> String:
 	var v := viser()
 	return v.collider.get_meta("role", "") if v else ""
@@ -707,8 +713,8 @@ func cliquer() -> bool:
 func _donner(corps: Node, role: String, v: Dictionary) -> void:
 	var pris := false
 	match role:
-		"machine":
-			var m: MachinePosee = (corps as Machine).posee
+		"machine", "manette":
+			var m: MachinePosee = _machine_de(v).posee
 			if porte.quoi == "bois" and m.bois_kg + porte.kg <= MachinePosee.RESERVE_MAX_KG:
 				m.bois_kg += porte.kg
 				porte = {}
@@ -806,9 +812,9 @@ func _creer_machine(plan: Plan, e: Dictionary, est: float, nord: float, alt: flo
 ## Tout revient, au kilo près : au dépôt s'il est près, sinon par terre.
 func demonter() -> void:
 	var v := viser()
-	if not v or v.collider is not Machine:
+	if not _machine_de(v):
 		return
-	var m: Machine = v.collider
+	var m := _machine_de(v)
 	var ou := reperer(m.global_position)
 	var d := depot_pres(ou.x, ou.y, MOUILLAGE_M)
 	var a_bord_du_bateau := bateau and bateau.machine == m
@@ -946,6 +952,9 @@ func utiliser() -> bool:
 		"machine":
 			(corps as Machine).utiliser()
 			return true
+		"manette":
+			(corps.get_parent() as Machine).posee.basculer(corps.get_meta("manette"))
+			return true
 		"forge":
 			pose_en_cours = false
 			forge.entrer(joueur)
@@ -979,8 +988,8 @@ func utiliser() -> bool:
 
 func eteindre() -> void:
 	var v := viser()
-	if v and v.collider is Machine:
-		v.collider.posee.eteindre()
+	if _machine_de(v):
+		_machine_de(v).posee.eteindre()
 
 
 # --- Le temps ---

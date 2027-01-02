@@ -28,7 +28,7 @@ var synthese := Synthese.new()
 var _sortie: AudioStreamGeneratorPlayback
 var _hauteurs_m := {}  # de chaque poids, à l'image d'avant
 var _coups := {}  # de chaque marteau, pareil
-var _tics := {}  # de chaque balancier, pareil
+var _tics := {}  # de chaque balancier et de chaque cliquet, pareil
 var _entieres := {}
 var _rupture := AudioStreamPlayer.new()
 var _grince := AudioStreamPlayer.new()
@@ -74,6 +74,10 @@ func _process(delta: float) -> void:
 		if m.balanciers[id].tics > _tics.get(id, m.balanciers[id].tics):
 			synthese.frapper(NIVEAU_TIC)
 		_tics[id] = m.balanciers[id].tics
+	for id: String in m.cliquets:
+		if m.cliquets[id].clics > _tics.get(id, m.cliquets[id].clics):
+			synthese.frapper(NIVEAU_TIC)
+		_tics[id] = m.cliquets[id].clics
 	for id: String in m.treuils:
 		var hauteur := m.hauteur_poids_m(id)
 		if hauteur == 0.0 and _hauteurs_m.get(id, 0.0) > 0.0:

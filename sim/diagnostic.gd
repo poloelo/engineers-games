@@ -30,6 +30,7 @@ const INDISPENSABLES := {
 	"poulie": ["gorge"],
 	"embrayage": ["gorge"],
 	"regulateur": ["bras"],
+	"trou_levier": ["tringle"],
 	"sirene": ["entree"],
 	"pile": ["fil"],
 	"dynamo": ["fil"],
@@ -61,7 +62,7 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 			"tiroir":
 				_tiroir(trouves, id, plan, m)
 			"robinet":
-				if piece.ouverture < 0.02:
+				if m.leviers[id].tenue < 0.02:
 					trouves.append(_constat(id, "robinet_ferme", "", false))
 			"roue_pales":
 				if not m._est_pris(id, "jet") and not m._est_pris(id, "eau"):
@@ -70,16 +71,16 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 				if m.lampes[id].grillee:
 					trouves.append(_constat(id, "lampe_grillee"))
 			"embrayage":
-				if piece.serrage < 0.02:
+				if m.leviers[id].tenue < 0.02:
 					trouves.append(_constat(id, "embrayage_ouvert", "", false))
 			"frein":
-				if piece.serrage > 0.02 and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
+				if m.leviers[id].tenue > 0.02 and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
 					trouves.append(_constat(id, "frein_serre", "", false))
 			"ressort":
 				if absf(m.ressorts[id].tordu_rad) < DETENDU_RAD and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
 					trouves.append(_constat(id, "ressort_detendu", "", false))
 			"balancier":
-				if Mouvement.amplitude_rad(m.balanciers[id], m.gravite_m_s2) < Mouvement.BALANCIER_MIN_RAD:
+				if Mouvement.amplitude_rad(m.balanciers[id], m.gravite_m_s2) < Mouvement.LEVEE_RAD:
 					trouves.append(_constat(id, "balancier_arrete"))
 			"sirene":
 				if m._est_pris(id, "entree") and absf(m.axes.vitesse_rad_s[m.axe_de[id]]) < ARRET_RAD_S:
@@ -88,7 +89,7 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 				if m.piles[id].reste_c <= 0.0:
 					trouves.append(_constat(id, "pile_vide"))
 			"interrupteur":
-				if piece.ferme < 0.5:
+				if m.leviers[id].tenue < 0.5:
 					trouves.append(_constat(id, "interrupteur_ouvert", "", false))
 			"ampoule":
 				if m.ampoules[id].grillee:
@@ -186,7 +187,7 @@ static func _arrive_de_la_vapeur(plan: Plan, m: Mecanisme, tiroir: String) -> bo
 		vus[ici] = true
 		if m.chaudieres.has(ici):
 			return m.chaudieres[ici].chambre.pression_pa() - Chambre.PRESSION_ATM_PA > PRESSION_UTILE_PA
-		if not m.robinets.has(ici) or plan.pieces[ici].ouverture < 0.02:
+		if not m.robinets.has(ici) or m.leviers[ici].tenue < 0.02:
 			return false
 		port = "sortie" if bout[1] == "entree" else "entree"
 	return false

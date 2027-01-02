@@ -30,8 +30,8 @@ const PAS_POINTS_M := 0.05
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "poulie", "embrayage",
-		"engrenage", "frein", "sirene", "ressort", "dynamo", "balancier", "cliquet", "treuil", "marteau", "lampe", "regulateur",
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "poulie", "embrayage",
+		"engrenage", "frein", "sirene", "ressort", "dynamo", "aiguille", "balancier", "cliquet", "treuil", "marteau", "lampe", "regulateur",
 		"pile", "ampoule", "interrupteur", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
 var plan: Plan
@@ -113,6 +113,20 @@ func _trou_axe(id: String, _piece: Dictionary) -> void:
 		var angle := _angle(id)
 		_cercle(Vector2.ZERO, 0.02, 2.0)
 		_ligne(Vector2.from_angle(angle) * 0.02, Vector2.from_angle(angle + PI) * 0.02, 1.5))
+
+
+## Une manette : sa tringle part du pied, et va bouger un levier dans la machine.
+func _trou_levier(id: String, _piece: Dictionary) -> void:
+	var position: float = mecanisme.manettes[id].position
+	var pied := Vector2(0.0, -Pieces.MANETTE_PIED_M)
+	_boite(Rect2(-0.022, pied.y - 0.016, 0.044, 0.02), _gras(id), 0.2)
+	draw_arc(pied, MondeBleu.MANETTE_M, Pieces.manette_rad(1.0), Pieces.manette_rad(0.0), 16, FIN, _px)
+	for butee: float in [0.0, 1.0]:
+		var u := Vector2.from_angle(Pieces.manette_rad(butee))
+		_ligne(pied + u * (MondeBleu.MANETTE_M - 0.006), pied + u * (MondeBleu.MANETTE_M + 0.006), 1.0, FIN)
+	var bout := MondeBleu.bout_manette_m(position)
+	_ligne(pied, bout, _gras(id, "position") + 2.0, MOUVEMENT)
+	draw_circle(bout, 0.012, MOUVEMENT)
 
 
 # --- Feu, eau, vapeur ---
@@ -299,15 +313,17 @@ func _puits(id: String, piece: Dictionary) -> void:
 		_ligne(Vector2(x, 0.0), Vector2(x + signf(x) * 0.05, 0.0), 2.0)
 
 
-func _robinet(id: String, piece: Dictionary) -> void:
-	var ouvert: float = piece.ouverture
+func _robinet(id: String, _piece: Dictionary) -> void:
+	var ouvert: float = mecanisme.leviers[id].tenue
 	_trait(PackedVector2Array([Vector2(-0.04, 0.016), Vector2(-0.04, -0.016), Vector2(0.04, 0.016), Vector2(0.04, -0.016), Vector2(-0.04, 0.016)]), _gras(id))
 	draw_circle(Vector2.ZERO, 0.011, FOND)
 	_cercle(Vector2.ZERO, 0.011, 2.0)
 	# Le levier est dans le sens du tuyau quand il est ouvert, en travers quand il est fermé.
 	var bout := Vector2.from_angle((1.0 - ouvert) * 0.5 * PI) * MondeBleu.LEVIER_M
 	_ligne(Vector2.ZERO, bout, _gras(id, "ouverture") + 1.5, TRAIT if ouvert > 0.02 else MAL)
-	if mecanisme._est_pris(id, "levier"):
+	if mecanisme.leviers[id].manettes:
+		_ligne(bout, Vector2(0.0, 0.055), 2.0, MOUVEMENT)
+	if mecanisme.leviers[id].regulateurs:
 		# Ce que le régulateur en ferme : un volet qui descend dans le passage.
 		var reste: float = mecanisme.gaz.aire_m2[mecanisme.robinets[id].passage] / Mecanisme.ROBINET_M2
 		_ligne(Vector2(0.0, 0.016), Vector2(0.0, 0.055), 2.0, MOUVEMENT)
@@ -441,8 +457,10 @@ func _marteau(id: String, piece: Dictionary) -> void:
 
 ## Le levier d'un frein ou d'un embrayage : en haut il serre, en bas il lâche.
 func _levier(id: String, piece: Dictionary) -> void:
-	var bout := MondeBleu.levier_m(piece)
-	var demi := 0.5 * MondeBleu.LEVIER_COURSE_M
+	var bout := MondeBleu.levier_m(piece, mecanisme.leviers[id].valeur)
+	var demi := 0.5 * Pieces.LEVIER_COURSE_M
+	if mecanisme._est_pris(id, "levier"):
+		_ligne(bout, Pieces.attache(plan, id, "levier") - Pieces.position(piece), 2.0, MOUVEMENT)
 	_ligne(Vector2(bout.x, -demi), Vector2(bout.x, demi), 1.0, FIN)
 	for y: float in [-demi, demi]:
 		_ligne(Vector2(bout.x - 0.006, y), Vector2(bout.x + 0.006, y), 1.0, FIN)
@@ -452,11 +470,12 @@ func _levier(id: String, piece: Dictionary) -> void:
 
 func _embrayage(id: String, piece: Dictionary) -> void:
 	_poulie(id, piece)
+	var serrage: float = mecanisme.leviers[id].valeur
 	# Les deux disques : plus ils sont serrés, plus ils se touchent.
 	var r := maxf(0.018, 0.6 * piece.rayon_m)
-	draw_circle(Vector2.ZERO, r, Color(MOUVEMENT, 0.3 * piece.serrage))
+	draw_circle(Vector2.ZERO, r, Color(MOUVEMENT, 0.3 * serrage))
 	_cercle(Vector2.ZERO, r, 2.0)
-	_cercle(Vector2.ZERO, r - 0.003 - 0.006 * (1.0 - piece.serrage), 1.5)
+	_cercle(Vector2.ZERO, r - 0.003 - 0.006 * (1.0 - serrage), 1.5)
 	_moyeu(id)
 	_levier(id, piece)
 
@@ -468,8 +487,9 @@ func _frein(id: String, piece: Dictionary) -> void:
 	for i in 8:
 		draw_circle(Vector2.from_angle(_angle(id) + i * TAU / 8.0) * 0.75 * r, 0.005, FIN)
 	# Les mâchoires rougissent quand elles frottent : le travail du frein devient de la chaleur.
-	var chaud := clampf(piece.serrage * vitesse * Mouvement.FREIN_NM / 200.0, 0.0, 1.0)
-	var ecart: float = r + 0.005 + 0.01 * (1.0 - piece.serrage)
+	var serrage: float = mecanisme.leviers[id].valeur
+	var chaud := clampf(serrage * vitesse * Mouvement.FREIN_NM / 200.0, 0.0, 1.0)
+	var ecart: float = r + 0.005 + 0.01 * (1.0 - serrage)
 	for i in 2:
 		draw_arc(Vector2.ZERO, ecart + 0.005, i * PI + 0.25 * PI, i * PI + 0.75 * PI, 16, TRAIT.lerp(MAL, chaud), 0.01)
 	_moyeu(id)
@@ -478,7 +498,7 @@ func _frein(id: String, piece: Dictionary) -> void:
 
 ## La spirale est tenue au bâti par son bout de dehors. Remontée, elle fait plus de tours.
 func _ressort(id: String, piece: Dictionary) -> void:
-	var r: float = MondeBleu.RESSORT_BASE_M + piece.raideur_nm_rad * MondeBleu.RESSORT_M_PAR_NM
+	var r := Pieces.rayon_m(piece)
 	var tordu: float = mecanisme.ressorts[id].tordu_rad
 	var spire := PackedVector2Array()
 	var nb := 200
@@ -490,7 +510,7 @@ func _ressort(id: String, piece: Dictionary) -> void:
 	_ligne(Vector2(-0.02, -r - 0.02), Vector2(0.02, -r - 0.02), 2.0)
 	_moyeu(id)
 	# La réglette de la clé, et ce qu'il reste de tours dans le ressort.
-	var y := MondeBleu.CLE_Y_M
+	var y := MondeBleu.cle_y_m(piece)
 	var bout := Mouvement.RESSORT_TOURS * MondeBleu.CLE_M_PAR_TOUR
 	_ligne(Vector2(-bout, y), Vector2(bout, y), 1.0, FIN)
 	for i in range(-6, 7):
@@ -502,49 +522,73 @@ func _cliquet(id: String, piece: Dictionary) -> void:
 	_marquer_blocage(id)
 	var r := Pieces.rayon_m(piece)
 	var sens: float = piece.sens
+	# Une dent passe sous le doigt quand la roue avance ; il monte dessus, puis retombe derrière et la retient.
+	var pas := TAU / Mouvement.CLIQUET_DENTS
+	var jeu: float = mecanisme.cliquets[id].jeu_rad
 	var contour := PackedVector2Array()
-	for i in 13:
-		var a := _angle(id) + i * TAU / 12.0
-		contour.append(Vector2.from_angle(a) * r)
-		contour.append(Vector2.from_angle(a + sens * 0.02) * (r - 0.012))
-		if i < 12 and sens < 0.0:
-			contour[-1] = Vector2.from_angle(a + 0.02) * (r - 0.012)
-	if sens > 0.0:
-		contour.reverse()
+	for i in Mouvement.CLIQUET_DENTS + 1:
+		var face := 0.5 * PI + sens * (jeu - i * pas)
+		contour.append(Vector2.from_angle(face) * (r - 0.009))
+		contour.append(Vector2.from_angle(face - sens * pas) * r)
 	_trait(contour, _gras(id))
+	for i in 3:
+		_ligne(Vector2.from_angle(_angle(id) + i * TAU / 3.0) * 0.0125, Vector2.from_angle(_angle(id) + i * TAU / 3.0) * (r - 0.011), 1.0, FIN)
 	_moyeu(id)
-	# Le doigt monte sur chaque dent et retombe derrière.
-	var passe := fposmod(_angle(id) * sens * 12.0 / TAU, 1.0)
 	var pied := Vector2(0.03 * sens, MondeBleu.CLIQUET_HAUT_M)
 	_couleur = MOUVEMENT
-	_ligne(pied, Vector2(-0.008 * sens, r - 0.008 + 0.009 * passe), 3.0 + (2.0 if _survole(id, "sens") else 0.0))
+	_ligne(pied, Vector2(0.0, r - 0.009 + 0.009 * jeu / pas), 3.0 + (2.0 if _survole(id, "sens") else 0.0))
 	_cercle(pied, 0.006, 2.0)
 	_couleur = TRAIT
 
 
+## La roue d'échappement, et au-dessus l'ancre qui bascule avec le balancier : ses deux becs arrêtent une dent chacun leur tour.
 func _balancier(id: String, _piece: Dictionary) -> void:
 	_marquer_blocage(id)
 	var etat: Dictionary = mecanisme.balanciers[id]
-	var dents := PackedVector2Array()
-	for i in Mouvement.ECHAPPEMENT_DENTS:
-		var a := _angle(id) + i * TAU / Mouvement.ECHAPPEMENT_DENTS
-		dents.append(Vector2.from_angle(a) * 0.044)
-		dents.append(Vector2.from_angle(a + 0.03) * 0.056)
-	dents.append(dents[0])
-	_trait(dents, 1.3)
-	draw_circle(Vector2.from_angle(_angle(id)) * 0.035, 0.005, MOUVEMENT)
+	var r := Mouvement.ECHAPPEMENT_M
+	# Le bec posé est à droite ou à gauche, à un huitième de tour du haut. La dent y arrive, y glisse, et le quitte.
+	var dent: float = (0.25 if etat.vers > 0.0 else 0.75) * PI + etat.sens * (etat.avance_rad - Mouvement.CHUTE_RAD)
+	var contour := PackedVector2Array()
+	for i in Mouvement.ECHAPPEMENT_DENTS + 1:
+		var a: float = dent + i * TAU / Mouvement.ECHAPPEMENT_DENTS
+		contour.append(Vector2.from_angle(a) * r)
+		contour.append(Vector2.from_angle(a + Mouvement.CRAN_RAD) * (r - 0.011))
+	_trait(contour, 1.3)
+	for i in 4:
+		var u := Vector2.from_angle(_angle(id) + i * 0.5 * PI)
+		_ligne(u * 0.0125, u * (r - 0.011), 1.0, Color(_couleur, 0.55))
 	_moyeu(id)
 	_couleur = TRAIT
-	# L'ancre bascule avec le balancier : ses deux becs prennent une dent chacun leur tour.
-	var ancre := PackedVector2Array()
-	for i in 9:
-		ancre.append(Vector2.from_angle(0.5 * PI + 0.4 * etat.angle_rad + (i - 4) * 0.2) * (0.066 if i % 8 else 0.054))
-	_trait(ancre, 3.0, MOUVEMENT)
-	var bout := Vector2.from_angle(etat.angle_rad - 0.5 * PI) * float(etat.longueur_m)
-	_ligne(bout.normalized() * 0.014, bout, 2.0)
+	var pivot := MondeBleu.PENDULE
+	var bout := pivot + Vector2.from_angle(etat.angle_rad - 0.5 * PI) * float(etat.longueur_m)
+	_ligne(pivot, bout, 2.0)
 	draw_circle(bout, 0.032, FOND)
 	draw_circle(bout, 0.032, Color(TRAIT, 0.25))
 	_cercle(bout, 0.032, maxf(_gras(id), _gras(id, "longueur_m")))
+	# Chaque bec est un arc centré sur le pivot : la dent posée n'y pousse rien. Son bout est en pente : là, elle pousse.
+	for cote: float in [-1.0, 1.0]:
+		var loin: float = r - cote * etat.sens * Mouvement.GLISSE_RAD * r
+		var bas: float = (cote * 0.25 - 0.5) * PI + etat.angle_rad
+		var dos := bas + cote * 0.3
+		var bec := PackedVector2Array([_polaire(pivot, r, bas + cote * Mouvement.LEVEE_RAD), _polaire(pivot, loin, bas - cote * Mouvement.LEVEE_RAD),
+				_polaire(pivot, loin, bas + cote * 0.15), _polaire(pivot, loin, dos), _polaire(pivot, r, dos), _polaire(pivot, r, bas + cote * 0.15)])
+		draw_colored_polygon(bec, Color(MOUVEMENT, 0.6))
+		_trait(PackedVector2Array([pivot, _polaire(pivot, 0.5 * r, dos + cote * 0.2), _polaire(pivot, 0.5 * (r + loin), dos)]), 3.0, MOUVEMENT)
+	_cercle(pivot, 0.007, 2.5)
+
+
+## Un cadran gradué en soixante. L'aiguille tourne avec son axe, rien d'autre ne la pousse.
+func _aiguille(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var r := Pieces.rayon_m(piece)
+	draw_circle(Vector2.ZERO, r, Color(FOND, 0.6))
+	_cercle(Vector2.ZERO, r, _gras(id, "rayon_m"))
+	for i in 60:
+		var u := Vector2.from_angle(i * TAU / 60.0)
+		_ligne(u * (r - (0.012 if i % 5 == 0 else 0.006)), u * (r - 0.002), 2.0 if i % 5 == 0 else 1.0, FIN)
+	var vers := Vector2.from_angle(0.5 * PI + _angle(id))
+	_ligne(-vers * 0.014, vers * (r - 0.014), 3.0, MOUVEMENT)
+	draw_circle(Vector2.ZERO, 0.005, MOUVEMENT)
 
 
 ## Deux boules au bout de deux bras. Quand elles s'écartent, le manchon monte et tire le levier.
@@ -651,12 +695,14 @@ func _ampoule(id: String, _piece: Dictionary) -> void:
 	_masse(Vector2(0.03, -0.055))
 
 
-func _interrupteur(id: String, piece: Dictionary) -> void:
+func _interrupteur(id: String, _piece: Dictionary) -> void:
 	var gauche := Vector2(-0.03, 0.0)
 	for x: float in [-1.0, 1.0]:
 		_ligne(Vector2(0.05 * x, 0.0), Vector2(0.03 * x, 0.0), 2.0, COULEURS.fil)
 		_cercle(Vector2(0.03 * x, 0.0), 0.005, 2.0)
-	var bout := gauche + Vector2.from_angle(0.0 if piece.ferme > 0.5 else 0.7) * 0.06
+	var bout := gauche + Vector2.from_angle(0.0 if mecanisme.leviers[id].ferme else 0.7) * 0.06
+	if mecanisme._est_pris(id, "levier"):
+		_ligne(0.5 * (gauche + bout), Vector2(0.0, -0.045), 2.0, MOUVEMENT)
 	_ligne(gauche, bout, _gras(id) + 1.5, MOUVEMENT)
 	_ligne(Vector2(-0.042, -0.014), Vector2(0.042, -0.014), 1.5, FIN)
 
@@ -865,6 +911,10 @@ func _ligne(a: Vector2, b: Vector2, largeur := 2.0, couleur := _couleur) -> void
 
 func _trait(points: PackedVector2Array, largeur := 2.0, couleur := _couleur) -> void:
 	draw_polyline(points, couleur, largeur * _px)
+
+
+static func _polaire(centre: Vector2, rayon: float, angle: float) -> Vector2:
+	return centre + Vector2.from_angle(angle) * rayon
 
 
 func _cercle(centre: Vector2, rayon: float, largeur := 2.0) -> void:

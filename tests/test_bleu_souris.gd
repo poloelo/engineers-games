@@ -243,6 +243,20 @@ func test_electricite_et_leviers(arbre: SceneTree) -> bool:
 		_cliquer(_px(_bleu.poignees(id)[cas[1]]))
 		ok = _verifier("un clic manœuvre : " + cas[0], _bleu.plan.pieces[id][cas[1]] != avant) and ok
 		_bleu.plan.retirer(id)
+	# Une manette tient le levier : cliquer la pièce bascule les deux.
+	var frein := _poser("frein", Vector2(0.6, -0.4))
+	var manette := _bleu.plan.poser("trou_levier", 0.2, -0.45)
+	_bleu.plan.relier(manette, "tringle", frein, "levier")
+	_image()
+	ok = _verifier("relié, le frein n'a plus de poignée à lui", _bleu.poignees(frein).is_empty()) and ok
+	_cliquer(_px(_bleu.poignees(manette).position))
+	_image()
+	ok = _verifier("un clic bascule la manette et lâche le frein", _bleu.plan.pieces[manette].position == 0.0 and _bleu.mecanisme.freins[frein].couple_nm == 0.0) and ok
+	_cliquer(_px(Vector2(0.6, -0.4)))
+	_image()
+	ok = _verifier("un clic sur le frein les ramène", _bleu.plan.pieces[manette].position == 1.0 and _bleu.mecanisme.freins[frein].couple_nm > 30.0) and ok
+	_bleu.plan.retirer(frein)
+	_bleu.plan.retirer(manette)
 	var balancier := _poser("balancier", Vector2(0.6, 0.4))
 	_image()
 	_bleu.mecanisme.balanciers[balancier].angle_rad = 0.0

@@ -20,6 +20,7 @@ var _roues := {}  # pièce tournante -> son node
 var _pistons := {}
 var _flammes := {}
 var _bielles: Array[Dictionary] = []
+var _leviers := {}  # manette, robinet ou frein -> ce qui bouge avec son levier
 var _aiguille: Node3D
 var _bois: MeshInstance3D
 var _eau: MeshInstance3D
@@ -50,6 +51,12 @@ func _ready() -> void:
 			var tige_de: bool = lien.port_de == "tige"
 			_bielles.append({"tige": lien.de if tige_de else lien.vers, "roue": lien.vers if tige_de else lien.de,
 					"noeud": _boite(self, Vector3(0.025, 0.025, 1.0), FONTE)})
+		elif nature in ["bras", "levier"]:
+			var bouts: Array[Vector3] = []
+			for bout: Array in [[lien.de, lien.port_de], [lien.vers, lien.port_vers]]:
+				var z := Machine.MANETTE_Z_M - 0.04 if plan.pieces[bout[0]].type == "trou_levier" else 0.07
+				bouts.append(machine.place(Pieces.attache(plan, bout[0], bout[1]), z))
+			_entre(_boite(self, Vector3(0.012, 0.012, 1.0), FONTE), bouts[0], bouts[1])
 	_batir_jauges()
 	_fumee = _bouffees(Color(0.4, 0.4, 0.4, 0.16), 0.11, 2.0)
 	_vapeur = _bouffees(Color(1.0, 1.0, 1.0, 0.4), 0.09, 0.8)
@@ -101,6 +108,14 @@ func _batir(id: String, piece: Dictionary) -> void:
 					_boite(roue, Vector3(0.28 * r, 0.012, 0.09), Formes.BOIS.lightened(0.15)).transform = Transform3D(tour, tour * Vector3(0.86 * r, 0.0, 0.02))
 			"cliquet", "sirene":
 				_disque(roue, r, 0.01, Formes.CUIVRE, 0.05)
+			"frein":
+				_disque(roue, r, 0.012, FONTE.lightened(0.2), 0.05)
+				var machoires := Node3D.new()
+				machoires.position = ici
+				add_child(machoires)
+				for y: float in [-1.0, 1.0]:
+					_boite(machoires, Vector3(1.2 * r, 0.025, 0.05), Formes.BOIS, Vector3(0.0, y * (r + 0.014), 0.05))
+				_leviers[id] = machoires
 			"regulateur":
 				_boite(roue, Vector3(0.18, 0.012, 0.012), FONTE, Vector3(0.0, 0.0, 0.07))
 				for x: float in [-0.09, 0.09]:
@@ -129,8 +144,23 @@ func _batir(id: String, piece: Dictionary) -> void:
 			_boite(self, Vector3(0.03, 0.08, 0.03), Formes.CUIVRE, ici + Vector3(0.0, 0.04, 0.0))
 		"robinet":
 			_boite(self, Vector3(0.08, 0.035, 0.035), Formes.CUIVRE, ici)
-			var levier := Vector3(0.05, 0.0, 0.0) if piece.ouverture > 0.5 else Vector3(0.0, 0.05, 0.0)
-			_entre(_boite(self, Vector3(0.01, 0.01, 1.0), FONTE), ici + Vector3(0.0, 0.0, 0.025), ici + levier + Vector3(0.0, 0.0, 0.025))
+			_leviers[id] = Node3D.new()
+			_leviers[id].position = ici + Vector3(0.0, 0.0, 0.025)
+			add_child(_leviers[id])
+			_boite(_leviers[id], Vector3(0.05, 0.01, 0.01), FONTE, Vector3(0.025, 0.0, 0.0))
+		"trou_levier":
+			# Un support devant le bâti, et un levier à boule rouge qu'on voit de loin.
+			var pied := ici + Vector3(0.0, -Pieces.MANETTE_PIED_M, Machine.MANETTE_Z_M)
+			_boite(self, Vector3(0.05, 0.05, Machine.MANETTE_Z_M + 0.02), FONTE, Vector3(pied.x, pied.y, 0.5 * Machine.MANETTE_Z_M))
+			_boite(self, Vector3(0.05, maxf(0.05, pied.y), 0.05), Formes.BOIS, Vector3(pied.x, 0.5 * pied.y, 0.0))
+			_leviers[id] = Node3D.new()
+			_leviers[id].position = pied + Vector3(0.0, 0.0, 0.03)
+			add_child(_leviers[id])
+			_boite(_leviers[id], Vector3(0.016, 0.1, 0.016), FONTE, Vector3(0.0, 0.05, 0.0))
+			var boule := SphereMesh.new()
+			boule.radius = 0.024
+			boule.height = 0.048
+			Formes.montrer(_leviers[id], boule, Color(0.75, 0.16, 0.1), Transform3D(Basis(), Vector3(0.0, 0.11, 0.0)))
 		"sifflet":
 			Formes.rond(self, 0.016, piece.longueur_m, Formes.CUIVRE, Transform3D(Basis(), ici + Vector3(0.0, 0.03 + 0.5 * piece.longueur_m, 0.0)), false)
 			_boite(self, Vector3(0.01, 0.03, 0.01), FONTE, ici + Vector3(0.0, 0.015, 0.0))
@@ -205,6 +235,13 @@ func _process(_delta: float) -> void:
 	var m := posee.mecanisme
 	for id: String in _roues:
 		_roues[id].rotation.z = m.axes.angle_rad[m.axe_de[id]]
+	for id: String in _leviers:
+		if m.manettes.has(id):
+			_leviers[id].rotation.z = Pieces.manette_rad(m.manettes[id].position) - 0.5 * PI
+		elif m.robinets.has(id):
+			_leviers[id].rotation.z = (1.0 - m.leviers[id].valeur) * 0.5 * PI
+		else:
+			_leviers[id].scale = Vector3(1.0, 1.0 - 0.06 * m.leviers[id].valeur, 1.0)
 	for b in _bielles:
 		var piece: Dictionary = posee.plan.pieces[b.tige]
 		var u := Pieces.direction(posee.plan, b.tige)

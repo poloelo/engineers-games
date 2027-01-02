@@ -108,27 +108,34 @@ static func avec_pompe() -> Plan:
 	return plan
 
 
-## Un balancier d'un mètre bat la seconde, et sa roue fait un tour par minute. Un ressort lui rend ce que l'air lui prend.
+## Un balancier d'un mètre bat la seconde, et sa roue fait un tour par minute : elle porte l'aiguille des secondes.
+## Le ressort la pousse, et s'épuise en une dizaine de minutes. L'aiguille des minutes est sur une roue cinq fois plus lente que lui.
 static func horloge() -> Plan:
 	var plan := Plan.new()
-	plan.poser("ressort", -0.2, 0.3)
-	plan.poser("engrenage", -0.2, 0.3, {"dents": 144.0})
-	var x := -0.2 + 78.0 * Pieces.MODULE_M
-	plan.poser("engrenage", x, 0.3, {"dents": 12.0})
-	plan.poser("balancier", x, 0.3, {"longueur_m": 0.994})
+	var y := 0.3
+	plan.poser("ressort", 0.0, y, {"raideur_nm_rad": 0.12, "remonte_tours": -2.0})
+	plan.poser("engrenage", 0.0, y, {"dents": 144.0})
+	plan.poser("engrenage", 0.0, y, {"dents": 24.0})
+	var secondes := 78.0 * Pieces.MODULE_M
+	plan.poser("engrenage", secondes, y, {"dents": 12.0})
+	plan.poser("balancier", secondes, y, {"longueur_m": 0.994})
+	plan.poser("aiguille", secondes, y, {"rayon_m": 0.13})
+	var minutes := -72.0 * Pieces.MODULE_M
+	plan.poser("engrenage", minutes, y, {"dents": 120.0})
+	plan.poser("aiguille", minutes, y, {"rayon_m": 0.13})
 	return plan
 
 
 ## Un ressort remonté, retenu par un frein. Desserré, il lève un marteau.
 static func marteau_a_ressort() -> Plan:
 	var plan := Plan.new()
-	plan.poser("ressort", -0.1, 0.0, {"raideur_nm_rad": 2.0, "remonte_tours": -5.0})
-	plan.poser("engrenage", -0.1, 0.0, {"dents": 120.0})
-	var x := -0.1 + 75.0 * Pieces.MODULE_M
+	plan.poser("ressort", 0.2, 0.0, {"raideur_nm_rad": 2.0, "remonte_tours": -5.0})
+	plan.poser("engrenage", 0.2, 0.0, {"dents": 120.0})
+	var x := 0.2 - 75.0 * Pieces.MODULE_M
 	plan.poser("engrenage", x, 0.0, {"dents": 30.0})
 	plan.poser("volant", x, 0.0, {"rayon_m": 0.12})
 	plan.poser("marteau", x, 0.0, {"masse_kg": 2.0})
-	plan.poser("frein", -0.1, 0.0)
+	plan.relier(plan.poser("trou_levier", -0.4, -0.25), "tringle", plan.poser("frein", x, 0.0), "levier")  # sur l'axe rapide, où l'effort est quatre fois plus petit
 	return plan
 
 
@@ -147,6 +154,7 @@ static func machine_reglee() -> Plan:
 	plan.relier(chaudiere, "vapeur", robinet, "entree")
 	plan.relier(robinet, "sortie", tiroir, "admission")
 	plan.relier(plan.poser("regulateur", 0.0, 0.0, {"contrepoids_kg": 2.0}), "bras", robinet, "levier")
+	plan.relier(plan.poser("trou_levier", -0.3, 0.76), "tringle", robinet, "levier")
 	return plan
 
 
@@ -279,13 +287,13 @@ static func demonstration(type: String) -> Plan:
 			if type == "cliquet":
 				plan.poser("cliquet", 0.0, 0.0)
 			return plan
-		"frein":
+		"frein", "trou_levier":
 			var plan := marteau_a_ressort()
 			for id: String in plan.pieces:
-				if plan.pieces[id].type == "frein":
-					plan.regler(id, "serrage", 0.1)
+				if plan.pieces[id].type == "trou_levier":
+					plan.regler(id, "position", 0.1)
 			return plan
-		"balancier":
+		"balancier", "aiguille":
 			return horloge()
 		"regulateur":
 			return machine_reglee()

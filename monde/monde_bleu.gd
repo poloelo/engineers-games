@@ -28,9 +28,9 @@ const GROUPES := [
 	["Mouvement", ["roue_pales", "volant", "manivelle", "engrenage", "poulie", "excentrique"]],
 	["Régler le mouvement", ["embrayage", "frein", "cliquet", "ressort", "balancier", "regulateur"]],
 	["Feu et vapeur", ["foyer", "chaudiere", "robinet", "cylindre", "tiroir", "soupape"]],
-	["Ce que ça fait marcher", ["marteau", "treuil", "pompe", "puits", "sifflet", "sirene"]],
+	["Ce que ça fait marcher", ["marteau", "treuil", "pompe", "puits", "sifflet", "sirene", "aiguille"]],
 	["Électricité", ["pile", "dynamo", "interrupteur", "ampoule", "lampe"]],
-	["Entrées et sorties", ["trou_chute", "trou_charbon", "trou_fumee", "trou_eau", "trou_axe"]],
+	["Entrées et sorties", ["trou_chute", "trou_charbon", "trou_fumee", "trou_eau", "trou_axe", "trou_levier"]],
 ]
 const BANDE_COLONNES := 3
 const CASE_MAX_PX := 92.0
@@ -86,11 +86,9 @@ const MARTEAU_BAS_M := -0.34
 const CHUTE_ECHELLE := 0.012  # 20 m de hauteur sont dessinés sur 24 cm
 const SIFFLET_PIED_M := 0.03
 const LEVIER_M := 0.055
-const LEVIER_ECART_M := 0.045  # du bord d'un frein ou d'un embrayage à son levier
-const LEVIER_COURSE_M := 0.1
-const RESSORT_BASE_M := 0.055
-const RESSORT_M_PAR_NM := 0.02
-const CLE_Y_M := 0.115  # la réglette qui remonte le ressort
+const MANETTE_M := 0.075
+const PENDULE := Vector2(0.0, Pieces.Mouvement.PIVOT_M)  # où pend le balancier, au-dessus de sa roue
+const CLE_Y_M := 0.02  # la réglette qui remonte le ressort, au-dessus de lui
 const CLE_M_PAR_TOUR := 0.012
 const CLIQUET_HAUT_M := 0.072
 const SIRENE_BASE_M := 0.045
@@ -546,7 +544,12 @@ func _lacher() -> void:
 func _cliquer(id: String) -> void:
 	var piece: Dictionary = plan.pieces[id]
 	var nom: String = Pieces.COMMANDES.get(piece.type, "")
-	if nom != "":
+	if est_tringlee(id):
+		# Le levier et sa manette bougent ensemble.
+		var l: Dictionary = mecanisme.leviers[id]
+		for manette: String in l.manettes:
+			plan.regler(manette, "position", 0.0 if l.tenue > 0.5 else 1.0)
+	elif nom != "":
 		var bornes: Array = Pieces.REGLAGES[piece.type][nom]
 		plan.regler(id, nom, bornes[1] if piece[nom] > 0.5 * (bornes[1] + bornes[2]) else bornes[2])
 	elif mecanisme and mecanisme.balanciers.has(id):
@@ -881,11 +884,13 @@ func _demandee(id: String, nom: String) -> float:
 		"hauteur_m":
 			return (ici.y - 0.04) / CHUTE_ECHELLE
 		"longueur_m":
-			return ici.length() if piece.type == "balancier" else ici.y - SIFFLET_PIED_M
+			return ici.distance_to(PENDULE) if piece.type == "balancier" else ici.y - SIFFLET_PIED_M
 		"serrage":
-			return ici.y / LEVIER_COURSE_M + 0.5
+			return ici.y / Pieces.LEVIER_COURSE_M + 0.5
+		"position":
+			return (130.0 - rad_to_deg((ici + Vector2(0.0, Pieces.MANETTE_PIED_M)).angle())) / 80.0
 		"raideur_nm_rad":
-			return (ici.length() - RESSORT_BASE_M) / RESSORT_M_PAR_NM
+			return pow(ici.length() / Pieces.Mouvement.rayon_ressort_m(1.0), 2.0)  # son rayon suit la racine de sa raideur
 		"remonte_tours":
 			return ici.x / CLE_M_PAR_TOUR
 		"sens":
@@ -1120,15 +1125,19 @@ func poignees(id: String) -> Dictionary:
 			var bout: float = 1.1 * piece.course_m + PISTON_M + 0.01
 			return {"course_m": ici + u * bout + Pieces.dessus(u) * 0.5 * piece.diametre_m,
 					"diametre_m": ici + u * 0.55 * bout - Pieces.dessus(u) * 0.5 * piece.diametre_m}
-		"volant", "poulie", "roue_pales":
+		"volant", "poulie", "roue_pales", "aiguille":
 			return {"rayon_m": ici + de_biais * piece.rayon_m}
 		"embrayage":
-			return {"rayon_m": ici + de_biais * piece.rayon_m, "serrage": ici + levier_m(piece)}
+			var points := {"rayon_m": ici + de_biais * piece.rayon_m}
+			if not est_tringlee(id):
+				points.serrage = ici + levier_m(piece, piece.serrage)
+			return points
 		"frein":
-			return {"serrage": ici + levier_m(piece)}
+			return {} if est_tringlee(id) else {"serrage": ici + levier_m(piece, piece.serrage)}
+		"trou_levier":
+			return {"position": ici + bout_manette_m(piece.position)}
 		"ressort":
-			return {"raideur_nm_rad": ici + de_biais * (RESSORT_BASE_M + piece.raideur_nm_rad * RESSORT_M_PAR_NM),
-					"remonte_tours": ici + Vector2(piece.remonte_tours * CLE_M_PAR_TOUR, CLE_Y_M)}
+			return {"raideur_nm_rad": ici + de_biais * Pieces.rayon_m(piece), "remonte_tours": ici + Vector2(piece.remonte_tours * CLE_M_PAR_TOUR, cle_y_m(piece))}
 		"cliquet":
 			return {"sens": ici + Vector2(0.03 * piece.sens, CLIQUET_HAUT_M)}
 		"balancier":
@@ -1161,19 +1170,32 @@ func poignees(id: String) -> Dictionary:
 		"lampe", "dynamo":
 			return {"tours": ici + de_biais * (LAMPE_BOBINE_M + piece.tours * LAMPE_M_PAR_TOUR)}
 		"robinet":
-			return {"ouverture": ici + Vector2.from_angle((1.0 - piece.ouverture) * 0.5 * PI) * LEVIER_M}
+			return {} if est_tringlee(id) else {"ouverture": ici + Vector2.from_angle((1.0 - piece.ouverture) * 0.5 * PI) * LEVIER_M}
 	return {}
 
 
 ## Le levier d'un frein est à gauche, celui d'un embrayage à droite : ils tiennent sur le même axe.
-static func levier_m(piece: Dictionary) -> Vector2:
-	var x := Pieces.rayon_m(piece) + LEVIER_ECART_M
-	return Vector2(-x if piece.type == "frein" else x, (piece.serrage - 0.5) * LEVIER_COURSE_M)
+static func levier_m(piece: Dictionary, serrage: float) -> Vector2:
+	var x := Pieces.rayon_m(piece) + Pieces.LEVIER_ECART_M
+	return Vector2(-x if piece.type == "frein" else x, (serrage - 0.5) * Pieces.LEVIER_COURSE_M)
+
+
+static func bout_manette_m(position: float) -> Vector2:
+	return Vector2(0.0, -Pieces.MANETTE_PIED_M) + Vector2.from_angle(Pieces.manette_rad(position)) * MANETTE_M
+
+
+static func cle_y_m(piece: Dictionary) -> float:
+	return Pieces.rayon_m(piece) + CLE_Y_M
+
+
+## Une manette tient son levier : c'est elle qu'on règle.
+func est_tringlee(id: String) -> bool:
+	return mecanisme != null and mecanisme.leviers.has(id) and not mecanisme.leviers[id].manettes.is_empty()
 
 
 func bout_balancier_m(id: String) -> Vector2:
 	var angle: float = mecanisme.balanciers[id].angle_rad if mecanisme and mecanisme.balanciers.has(id) else 0.0
-	return Vector2.from_angle(angle - 0.5 * PI) * plan.pieces[id].longueur_m
+	return PENDULE + Vector2.from_angle(angle - 0.5 * PI) * plan.pieces[id].longueur_m
 
 
 ## Le bas du marteau, sous l'axe de sa came.
@@ -1265,7 +1287,7 @@ func _bord_vise(id: String, p: Vector2, bord: float) -> String:
 				return "course_m"
 			if x > 0.0 and x < bout and absf(y - 0.5 * piece.diametre_m) < bord:
 				return "diametre_m"
-		"volant", "poulie", "roue_pales", "embrayage":
+		"volant", "poulie", "roue_pales", "embrayage", "aiguille":
 			return "rayon_m" if absf(ici.length() - piece.rayon_m) < bord else ""
 		"engrenage":
 			return "dents" if absf(ici.length() - Pieces.rayon_m(piece)) < bord else ""

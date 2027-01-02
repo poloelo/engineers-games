@@ -10,16 +10,31 @@ const TIENT_NM := 1.0e4  ## Une dent d'acier en butée. Simplification : elle ne
 const RESSORT_TOURS := 6.0  # au-delà, les spires se touchent
 const SPIRES_RAIDES := 20.0  # elles sont alors tant de fois plus raides
 
-# --- Balancier : une ancre laisse passer la roue d'un demi-cran à chaque passage en bas ---
+const RESSORT_J_KG := 146.0  # ce que l'acier à ressort garde avant de se tordre pour de bon : sigma² / (6 E rho), à 1200 MPa
+const RESSORT_LARGE_M := 0.04
+const RESSORT_PLEIN := 0.5  # de l'air reste entre les spires
+
+# --- Cliquet ---
+const CLIQUET_DENTS := 24
+
+# --- Balancier : il pend à une ancre, posée au-dessus d'une roue dentée ---
 const ECHAPPEMENT_DENTS := 30
+const ECHAPPEMENT_M := 0.06  ## Rayon de la roue.
+const PIVOT_M := ECHAPPEMENT_M * sqrt(2.0)  ## Du centre de la roue à l'ancre. Ses becs tiennent 7 dents et demie, un quart de tour.
 const CRAN_RAD := PI / ECHAPPEMENT_DENTS
+const CHUTE_RAD := 0.2 * CRAN_RAD  # la dent quitte un bec, et une autre tombe sur l'autre bec
+const GLISSE_RAD := CRAN_RAD - CHUTE_RAD  # elle glisse sur le bout du bec, et pousse l'ancre
+const LEVEE_RAD := 0.0175  # de part et d'autre du bas : là, la dent pousse. Plus loin, le bec l'arrête
+const ANCRE_RAPPORT := GLISSE_RAD / (2.0 * LEVEE_RAD)
+const ANCRE_FROTTE := 0.1  # acier huilé
+const ANCRE_RENDEMENT := 0.77  # de ce frottement sur la pente du bec
+const ANCRE_SERRE := 0.1  # part de l'écart rattrapée à chaque pas quand la dent entre dans le bec
 const BALANCIER_KG := 3.0
-const BALANCIER_QUALITE := 50.0  # il perd 2 pi / 50 de son énergie à chaque aller-retour
+const BALANCIER_QUALITE := 50.0  # l'air et la suspension prennent 2 pi / 50 de son énergie à chaque aller-retour
+const PIVOT_NM := 0.0088  # 3 kg sur un pivot de 2 mm de rayon, frottement 0,15
 const BALANCIER_POSE_RAD := 0.15  # posé écarté : il se balance tout de suite
-const BALANCIER_MIN_RAD := 0.04  # plus petit, l'ancre ne se lève plus
 const BALANCIER_BUTEE_RAD := 0.6
 const BALANCIER_REBOND := 0.3
-const ANCRE_NM_S := 0.2  # la dent pousse l'ancre d'autant plus fort qu'elle va vite
 
 # --- Régulateur : deux boules que la vitesse écarte ---
 const BOULE_KG := 0.5
@@ -38,8 +53,25 @@ static func energie_ressort_j(raideur_nm_rad: float, tordu_rad: float) -> float:
 	return 0.5 * raideur_nm_rad * (tordu_rad * tordu_rad + SPIRES_RAIDES * trop * trop)
 
 
+## Le poids d'acier qu'il faut pour six tours de cette raideur, et la spirale qu'il fait.
+static func masse_ressort_kg(raideur_nm_rad: float) -> float:
+	return energie_ressort_j(raideur_nm_rad, RESSORT_TOURS * TAU) / RESSORT_J_KG
+
+
+static func rayon_ressort_m(raideur_nm_rad: float) -> float:
+	return sqrt(masse_ressort_kg(raideur_nm_rad) / (7850.0 * PI * RESSORT_LARGE_M * RESSORT_PLEIN))
+
+
+## Le cliquet : de combien la roue peut encore revenir avant qu'une dent bute contre le doigt.
+static func jeu_cliquet_rad(jeu_rad: float, tour_rad: float) -> float:
+	return fposmod(jeu_rad + tour_rad, TAU / CLIQUET_DENTS) if tour_rad > 0.0 else maxf(0.0, jeu_rad + tour_rad)
+
+
+## vers : le côté où il doit aller pour lâcher la dent. avance_rad : ce que la roue a fait depuis la dernière.
+## sens : celui où la roue pousse. frein_nm : ce que la dent posée et le pivot lui opposent.
 static func balancier_neuf(longueur_m: float, ecart_rad := BALANCIER_POSE_RAD) -> Dictionary:
-	return {"longueur_m": longueur_m, "angle_rad": ecart_rad, "vitesse_rad_s": 0.0, "reste_rad": 0.0, "reste_j": 0.0, "tics": 0}
+	return {"longueur_m": longueur_m, "angle_rad": ecart_rad, "vitesse_rad_s": 0.0, "vers": -1.0, "avance_rad": 0.0, "sens": 1.0,
+			"frein_nm": PIVOT_NM, "reste_j": 0.0, "tics": 0}
 
 
 static func energie_balancier_j(b: Dictionary, gravite_m_s2: float) -> float:
@@ -52,34 +84,57 @@ static func amplitude_rad(b: Dictionary, gravite_m_s2: float) -> float:
 	return acos(clampf(1.0 - energie_balancier_j(b, gravite_m_s2) / maxf(1e-9, BALANCIER_KG * b.longueur_m * gravite_m_s2), -1.0, 1.0))
 
 
-## La roue a tourné de tour_rad et donné travail_j à l'ancre. Renvoie ce que l'air, le pivot et les butées ont pris.
-## Simplification : toute sa masse est au bout, et la dent le pousse toujours dans le sens où il va.
-static func avancer_balancier(b: Dictionary, tour_rad: float, travail_j: float, dt_s: float, gravite_m_s2: float) -> float:
+## Jusqu'où l'ancre laisse aller la roue. Hors de la levée, le bec est un arc centré sur le pivot : la dent y est arrêtée net.
+static func avance_permise_rad(b: Dictionary) -> float:
+	return CHUTE_RAD + GLISSE_RAD * clampf(0.5 + 0.5 * b.vers * b.angle_rad / LEVEE_RAD, 0.0, 1.0)
+
+
+static func est_en_levee(b: Dictionary) -> bool:
+	return absf(b.angle_rad) < LEVEE_RAD
+
+
+## La force entre la dent et le bec, comptée sur la roue. Le choc est mou : ils repartent ensemble.
+static func poussee_ancre_nm(b: Dictionary, vitesse_roue_rad_s: float, inertie_roue_kg_m2: float, dt_s: float) -> float:
+	var trop: float = b.avance_rad - avance_permise_rad(b)
+	if trop < 0.0:
+		return 0.0
+	var ancre: float = BALANCIER_KG * b.longueur_m * b.longueur_m / (ANCRE_RAPPORT * ANCRE_RAPPORT)
+	var ecart: float = b.sens * vitesse_roue_rad_s - ANCRE_RAPPORT * b.vers * b.vitesse_rad_s + ANCRE_SERRE * trop / dt_s
+	return maxf(0.0, ecart) * ancre * inertie_roue_kg_m2 / (ancre + inertie_roue_kg_m2) / dt_s
+
+
+## Avance d'un pas, poussé par l'ancre. Renvoie ce que l'air, le pivot, la dent posée et les butées ont pris, et le travail reçu.
+## Simplification : toute sa masse est au bout.
+static func avancer_balancier(b: Dictionary, couple_nm: float, dt_s: float, gravite_m_s2: float) -> Vector2:
 	var l: float = b.longueur_m
 	var inertie := BALANCIER_KG * l * l
 	var propre := sqrt(gravite_m_s2 / l)
 	var avant_rad: float = b.angle_rad
 	var perdu: float = inertie * propre / BALANCIER_QUALITE * b.vitesse_rad_s * b.vitesse_rad_s * dt_s
-	var voulue: float = energie_balancier_j(b, gravite_m_s2) + travail_j - perdu + b.reste_j
+	var avant_j := energie_balancier_j(b, gravite_m_s2)
 	# Le pas suit la courbe, puis la vitesse est ajustée pour que l'énergie tombe juste.
-	var acceleration := -gravite_m_s2 / l * sin(avant_rad)
+	var acceleration: float = -gravite_m_s2 / l * sin(avant_rad) + couple_nm / inertie
 	b.angle_rad += b.vitesse_rad_s * dt_s + 0.5 * acceleration * dt_s * dt_s
-	b.vitesse_rad_s += 0.5 * (acceleration - gravite_m_s2 / l * sin(b.angle_rad)) * dt_s
+	b.vitesse_rad_s += 0.5 * (acceleration - gravite_m_s2 / l * sin(b.angle_rad) + couple_nm / inertie) * dt_s
+	var recu: float = couple_nm * (b.angle_rad - avant_rad)
+	var voulue: float = avant_j + recu - perdu + b.reste_j
 	var elan_j := voulue - BALANCIER_KG * gravite_m_s2 * l * (1.0 - cos(b.angle_rad))
 	if elan_j > 0.0:
 		b.vitesse_rad_s = (-1.0 if b.vitesse_rad_s < 0.0 else 1.0) * sqrt(2.0 * elan_j / inertie)
 	b.reste_j = voulue - energie_balancier_j(b, gravite_m_s2)
+	# Un frottement sec : il ralentit toujours pareil, et finit par tenir le balancier arrêté.
+	var lance_j := energie_balancier_j(b, gravite_m_s2)
+	b.vitesse_rad_s = move_toward(b.vitesse_rad_s, 0.0, b.frein_nm / inertie * dt_s)
 	if absf(b.angle_rad) > BALANCIER_BUTEE_RAD and b.angle_rad * b.vitesse_rad_s > 0.0:
-		var choc := energie_balancier_j(b, gravite_m_s2)
 		b.angle_rad = signf(b.angle_rad) * BALANCIER_BUTEE_RAD
 		b.vitesse_rad_s *= -BALANCIER_REBOND
-		perdu += choc - energie_balancier_j(b, gravite_m_s2)
-	b.reste_rad -= absf(tour_rad)
-	if avant_rad * b.angle_rad <= 0.0 and avant_rad != b.angle_rad and absf(b.vitesse_rad_s) > BALANCIER_MIN_RAD * propre:
-		# Il passe en bas : la dent est libre. Si elle a dépassé son cran, le suivant est plus court.
-		b.reste_rad = minf(b.reste_rad, 0.0) + CRAN_RAD
+	perdu += lance_j - energie_balancier_j(b, gravite_m_s2)
+	if b.vers * b.angle_rad > LEVEE_RAD:
+		# Le bec a lâché la dent, et l'autre bec est dessous.
+		b.vers = -b.vers
+		b.avance_rad = maxf(0.0, b.avance_rad - CRAN_RAD)
 		b.tics += 1
-	return perdu
+	return Vector2(perdu, recu)
 
 
 ## Cosinus de l'angle des bras. Le poids du manchon s'ajoute à celui des boules (régulateur de Porter).

@@ -10,6 +10,7 @@ const Formes := preload("res://monde/formes.gd")
 const EPAIS_M := 0.4
 const POUSSEE_RAD_S := 6.0
 const POUSSEE_S := 3.0
+const MANETTE_Z_M := 0.24  # elle dépasse devant le bâti
 const REPOS_PA := 500.0
 const REPOS_K := 1.0
 
@@ -34,6 +35,15 @@ func _init(plan: Plan, etat := {}) -> void:
 	var f := BoxShape3D.new()
 	f.size = Vector3(cadre.size.x, cadre.size.y, EPAIS_M)
 	Formes.solide(self, f, Formes.en(0.0, 0.5 * cadre.size.y, 0.0))
+	for id: String in posee.mecanisme.manettes:
+		var manette := Formes.corps("manette")
+		manette.collision_mask = 0
+		manette.set_meta("manette", id)
+		var boite := BoxShape3D.new()
+		boite.size = Vector3(0.14, 0.2, 0.1)
+		Formes.solide(manette, boite, Transform3D())
+		manette.position = place(Pieces.position(posee.plan.pieces[id]), MANETTE_Z_M)
+		add_child(manette)
 
 
 ## Le rectangle du plan qui contient toutes les pièces, tuyaux exclus.
@@ -41,7 +51,7 @@ static func cadre_de(plan: Plan) -> Rect2:
 	var r := Rect2()
 	var vide := true
 	for piece: Dictionary in plan.pieces.values():
-		if piece.type in Pieces.TROUS and piece.type != "trou_axe":
+		if piece.type in Pieces.TROUS and not piece.type in ["trou_axe", "trou_levier"]:
 			continue
 		var demi := Vector2.ONE * maxf(0.1, Pieces.rayon_m(piece))
 		if Pieces.est_chaudiere(piece):
@@ -86,7 +96,7 @@ func avancer(duree_s: float, couple := Callable()) -> float:
 ## Éteinte, froide, arrêtée et servie en eau : plus rien ne changerait, on ne la calcule pas.
 ## Simplification : la dernière fraction de degré ne se perd pas.
 func _dort() -> bool:
-	if posee.allumee or _pousse_s > 0.0 or absf(posee.vitesse_rad_s()) > 1e-3:
+	if posee.allumee or _pousse_s > 0.0 or posee.manettes_bougent() or absf(posee.vitesse_rad_s()) > 1e-3:
 		return false
 	var m := posee.mecanisme
 	for id: String in m.chaudieres:

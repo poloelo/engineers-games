@@ -15,6 +15,7 @@ const OBJETS := {"bois": "Bûche", "pierre": "Pierre", "cuivre": "Cuivre", "seau
 const RESERVES := {"bois": "Réserve de bois", "pierre": "Réserve de pierre", "cuivre": "Réserve de cuivre"}
 const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler", "anneau": "Anneau : relever la pièce", "tas": "Prendre une plaque neuve"}
 const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "bateau": "Bateau"}
+const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"]}
 const FROID_K := 700.0  # en dessous, le cuivre durcit sous les coups
 
 @export var recolte: Recolte
@@ -74,6 +75,10 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 			return [nom, "E : vider ton sac" if recolte.sac_kg() > 0.0 else "Clic : en reprendre"]
 		"machine":
 			return _machine(corps as Machine, porte)
+		"manette":
+			if porte:
+				return _machine(corps.get_parent() as Machine, porte)
+			return [_manette((corps.get_parent() as Machine).posee, corps.get_meta("manette")), "E : la basculer"]
 		"mine":
 			if porte == "seau":
 				return ["Mine noyée", "Clic dans l'eau : remplir le seau"]
@@ -110,6 +115,15 @@ func _frapper(outil: String, pourquoi: String) -> String:
 
 func _couper() -> String:
 	return "    Clic : couper" if recolte.en_main == "hache" else ""
+
+
+## Ce qu'elle commande, et où elle en est.
+func _manette(p: Machine.MachinePosee, id: String) -> String:
+	var ouverte: bool = p.voulues[id] > 0.5
+	for l: Dictionary in p.mecanisme.leviers.values():
+		if id in l.manettes:
+			return MANETTES[l.type][1 if ouverte else 0]
+	return "Manette : elle n'est reliée à rien"
 
 
 func _machine(m: Machine, porte: String) -> Array:

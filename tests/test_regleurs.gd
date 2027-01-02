@@ -7,6 +7,7 @@ const Pieces := preload("res://sim/pieces.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
 const Mouvement := preload("res://sim/mouvement.gd")
 const Exemples := preload("res://sim/exemples.gd")
+const MachinePosee := preload("res://sim/machine_posee.gd")
 
 const PAS_S := 1.0 / 60.0
 
@@ -33,12 +34,26 @@ func test_balancier_periode() -> bool:
 	var passages := PackedFloat64Array()
 	var t := 0.0
 	while passages.size() < 21 and t < 20.0:
-		var avant: int = b.tics
-		Mouvement.avancer_balancier(b, 0.0, 0.0, 1.0 / 960.0, 9.81)
+		var avant: float = b.angle_rad
+		Mouvement.avancer_balancier(b, 0.0, 1.0 / 960.0, 9.81)
 		t += 1.0 / 960.0
-		if b.tics > avant:
+		if avant * b.angle_rad < 0.0:
 			passages.append(t)
 	return passages.size() == 21 and _proche("Aller-retour (s)", (passages[20] - passages[0]) / 10.0, 1.0037, 0.001)
+
+
+# Seul, il s'arrête. À chaque passage l'air lui laisse exp(-pi / 100) = 0,969 de son écart, et le pivot lui prend 2 x 0,0088 / 29,25
+# = 0,0006 rad. De 0,15 rad à zéro : 69 passages d'une seconde.
+func test_balancier_seul_s_arrete() -> bool:
+	var b := Mouvement.balancier_neuf(0.994)
+	var t := 0.0
+	var arret := 0.0
+	while t < 120.0:
+		Mouvement.avancer_balancier(b, 0.0, 1.0 / 960.0, 9.81)
+		t += 1.0 / 960.0
+		if b.vitesse_rad_s != 0.0:
+			arret = t
+	return _proche("Arrêté pour de bon au bout de (s)", arret, 69.0, 1.5)
 
 
 # Un balancier de 99,4 cm bat la seconde, et la roue a 30 dents : un tour par minute.
@@ -52,6 +67,26 @@ func test_horloge() -> bool:
 	var ok := _proche("Un tour par minute, à un cran près (tour)", absf(m.axes.angle_rad[m.axe_de[id]] - depart) / TAU, 1.0, 0.018)
 	print("       amplitude %.3f rad" % Mouvement.amplitude_rad(m.balanciers[id], 9.81))
 	return _bilans(m) and ok
+
+
+## Le ressort est presque à bout : la dent pousse trop peu, le balancier rétrécit, puis l'horloge s'arrête.
+func test_horloge_a_bout() -> bool:
+	var plan := Exemples.horloge()
+	for id: String in plan.pieces:
+		if plan.pieces[id].type == "ressort":
+			plan.regler(id, "remonte_tours", -0.7)
+	var m := Mecanisme.new(plan)
+	_avancer(m, 120.0)
+	var tics: int = m.balanciers.values()[0].tics
+	_avancer(m, 10.0)
+	print("       arrêtée après %d battements, il reste %.2f tour" % [tics, absf(m.ressorts.values()[0].tordu_rad) / TAU])
+	return tics > 20 and m.balanciers.values()[0].tics == tics and _bilans(m)
+
+
+# 0,6 N.m/rad sur six tours : 426 J. À 146 J par kilo d'acier, 2,92 kg, donc une spirale de 7,7 cm de rayon.
+func test_acier_du_ressort() -> bool:
+	var ok := _proche("Masse (kg)", Mouvement.masse_ressort_kg(0.6), 2.92, 0.01)
+	return _proche("Rayon (m)", Mouvement.rayon_ressort_m(0.6), 0.0769, 0.0002) and ok
 
 
 # Trois tours à 0,6 N.m/rad : 0,5 x 0,6 x 18,85² = 106,6 J.
@@ -83,7 +118,8 @@ func test_remonter_le_ressort() -> bool:
 	m.main_vitesse_rad_s = 3.0
 	_avancer(m, 1.0)
 	m.main_piece = ""
-	var ici: float = m.ressorts[id].tordu_rad
+	# Il a 24 dents : la roue revient jusqu'à la dernière dent passée, pas plus.
+	var ici: float = m.ressorts[id].tordu_rad - fposmod(m.ressorts[id].tordu_rad, TAU / 24.0)
 	_avancer(m, 5.0)
 	ok = ici > 2.0 * TAU + 1.0 and _proche("Le cliquet le garde (rad)", m.ressorts[id].tordu_rad, ici, 0.01) and ok
 	return _bilans(m) and ok
@@ -103,6 +139,62 @@ func test_frein() -> bool:
 		m.avancer(PAS_S)
 		t += PAS_S
 	return _proche("Arrêté en (s)", t, m.axes.inertie_kg_m2[0] * 10.0 / 20.4, 0.03) and _bilans(m)
+
+
+## Une manette tire le levier du frein, et la même tire un embrayage, un robinet ou un interrupteur, sans rien reconstruire.
+func test_manettes() -> bool:
+	var plan := Plan.new()
+	plan.poser("volant", 0.0, 0.0)
+	var frein := plan.poser("frein", 0.0, 0.0, {"serrage": 1.0})
+	var manette := plan.poser("trou_levier", -1.0, 0.0, {"position": 0.0})
+	plan.relier(manette, "tringle", frein, "levier")
+	var inter := plan.poser("interrupteur", 1.0, 0.0)
+	plan.relier(manette, "tringle", inter, "levier")
+	var pile := plan.poser("pile", 0.8, 0.0)
+	plan.relier(pile, "fil", inter, "gauche")
+	plan.relier(inter, "droite", plan.poser("ampoule", 1.2, 0.0), "fil")
+	var m := Mecanisme.new(plan)
+	m.axes.vitesse_rad_s[0] = 10.0
+	m.axes.assembler()
+	m.depart_j = m.energie_j()
+	_avancer(m, 1.0)
+	var ok := _proche("Lâché, il ne freine pas (rad/s)", m.axes.vitesse_rad_s[0], 9.9, 0.1)
+	ok = _proche("Courant coupé (A)", m.piles[pile].courant_a, 0.0, 0.0) and ok
+	m.manettes[manette].position = 0.5
+	ok = _proche("À moitié (N.m)", _frein_nm(m, frein), 20.0, 1e-9) and ok
+	m.manettes[manette].position = 1.0
+	_avancer(m, 2.0)
+	ok = _proche("Serré, il l'arrête (rad/s)", m.axes.vitesse_rad_s[0], 0.0, 0.0) and ok
+	return _proche("Et le courant passe (A)", m.piles[pile].courant_a, 2.5, 1e-9) and _bilans(m) and ok
+
+
+func _frein_nm(m: Mecanisme, frein: String) -> float:
+	m.avancer(1e-6)
+	return m.freins[frein].couple_nm
+
+
+## Dehors, la manette va d'un bout à l'autre en 0,6 s, et la partie s'en souvient. Ce qui n'en a pas reste comme il est réglé.
+func test_manette_dehors() -> bool:
+	var plan := Plan.new()
+	plan.poser("volant", 0.0, 0.0)
+	var manette := plan.poser("trou_levier", -1.0, 0.0, {"position": 0.0})
+	plan.relier(manette, "tringle", plan.poser("frein", 0.0, 0.0), "levier")
+	var seule := plan.poser("trou_levier", -1.0, 0.5)
+	plan.relier(seule, "tringle", plan.poser("interrupteur", 0.5, 0.5), "levier")
+	var p := MachinePosee.new(plan)
+	p.pousser(6.0)
+	for i in 180:
+		p.avancer(PAS_S)
+	p.pousser(0.0)
+	var lance := absf(p.vitesse_rad_s())
+	p.basculer(manette)
+	p.avancer(0.3)
+	var ok := _proche("À mi-chemin", p.mecanisme.manettes[manette].position, 0.5, 1e-9)
+	for i in 180:
+		p.avancer(PAS_S)
+	ok = lance > 2.0 and p.vitesse_rad_s() == 0.0 and not p.mecanisme.manettes.has(seule) and ok
+	var refaite := MachinePosee.new(plan, p.etat())
+	return _proche("Après une sauvegarde", refaite.mecanisme.manettes[manette].position, 1.0, 0.0) and ok
 
 
 # 10 N.m à fond sur 8 cm : à moitié serré, 62,5 N. La courroie tiendrait 88 N.

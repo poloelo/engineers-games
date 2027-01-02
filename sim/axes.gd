@@ -120,6 +120,12 @@ func sont_lies(a: int, b: int) -> bool:
 	return _groupe[a] == _groupe[b]
 
 
+## Ce qu'on sent en poussant cet axe : toute la masse qui tourne avec lui. Infinie s'il est bloqué.
+func inertie_sentie_kg_m2(a: int) -> float:
+	var g := _groupe[a]
+	return 1.0 / (_inverse[g] * _rapport[a] * _rapport[a]) if _inverse[g] > 0.0 else 1e12
+
+
 func energie_cinetique_j() -> float:
 	var total := 0.0
 	for a in angle_rad.size():

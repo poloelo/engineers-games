@@ -3,6 +3,7 @@ extends RefCounted
 
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Etagere := preload("res://sim/etagere.gd")
+const Mouvement := preload("res://sim/mouvement.gd")
 
 ## Réglages : [valeur de départ, minimum, maximum]
 const REGLAGES := {
@@ -40,6 +41,8 @@ const REGLAGES := {
 	"trou_fumee": {},
 	"trou_chute": {"hauteur_m": [5.0, 0.5, 20.0]},
 	"trou_axe": {},
+	"trou_levier": {"position": [1.0, 0.0, 1.0]},
+	"aiguille": {"rayon_m": [0.1, 0.05, 0.3]},
 	"forgee": {},  # faite par le joueur : sa forme vient de l'atelier, elle ne se règle pas ici
 }
 
@@ -57,19 +60,21 @@ const ATTACHES := {
 	"manivelle": {"maneton": "tourne"},
 	"excentrique": {"maneton": "tourne"},
 	"poulie": {"gorge": "courroie"},
-	"embrayage": {"gorge": "courroie"},
+	"embrayage": {"gorge": "courroie", "levier": "levier"},
+	"frein": {"levier": "levier"},
 	"regulateur": {"bras": "bras"},
 	"sirene": {"entree": "gaz"},
 	"pile": {"fil": "fil"},
 	"dynamo": {"fil": "fil"},
 	"ampoule": {"fil": "fil"},
-	"interrupteur": {"gauche": "fil", "droite": "fil"},
+	"interrupteur": {"gauche": "fil", "droite": "fil", "levier": "levier"},
 	"pompe": {"tige": "pousse", "aspiration": "eau", "refoulement": "eau"},
 	"puits": {"eau": "eau"},
 	"trou_charbon": {"charbon": "charbon"},
 	"trou_eau": {"eau": "eau"},
 	"trou_fumee": {"fumee": "fumee"},
 	"trou_chute": {"eau": "chute"},
+	"trou_levier": {"tringle": "bras"},
 }
 const COMPATIBLES := {"gaz": "gaz", "eau": "eau", "pousse": "tourne", "tourne": "pousse",
 		"courroie": "courroie", "charbon": "charbon", "fumee": "fumee", "chute": "chute",
@@ -78,14 +83,17 @@ const COMPATIBLES := {"gaz": "gaz", "eau": "eau", "pousse": "tourne", "tourne": 
 const EXCLUSIVES := ["pousse"]
 
 const TOURNANTES := ["manivelle", "excentrique", "volant", "engrenage", "poulie", "treuil", "roue_pales", "marteau", "lampe", "trou_axe",
-		"embrayage", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo"]
+		"embrayage", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo", "aiguille"]
 ## Des pièces légères : seules sur leur axe, elles tournent sur des pivots fins.
-const LEGERES := ["roue_pales", "marteau", "lampe", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo"]
+const LEGERES := ["engrenage", "roue_pales", "marteau", "lampe", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo", "aiguille"]
+const LEVIER_ECART_M := 0.045  # du bord de la pièce à son levier
+const LEVIER_COURSE_M := 0.1
+const MANETTE_PIED_M := 0.03
 const PILE_BAS_M := 0.06  # sous le milieu de la pièce
 const ENTIERS := ["dents", "tours", "trous", "etages", "ferme"]
 ## Un clic les fait passer d'un bout à l'autre de ce réglage.
-const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme"}
-const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe"]
+const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme", "trou_levier": "position"}
+const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier"]
 
 const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)
 const MODULE_M := 0.0026  # rayon d'une roue dentée = dents x module / 2
@@ -144,11 +152,20 @@ static func rayon_m(piece: Dictionary) -> float:
 			return 0.045
 		"cliquet", "regulateur":
 			return 0.05
-		"ressort", "balancier", "dynamo":
+		"ressort":
+			return Mouvement.rayon_ressort_m(piece.raideur_nm_rad)
+		"balancier":
+			return Mouvement.ECHAPPEMENT_M
+		"dynamo":
 			return 0.06
 		"frein", "sirene":
 			return 0.08
 	return piece.get("rayon_m", 0.0)
+
+
+## L'angle d'une manette : penchée à gauche, à l'arrêt, puis à droite, en marche.
+static func manette_rad(position: float) -> float:
+	return deg_to_rad(130.0 - 80.0 * position)
 
 
 ## Un étage de pile fait 4 mm.
@@ -245,6 +262,14 @@ static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0
 			return ici + Vector2(piece.rayon_m - 0.01, 0.1)
 		["robinet", "levier"]:
 			return ici + Vector2(0.0, 0.055)
+		["frein", "levier"]:
+			return ici + Vector2(-rayon_m(piece) - LEVIER_ECART_M, -0.5 * LEVIER_COURSE_M - 0.03)
+		["embrayage", "levier"]:
+			return ici + Vector2(piece.rayon_m + LEVIER_ECART_M, -0.5 * LEVIER_COURSE_M - 0.03)
+		["interrupteur", "levier"]:
+			return ici + Vector2(0.0, -0.045)
+		["trou_levier", "tringle"]:
+			return ici + Vector2(0.0, -MANETTE_PIED_M - 0.02)
 		["regulateur", "bras"]:
 			return ici + Vector2(0.075, 0.065)
 		["sirene", "entree"]:

@@ -122,7 +122,7 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 
 ## Choix faits à ta place
 
-- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, son treuil, sa lampe, son marteau ni sa chute d'eau. Les freins, les ressorts, les balanciers et l'électricité restent aussi dans le bleu. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
+- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, son treuil, sa lampe, son marteau ni sa chute d'eau. Les ressorts, les balanciers, les aiguilles et l'électricité restent aussi dans le bleu. Un frein, un embrayage ou un robinet se manœuvre dehors avec E, s'il est relié à une manette. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
 - Ce qui tourne lourd se paie en pierre, ce qui tient la pression en cuivre, le reste en bois.
 - Dehors, le bois et l'eau descendent seuls dans la machine. Sans eau, le foyer se ferme : elle n'éclate pas à sec.
 - Un arbre donne son propre poids de bois, moins les copeaux. Une charge ralentit.

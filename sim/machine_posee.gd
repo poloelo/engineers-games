@@ -6,7 +6,8 @@ extends RefCounted
 ## - La réserve de bois et d'eau descend seule dans le foyer et la chaudière.
 ## - Quand l'eau manque, le registre du foyer se ferme : la chaudière ne chauffe jamais à sec.
 ## - Puits, pompes, treuils, lampes, marteaux et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
-## - Freins, ressorts, balanciers et tout l'électrique aussi : personne ne peut encore les manœuvrer ou les remonter dehors.
+## - Ressorts, balanciers, aiguilles et tout l'électrique aussi : personne ne peut encore les remonter ou s'en servir dehors.
+## - Le capot est fermé : un frein, un robinet ou un embrayage sans manette reste comme il a été réglé.
 
 const Plan := preload("res://sim/plan.gd")
 const Pieces := preload("res://sim/pieces.gd")
@@ -16,7 +17,7 @@ const Machine := preload("res://sim/machine_vapeur.gd")
 const Etagere := preload("res://sim/etagere.gd")
 
 const RESTENT_AU_BLEU := ["puits", "pompe", "treuil", "trou_eau", "trou_charbon", "trou_chute", "lampe", "marteau",
-		"frein", "ressort", "balancier", "pile", "dynamo", "ampoule", "interrupteur"]
+		"ressort", "balancier", "aiguille", "pile", "dynamo", "ampoule", "interrupteur"]
 const BOIS_J_KG := 8.0e6  # bois sec : 16 MJ/kg, la moitié part en fumée
 const FOYER_BOIS_KG := 0.5
 const NIVEAU_VOULU := 0.5
@@ -25,12 +26,14 @@ const EAU_K := 288.15
 const ALIMENTATION_KG_S := 2.0
 const RESERVE_MAX_KG := 80.0
 const NB_PAS_CHARGE := 4
+const MANETTE_S := 0.6  # pour aller d'un bout à l'autre
 
 var plan: Plan
 var mecanisme: Mecanisme
 var sortie := ""  ## La pièce dont l'axe entraîne le dehors.
 var bois_kg := 0.0
 var eau_kg := 0.0
+var voulues := {}  ## Où le joueur veut chaque manette : 0 ou 1.
 var allumee := false
 var travail_livre_j := 0.0
 var bois_brule_kg := 0.0
@@ -57,6 +60,9 @@ func _init(p_plan: Plan, etat := {}) -> void:
 	bois_kg = etat.get("bois_kg", 0.0)
 	eau_kg = etat.get("eau_kg", 0.0)
 	allumee = etat.get("allumee", false)
+	for id: String in mecanisme.manettes:
+		mecanisme.manettes[id].position = etat.get("manettes", {}).get(id, mecanisme.manettes[id].position)
+		voulues[id] = mecanisme.manettes[id].position
 
 
 ## Ce qu'il faut pour la refaire pareille. Seule la vapeur en route est oubliée.
@@ -71,7 +77,7 @@ func etat() -> Dictionary:
 	for f: Dictionary in mecanisme.foyers.values():
 		restant += f.charbon_kg * Mecanisme.CHARBON_J_KG / BOIS_J_KG
 	return {"plan": plan.en_texte(), "bois_kg": bois_kg + restant, "eau_kg": eau_kg, "allumee": allumee,
-			"chaudieres": c, "vitesses": Array(mecanisme.axes.vitesse_rad_s)}
+			"manettes": voulues.duplicate(), "chaudieres": c, "vitesses": Array(mecanisme.axes.vitesse_rad_s)}
 
 
 static func alleger(p: Plan) -> Plan:
@@ -79,6 +85,9 @@ static func alleger(p: Plan) -> Plan:
 	for id: String in copie.pieces.keys():
 		if copie.pieces[id].type in RESTENT_AU_BLEU:
 			copie.retirer(id)
+	for id: String in copie.pieces.keys():
+		if copie.pieces[id].type == "trou_levier" and Pieces.voisin(copie, id, "tringle").is_empty():
+			copie.retirer(id)  # ce qu'elle manœuvrait est resté dans le bleu
 	return copie
 
 
@@ -95,7 +104,7 @@ static func cout_kg(p: Plan) -> Dictionary:
 				c.cuivre += Etagere.prendre(piece.forme).masse_kg()
 			"cylindre":
 				c.cuivre += 30.0 * PI * piece.diametre_m * piece.course_m
-			"tiroir", "soupape", "robinet", "sifflet", "sirene", "cliquet", "regulateur":
+			"tiroir", "soupape", "robinet", "sifflet", "sirene", "cliquet", "regulateur", "frein", "trou_levier":
 				c.cuivre += 0.5
 			"volant":
 				c.pierre += Machine.RHO_ACIER_KG_M3 * PI * piece.rayon_m * piece.rayon_m * Machine.VOLANT_EPAISSEUR_M
@@ -143,6 +152,14 @@ func eteindre() -> void:
 	allumee = false
 
 
+func basculer(manette: String) -> void:
+	voulues[manette] = 0.0 if voulues[manette] > 0.5 else 1.0
+
+
+func manettes_bougent() -> bool:
+	return mecanisme.manettes.keys().any(func(id: String) -> bool: return mecanisme.manettes[id].position != voulues[id])
+
+
 ## La main lance le volant.
 func pousser(vitesse: float) -> void:
 	mecanisme.main_piece = sortie if vitesse != 0.0 else ""
@@ -152,6 +169,8 @@ func pousser(vitesse: float) -> void:
 ## couple_nm : ce que la charge oppose à une vitesse donnée. Renvoie le travail qu'elle a vraiment reçu.
 func avancer(duree_s: float, couple_nm := Callable()) -> float:
 	_alimenter(duree_s)
+	for id: String in mecanisme.manettes:
+		mecanisme.manettes[id].position = move_toward(mecanisme.manettes[id].position, voulues[id], duree_s / MANETTE_S)
 	var livre_j := 0.0
 	var dt_s := duree_s / NB_PAS_CHARGE
 	for i in NB_PAS_CHARGE:
