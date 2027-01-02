@@ -419,6 +419,7 @@ func saisir(corps: RigidBody3D, ou: Vector3) -> void:
 	if en_main:
 		outils[en_main].ranger()
 	tenu = corps
+	jeu.joueur.en_mains = corps
 	# Ce qui se porte se prend par le milieu, ce qui se traîne par où on l'a saisi.
 	prise = corps.center_of_mass if corps.mass * 9.81 < FORCE_N else corps.to_local(ou)
 	distance_m = clampf(jeu.joueur.oeil().origin.distance_to(ou), 1.1, 1.8)
@@ -429,6 +430,7 @@ func saisir(corps: RigidBody3D, ou: Vector3) -> void:
 func lacher() -> void:
 	if tenu:
 		tenu = null
+		jeu.joueur.en_mains = null
 		pris.emit("lache")
 	jeu.charge_kg = 0.0
 

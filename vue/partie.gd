@@ -12,6 +12,7 @@ const Formes := preload("res://monde/formes.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Synthese := preload("res://vue/synthese.gd")
 const Personnage := preload("res://vue/personnage.gd")
+const Corps := preload("res://vue/corps.gd")
 const Forge := preload("res://monde/forge.gd")
 const Herbes := preload("res://vue/herbes.gd")
 const VueForge := preload("res://vue/forge.gd")
@@ -21,7 +22,6 @@ const VueCordes := preload("res://vue/cordes.gd")
 const VueChariot := preload("res://vue/chariot.gd")
 
 const LAMPE_M := 96.0
-const DEHORS := Vector3(0.45, 0.25, 2.8)  # la caméra derrière le personnage, depuis ses yeux
 const FIN_S := 14.0
 
 @export var jeu: Jeu
@@ -30,9 +30,6 @@ const FIN_S := 14.0
 
 var _en_main: Node3D
 var _tenu := ""
-var _corps := Personnage.new()
-var vue_dehors := false: set = _sortir  ## Mode dev : la caméra passe derrière le personnage.
-var _camera_dehors := Camera3D.new()
 var _fantome: MeshInstance3D
 var _courroies: Array[MeshInstance3D] = []
 var _halos: Array[MeshInstance3D] = []
@@ -47,15 +44,11 @@ func _ready() -> void:
 	_en_main = Node3D.new()
 	camera.add_child(_en_main)
 	_en_main.position = Vector3(0.34, -0.33, -0.82)
-	jeu.joueur.add_child(_corps)
-	_corps.position.y = -jeu.pieds_m()
-	_corps.ombre_seule(true)
+	jeu.joueur.add_child(Corps.new(jeu))
 	add_child(VueCables.new(jeu, camera))
 	add_child(VueCordes.new(jeu, camera))
 	jeu.aspect_change.connect(_habiller_joueur)
 	_habiller_joueur()
-	camera.add_child(_camera_dehors)
-	_camera_dehors.position = DEHORS
 	_fantome = Formes.boite(self, Vector3.ONE, Color(0.6, 0.85, 1.0, 0.35), Transform3D(), false)
 	_fantome.material_override = _fantome.material_override.duplicate()
 	_fantome.mesh = _fantome.mesh.duplicate()  # sa taille change, les autres boîtes gardent la leur
@@ -110,15 +103,7 @@ func _process(delta: float) -> void:
 	_refus_s = maxf(0.0, _refus_s - delta)
 	calque.queue_redraw()
 	_montrer_main()
-	if vue_dehors:
-		_camera_dehors.near = camera.near
-		_camera_dehors.far = camera.far
-		_camera_dehors.fov = camera.fov
-		# Contre une paroi, elle se rapproche au lieu de passer à travers.
-		var d := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_transform * (DEHORS * 1.15), 1, [jeu.joueur.get_rid()])
-		var mur := get_world_3d().direct_space_state.intersect_ray(d)
-		var part := 1.0 if mur.is_empty() else camera.global_position.distance_to(mur.position) / (DEHORS.length() * 1.15) - 0.1
-		_camera_dehors.position = DEHORS * maxf(0.2, part)
+	_en_main.visible = camera.current
 	for m in jeu.machines:
 		_habiller(m)
 	if jeu.bateau and jeu.bateau.machine:
@@ -174,15 +159,7 @@ func _montrer_main() -> void:
 
 
 func _habiller_joueur() -> void:
-	_corps.habiller(jeu.personnage)
 	_tenu = "?"  # à refaire : la manche change aussi
-
-
-func _sortir(oui: bool) -> void:
-	vue_dehors = oui
-	_corps.ombre_seule(not oui)
-	_en_main.visible = not oui
-	(_camera_dehors if oui else camera).make_current()
 
 
 func _montrer_fantome() -> void:

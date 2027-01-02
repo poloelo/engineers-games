@@ -33,6 +33,7 @@ var _sous_titre: Label
 var _bouton_parties: Button
 var _bouton_perso: Button
 var _nom_partie := LineEdit.new()
+var _dehors := CheckButton.new()
 var _liste_lue: Array[Dictionary] = []
 
 
@@ -185,6 +186,9 @@ func _page_reglages() -> void:
 		Preferences.valeurs.plein_ecran = oui
 		_plein_ecran(oui))
 	c.add_child(plein)
+	_dehors.text = "Voir mon personnage (V)"
+	_dehors.toggled.connect(func(oui: bool) -> void: Preferences.valeurs.dehors = oui)
+	c.add_child(_dehors)
 	c.add_child(_ressort())
 	c.add_child(_retour("accueil"))
 
@@ -203,6 +207,7 @@ func aller_a(page: String) -> void:
 		"accueil": _remplir_accueil()
 		"parties": _remplir_parties()
 		"monde": creer.grab_focus()
+		"reglages": _dehors.set_pressed_no_signal(Preferences.valeurs.dehors)  # V a pu le changer
 
 
 func _remplir_accueil() -> void:

@@ -8,7 +8,6 @@ const Decor := preload("res://monde/decor.gd")
 const ModeDev := preload("res://monde/mode_dev.gd")
 const Outils := preload("res://monde/outils_dev.gd")
 const Planete := preload("res://vue/planete.gd")
-const Partie := preload("res://vue/partie.gd")
 const Menu := preload("res://vue/menu.gd")
 const Habillage := preload("res://vue/habillage.gd")
 const ReglagesMonde := preload("res://vue/reglages_monde.gd")
@@ -25,7 +24,6 @@ const FENETRE_S := 3.0
 @export var jeu: Jeu
 @export var planete: Planete
 @export var decor: Decor
-@export var partie: Partie
 @export var menu: Menu
 @export var bleu: MondeBleu
 
@@ -234,11 +232,6 @@ func _onglet_moi(c: VBoxContainer) -> void:
 	_vitesse.focus_mode = Control.FOCUS_NONE
 	_vitesse.value_changed.connect(func(v: float) -> void: jeu.joueur.regler_vol(exp(v)))
 	c.add_child(_vitesse)
-	var dehors := CheckButton.new()
-	dehors.text = "Voir mon personnage"
-	dehors.focus_mode = Control.FOCUS_NONE
-	dehors.toggled.connect(func(oui: bool) -> void: partie.vue_dehors = oui)
-	c.add_child(dehors)
 	c.add_child(Habillage.petit("En main"))
 	var objets := []
 	for quoi: String in jeu.UNITE_KG.keys() + ["seau"]:
@@ -379,7 +372,6 @@ func _tout_rendre() -> void:
 	visible = false
 	regler_heure(NAN)
 	_regler_temps(1.0)
-	partie.vue_dehors = false
 	jeu.joueur.set_physics_process(true)
 	if jeu.joueur.en_vol:
 		jeu.joueur.voler(false)

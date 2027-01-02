@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## Vue à la première personne. Touches physiques WASD, donc ZQSD sur un clavier français.
+## À la première personne, ou derrière l'épaule : V (monde/epaule.gd). Touches physiques WASD, donc ZQSD sur un clavier français.
 ## Le joueur traverse les objets légers : son corps les écraserait contre le sol et les éjecterait.
 ## Le bas est donné par la gravité à l'endroit du joueur, jamais supposé.
 ## Clic gauche : attraper, poser, donner, couper.
@@ -10,6 +10,7 @@ extends CharacterBody3D
 
 const ModeDev := preload("res://monde/mode_dev.gd")
 const Preferences := preload("res://monde/preferences.gd")
+const Epaule := preload("res://monde/epaule.gd")
 
 const VITESSE_M_S := 2.5
 const COURSE_M_S := 6.5
@@ -30,6 +31,8 @@ const VOL_LIBRE := 0.6  # à cette part du rayon de la planète, il n'y a plus n
 var jeu: Node3D  ## monde/jeu.gd, ou rien, dans les tests de la planète.
 var en_vol := false
 var vol_facteur := 1.0
+var en_mains: CollisionObject3D  ## Ce qu'il porte devant lui : le viseur regarde au travers.
+var epaule := Epaule.new()
 
 var _cap_bateau := NAN
 
@@ -38,6 +41,7 @@ var _cap_bateau := NAN
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_camera.add_child(epaule)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -63,6 +67,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			jeu.demonter()
 		elif jeu and event.physical_keycode == KEY_H:
 			jeu.rentrer()
+		elif event.physical_keycode == KEY_V:
+			Preferences.valeurs.dehors = not Preferences.valeurs.dehors
+			Preferences.garder()
 		elif event.physical_keycode == KEY_F4 and ModeDev.actif:
 			voler(not en_vol)
 		elif event.physical_keycode in [KEY_PAGEUP, KEY_PAGEDOWN] and en_vol:
@@ -85,8 +92,17 @@ func regler_vol(facteur: float) -> void:
 	vol_facteur = clampf(facteur, VOL_FACTEUR.x, VOL_FACTEUR.y)
 
 
+## D'où il vise et vers où. Derrière l'épaule, l'œil vise ce que montre le viseur.
 func oeil() -> Transform3D:
-	return _camera.global_transform
+	return epaule.visee() if epaule.current else _camera.global_transform
+
+
+## Ce qui ne gêne ni la caméra ni le viseur : lui, ce qu'il porte, ce qu'il conduit.
+func a_ignorer() -> Array[RID]:
+	var corps: Array[RID] = [get_rid()]
+	if is_instance_valid(en_mains):
+		corps.append(en_mains.get_rid())
+	return corps
 
 
 func regarder_droit() -> void:

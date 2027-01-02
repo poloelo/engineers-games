@@ -11,6 +11,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Touche | Effet |
 |---|---|
 | ZQSD, Maj | marcher, courir. Sur le bateau : Q et D tiennent la barre, Z et S poussent sur le fond avec une gaffe |
+| V | voir par ses yeux, ou derrière son épaule. Le choix est gardé, et se change aussi dans les réglages |
 | Clic gauche, mains vides | ramasser, poser, donner à ce qu'on regarde |
 | 1, 2, molette | hache, pioche, mains |
 | Clic gauche, outil en main | tenir pour lever, lâcher pour frapper. Plus on lève, plus ça tape |

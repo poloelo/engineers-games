@@ -9,7 +9,7 @@ const BORNES := {  # minimum, maximum, normal
 }
 
 static var fichier := "user://preferences.cfg"
-static var valeurs := {"souris": 1.0, "champ": 70.0, "volume": 1.0, "plein_ecran": false}
+static var valeurs := {"souris": 1.0, "champ": 70.0, "volume": 1.0, "plein_ecran": false, "dehors": false}
 static var personnage := {}
 
 
@@ -20,6 +20,7 @@ static func charger() -> void:
 	for nom: String in BORNES:
 		valeurs[nom] = clampf(float(f.get_value("reglages", nom, BORNES[nom][2])), BORNES[nom][0], BORNES[nom][1])
 	valeurs.plein_ecran = bool(f.get_value("reglages", "plein_ecran", false))
+	valeurs.dehors = bool(f.get_value("reglages", "dehors", false))  # la vue derrière l'épaule
 	personnage = f.get_value("joueur", "personnage", {})
 	ModeDev.actif = ModeDev.permis and bool(f.get_value("dev", "actif", true))
 

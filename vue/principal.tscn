@@ -221,12 +221,11 @@ layer = 5
 script = ExtResource("menu")
 jeu = NodePath("../Jeu")
 
-[node name="PanneauDev" type="CanvasLayer" parent="." node_paths=PackedStringArray("jeu", "planete", "decor", "partie", "menu", "bleu")]
+[node name="PanneauDev" type="CanvasLayer" parent="." node_paths=PackedStringArray("jeu", "planete", "decor", "menu", "bleu")]
 layer = 4
 script = ExtResource("panneau_dev")
 jeu = NodePath("../Jeu")
 planete = NodePath("../Planete")
 decor = NodePath("../Decor")
-partie = NodePath("../Partie")
 menu = NodePath("../Menu")
 bleu = NodePath("../MondeBleu")
