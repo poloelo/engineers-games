@@ -157,8 +157,13 @@ func _page_monde() -> void:
 	_nom_partie.custom_minimum_size.y = 40.0
 	c.add_child(Habillage.ligne("Nom", _nom_partie))
 	monde.add_theme_constant_override("separation", 16)
-	c.add_child(monde)
-	c.add_child(_ressort())
+	# La liste défile : « Créer » reste toujours à l'écran.
+	var defile := ScrollContainer.new()
+	defile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	monde.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	defile.add_child(monde)
+	c.add_child(defile)
 	creer = Habillage.bouton("Créer", _creer, 58.0)
 	c.add_child(creer)
 	c.add_child(_retour("personnage"))
@@ -334,11 +339,30 @@ func _continuer() -> void:
 
 func _charger(fichier: String) -> void:
 	if not (jeu.en_cours and fichier == jeu.fichier):
+		await _patienter()
 		jeu.fichier = fichier
 		if not jeu.charger():
 			_remplir_parties()  # illisible
 			return
 	_fermer()
+
+
+## Créer un monde fige l'image quelques secondes : on le dit avant. Sans fenêtre, rien à attendre.
+func _patienter() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var voile := ColorRect.new()
+	voile.color = Color(0.05, 0.08, 0.12, 0.85)
+	voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var texte := Habillage.titre("Chargement du monde…")
+	texte.set_anchors_preset(Control.PRESET_FULL_RECT)
+	texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	texte.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	voile.add_child(texte)
+	_racine.add_child(voile)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	voile.queue_free()
 
 
 # --- Nouvelle partie ---
@@ -369,6 +393,7 @@ func _apres_personnage() -> void:
 
 
 func _creer() -> void:
+	await _patienter()
 	jeu.fichier = parties.nouveau_fichier()
 	jeu.commencer({"nom": _nom_partie.text.strip_edges(), "personnage": Aspect.lire(choix.aspect), "monde": monde.lire().en_texte()})
 	jeu.sauvegarder()

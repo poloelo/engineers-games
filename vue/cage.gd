@@ -273,7 +273,7 @@ func _process(delta: float) -> void:
 			_avant[i] = lerpf(_avant[i], _mesures[i], 1.0 - exp(-6.0 * delta))
 	_mesurer()
 	_px = lerpf(_px, minf(PX_PAR_M, RAYON_MAX_PX / maxf(0.01, cage.ebauche.rayon_m())), 1.0 - exp(-8.0 * delta))
-	boutons.sens.text = ("Étaler en rond   %s" if cage.large else "Étaler en long   %s") % _lettre(KEY_V)
+	boutons.sens.text = ("Étaler en large   %s" if cage.large else "Étaler en long   %s") % _lettre(KEY_V)
 	boutons.modele.text = "Modèle : " + MODELES[modele][0]
 	_souffler(cage)
 	_semer(cage, delta)
