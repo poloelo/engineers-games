@@ -257,7 +257,7 @@ static func _bout(o: SurfaceTool, anneau: PackedVector3Array, haut: bool) -> voi
 			var i0 := cercle / 3.0
 			var i1 := (cercle + 1) / 3.0
 			var pts := [c.lerp(a, i0), c.lerp(a, i1), c.lerp(b, i1), c.lerp(a, i0), c.lerp(b, i1), c.lerp(b, i0)]
-			if haut:
+			if not haut:
 				pts.reverse()
 			for p: Vector3 in pts:
 				o.set_color(ECORCE)

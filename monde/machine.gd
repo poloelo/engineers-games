@@ -93,6 +93,8 @@ static func profondeur_de(plan: Plan) -> Vector2:
 	var p := Vector2.ZERO
 	var vide := true
 	for piece: Dictionary in plan.pieces.values():
+		if piece.type == "rateau":
+			continue  # il passe de chaque côté
 		var z := Pieces.profondeur_m(piece)
 		p = Vector2(z, z) if vide else Vector2(minf(p.x, z), maxf(p.y, z))
 		vide = false

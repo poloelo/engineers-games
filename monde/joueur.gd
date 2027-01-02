@@ -57,6 +57,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				jeu.utiliser()
 		elif jeu and event.physical_keycode == KEY_B:
 			jeu.preparer_machine()
+		elif jeu and event.physical_keycode == KEY_R:
+			jeu.manier_rateau()
 		elif jeu and event.physical_keycode == KEY_X:
 			jeu.demonter()
 		elif jeu and event.physical_keycode == KEY_H:

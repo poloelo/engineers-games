@@ -6,6 +6,7 @@ const Chariot := preload("res://monde/chariot.gd")
 const Pieces3D := preload("res://vue/pieces_3d.gd")
 const Solides := preload("res://vue/solides.gd")
 const Roulage := preload("res://sim/roulage.gd")
+const Rateau := preload("res://sim/rateau.gd")
 
 const BARRE_HAUT_M := 0.95
 
@@ -13,6 +14,7 @@ var chariot: Chariot
 var _roues: Array[Dictionary] = []  # {pivot, tourne}
 var _essieux: Array[MeshInstance3D] = []  # un par paire
 var _volant := Node3D.new()
+var _rateaux: Array[Dictionary] = []  # {bras, groupes}
 
 
 func _init(c: Chariot) -> void:
@@ -31,6 +33,8 @@ func _ready() -> void:
 		_roues.append({"pivot": pivot, "tourne": tourne})
 	for i in chariot.roues.size() / 2:
 		_essieux.append(Solides.boite(self, Vector3(0.05, 0.05, 1.0), Solides.fonte()))
+	for r in chariot.rateaux:
+		_atteler(r)
 	# Deux longerons sous la machine, du siège à l'avant.
 	var s := chariot.siege.position
 	var devant := chariot.avant * 0.5 * chariot.machine.cadre.size.x
@@ -47,6 +51,25 @@ func _ready() -> void:
 		Solides.boite(_volant, Vector3(0.15, 0.012, 0.016), Solides.laiton(), b * Vector3(0.075, 0.0, 0.0), b)
 
 
+## Deux bras de chaque côté des roues, et un bout de poutre par groupe de dents.
+func _atteler(r: Dictionary) -> void:
+	var bras := Node3D.new()
+	add_child(bras)
+	bras.position = r.pivot
+	var ecart: float = absf(chariot.roues[0].place.z - r.pivot.z) + 0.2
+	for cote: float in [-1.0, 1.0]:
+		Pieces3D.bras_de_rateau(bras, r.bras_m, cote * ecart)
+	Solides.boite(self, Vector3(0.05, 0.05, 2.0 * ecart), Solides.fonte(), r.pivot)
+	Solides.boite(bras, Vector3(0.08, 0.08, Rateau.LARGE_M), Solides.bois(), Vector3(r.bras_m, 0.0, 0.0))
+	var groupes: Array[Node3D] = []
+	for g: Dictionary in r.groupes:
+		var n := Node3D.new()
+		add_child(n)
+		Pieces3D.dents_de_rateau(n, Rateau.LARGE_M / Rateau.GROUPES, Rateau.DENTS / Rateau.GROUPES, r.cote)
+		groupes.append(n)
+	_rateaux.append({"bras": bras, "groupes": groupes})
+
+
 func _process(_delta: float) -> void:
 	var m := chariot.machine.posee.mecanisme
 	for i in _roues.size():
@@ -56,5 +79,10 @@ func _process(_delta: float) -> void:
 		_roues[i].tourne.rotation.z = m.axes.angle_rad[m.roues_sol[r.id].axe]
 		if r.directrice:
 			_volant.rotation.y = 4.0 * r.braque_rad
+	for i in _rateaux.size():
+		var r := chariot.rateaux[i]
+		_rateaux[i].bras.rotation.z = Vector2(r.cote * cos(r.angle_rad), sin(r.angle_rad)).angle()
+		for k in Rateau.GROUPES:
+			_rateaux[i].groupes[k].position = r.groupes[k].forme.position + Vector3.UP * (0.5 * Rateau.DENTS_M - Chariot.GARDE_M)
 	for i in _essieux.size():
 		Solides.entre(_essieux[i], _roues[2 * i].pivot.position, _roues[2 * i + 1].pivot.position)

@@ -5,6 +5,9 @@ const Jeu := preload("res://monde/jeu.gd")
 const Chariot := preload("res://monde/chariot.gd")
 const Exemples := preload("res://sim/exemples.gd")
 const Roulage := preload("res://sim/roulage.gd")
+const Rateau := preload("res://sim/rateau.gd")
+const Bois := preload("res://monde/bois.gd")
+const Tronc := preload("res://sim/tronc.gd")
 
 var scene: Node
 var jeu: Jeu
@@ -38,8 +41,7 @@ func _dire(nom: String, ok: bool, valeur: Variant) -> bool:
 
 
 ## Le modèle, sous pression et lancé, à cet endroit.
-func _chariot(est: float, nord: float, cap := 0.0) -> Chariot:
-	var plan := Exemples.chariot_a_vapeur()
+func _chariot(est: float, nord: float, cap := 0.0, plan := Exemples.chariot_a_vapeur()) -> Chariot:
 	var ch := {}
 	for id: String in plan.pieces:
 		if plan.pieces[id].type == "chaudiere":
@@ -206,5 +208,48 @@ func test_cote(p_arbre: SceneTree) -> bool:
 		await _attendre(120)
 		print("       ", _etat(c))
 	ok = _dire("En 8 s il monte, et prend encore de la vitesse (m)", jeu.reperer(c.global_position).z - de.z > 0.5 and absf(c.vitesse_m_s) > 0.9, jeu.reperer(c.global_position).z - de.z) and ok
+	scene.free()
+	return ok
+
+
+## Une bûche par terre, couchée dans ce sens.
+func _buche(est: float, nord: float, long_m: float, rayon_m: float, cap: float) -> Bois:
+	var b: Bois = Bois.creer(Tronc.new(PackedVector2Array([Vector2(0.0, rayon_m), Vector2(long_m, rayon_m)])), "prairie_arbre_b", 1.0, false, false)
+	scene.get_node("Recolte")._ajouter(b, jeu.repere(est, nord, jeu.sol_m(est, nord) + rayon_m + 0.05, cap) * Transform3D(Basis(Vector3.BACK, -0.5 * PI), Vector3.ZERO))
+	return b
+
+
+## Levé, il passe au-dessus. Baissé, il emporte tout ce qui traîne sur sa largeur, et la machine le sent.
+func test_ratisser(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var c := _chariot(0.5, 14.0, 0.0, Exemples.tracteur_a_rateau())
+	await _attendre(90)
+	var r: Dictionary = c.rateaux[0]
+	var bas := func() -> float: return r.groupes[3].forme.position.y - 0.5 * Rateau.DENTS_M - r.groupes[3].bas_m
+	var ok := _dire("Levé (m)", bas.call() > 0.4, bas.call())
+	ok = _dire("Il tient sur ses roues, %s" % _etat(c), c.roues.all(func(q: Dictionary) -> bool: return q.charge_n > 100.0) and c.global_basis.y.dot(jeu.joueur.up_direction) > 0.99, c.mass) and ok
+	var buches: Array[Bois] = [_buche(-3.0, 13.4, 1.0, 0.1, 0.5 * PI), _buche(-4.5, 14.4, 0.5, 0.06, 0.0), _buche(-5.5, 13.2, 0.4, 0.05, 1.0)]
+	var dehors := _buche(-5.0, 17.0, 0.5, 0.06, 0.0)
+	await _attendre(60)
+	var de := buches.map(func(b: Bois) -> Vector3: return jeu.reperer(b.global_position))
+	var de_dehors := jeu.reperer(dehors.global_position)
+	jeu._monter(c)
+	_touche(KEY_R, true)
+	_touche(KEY_R, false)
+	await _attendre(60)
+	ok = _dire("R le baisse (m)", absf(bas.call() - Chariot.GARDE_M) < 0.03, bas.call()) and ok
+	c.commander(true)
+	ok = _dire("Partir ne le lève pas", c.rateau_baisse(), c.rateau_baisse()) and ok
+	for i in 3:
+		await _attendre(200)
+		print("       ", _etat(c), "  ", buches.map(func(b: Bois) -> float: return snappedf((c.global_transform.affine_inverse() * b.global_position).x, 0.01)))
+	var emporte := range(3).map(func(i: int) -> float: return snappedf(de[i].x - jeu.reperer(buches[i].global_position).x, 0.01))
+	ok = _dire("En 10 s, chaque bûche est emportée (m)", emporte.all(func(m: float) -> bool: return m > 4.0), emporte) and ok
+	ok = _dire("Celle d'à côté n'a pas bougé (m)", de_dehors.distance_to(jeu.reperer(dehors.global_position)) < 0.1, de_dehors.distance_to(jeu.reperer(dehors.global_position))) and ok
+	c.commander(false)
+	_touche(KEY_R, true)
+	_touche(KEY_R, false)
+	await _attendre(90)
+	ok = _dire("Levé, il les laisse en tas (m)", bas.call() > 0.4, bas.call()) and ok
 	scene.free()
 	return ok

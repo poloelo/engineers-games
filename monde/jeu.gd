@@ -1079,6 +1079,11 @@ func _suivre_chariot() -> void:
 	joueur.accompagner(conduit.global_transform * conduit.place_conducteur(), _place_de(conduit.machine).w)
 
 
+func manier_rateau() -> void:
+	if conduit and conduit.manier_rateau():
+		evenement.emit("prise")
+
+
 ## Dehors, le temps des machines ne passe plus vite que si aucun véhicule ne bouge.
 func _un_chariot_roule() -> bool:
 	return machines.any(func(m: Machine) -> bool: return chariot_de(m) != null and chariot_de(m).roule())

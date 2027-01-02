@@ -56,6 +56,7 @@ func _cadre(type: String) -> Rect2:
 		"manivelle": return Rect2(-0.03, -0.07, 0.14, 0.14)
 		"excentrique": return Rect2(-0.03, -0.045, 0.09, 0.09)
 		"roue": return Rect2(-0.36, -0.42, 0.72, 0.76)
+		"rateau": return Rect2(-0.1, -0.55, 1.2, 0.75)
 		"volant": return Rect2(-0.32, -0.32, 0.64, 0.64)
 		"roue_pales": return Rect2(-0.24, -0.24, 0.48, 0.48)
 		"engrenage", "poulie": return Rect2(-0.085, -0.085, 0.17, 0.17)

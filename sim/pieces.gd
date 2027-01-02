@@ -19,6 +19,7 @@ const REGLAGES := {
 	"excentrique": {"phase_rad": [0.0, -PI, PI]},
 	"volant": {"rayon_m": [0.3, 0.1, 0.42]},
 	"roue": {"rayon_m": [0.3, 0.12, 0.45], "directrice": [0.0, 0.0, 1.0]},
+	"rateau": {"bras_m": [1.0, 0.5, 1.5], "baisse": [1.0, 0.0, 1.0]},
 	"engrenage": {"dents": [48.0, 12.0, 160.0]},
 	"poulie": {"rayon_m": [0.08, 0.02, 0.25]},
 	"embrayage": {"rayon_m": [0.08, 0.02, 0.25], "serrage": [1.0, 0.0, 1.0]},
@@ -64,6 +65,7 @@ const ATTACHES := {
 	"poulie": {"gorge": "courroie"},
 	"embrayage": {"gorge": "courroie", "levier": "levier"},
 	"frein": {"levier": "levier"},
+	"rateau": {"levier": "levier"},
 	"regulateur": {"bras": "bras"},
 	"sirene": {"entree": "gaz"},
 	"pile": {"fil": "fil"},
@@ -93,9 +95,9 @@ const LEVIER_ECART_M := 0.045  # du bord de la pièce à son levier
 const LEVIER_COURSE_M := 0.1
 const MANETTE_PIED_M := 0.03
 const PILE_BAS_M := 0.06  # sous le milieu de la pièce
-const ENTIERS := ["dents", "tours", "trous", "etages", "ferme", "directrice"]
+const ENTIERS := ["dents", "tours", "trous", "etages", "ferme", "directrice", "baisse"]
 ## Un clic les fait passer d'un bout à l'autre de ce réglage.
-const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme", "trou_levier": "position", "roue": "directrice"}
+const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme", "trou_levier": "position", "roue": "directrice", "rateau": "baisse"}
 const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil"]
 
 const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)
@@ -282,6 +284,8 @@ static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0
 			return ici + Vector2(-rayon_m(piece) - LEVIER_ECART_M, -0.5 * LEVIER_COURSE_M - 0.03)
 		["embrayage", "levier"]:
 			return ici + Vector2(piece.rayon_m + LEVIER_ECART_M, -0.5 * LEVIER_COURSE_M - 0.03)
+		["rateau", "levier"]:
+			return ici + Vector2(0.0, 0.1)
 		["interrupteur", "levier"]:
 			return ici + Vector2(0.0, -0.045)
 		["trou_levier", "tringle"]:

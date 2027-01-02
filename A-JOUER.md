@@ -22,6 +22,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Câble | Dehors, E sur une prise : tirer un câble. E sur la prise d'une autre machine : le brancher, payé en cuivre. X : le débrancher, ou le lâcher. Essayer les modèles « Centrale » et « Lampadaire » |
 | Treuil | Dehors, E sur le crochet du treuil, puis E sur un tronc abattu ou un rocher détaché. Serrer l'embrayage à sa manette : la machine le traîne. X sur ce qu'on traîne : décrocher. Essayer le modèle « Treuil à vapeur » |
 | Chariot | Modèle « Chariot à vapeur », posé dehors avec B. Lui donner du bois et de l'eau, E : allumer, attendre la pression (T), E : lancer le volant. E sur le plancher derrière : monter. Z : partir, S : s'arrêter, Q et D : tourner, E en regardant ailleurs que la machine : descendre |
+| Râteau | Modèle « Tracteur à râteau », lancé comme le chariot. En conduisant, R : baisser ou lever le râteau. Baissé, il pousse en tas les bûches et les pierres détachées |
 | Dans le monde bleu | Clic sur un levier ou un interrupteur : le manœuvrer. Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
 | B puis clic | poser sa machine dehors ou dans le bateau. Dehors, elle prend ce qui traîne à moins de 15 m, et le sac |
 | X | démonter la machine regardée, tout est rendu, par terre ou au dépôt de la plage |

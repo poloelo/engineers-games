@@ -9,6 +9,7 @@ const Mecanisme := preload("res://sim/mecanisme.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Axes := preload("res://sim/axes.gd")
 const Mouvement := preload("res://sim/mouvement.gd")
+const Rateau := preload("res://sim/rateau.gd")
 
 const FOND := Color(0.055, 0.2, 0.42)
 const TRAIT := Color(0.93, 0.97, 1.0)
@@ -30,7 +31,7 @@ const PAS_POINTS_M := 0.05
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "roue", "poulie", "embrayage",
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "roue", "rateau", "poulie", "embrayage",
 		"engrenage", "frein", "sirene", "ressort", "dynamo", "aiguille", "balancier", "cliquet", "treuil", "marteau", "lampe", "regulateur",
 		"pile", "ampoule", "interrupteur", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
@@ -758,6 +759,21 @@ func _roue(id: String, piece: Dictionary) -> void:
 		_ligne(Vector2(0.0, r + 0.015), Vector2(0.0, r + 0.07), 3.0, MOUVEMENT)
 		_ligne(Vector2(-0.06, r + 0.07), Vector2(0.06, r + 0.07), 3.0, MOUVEMENT)
 	_moyeu(id)
+
+
+## Ses bras, la poutre vue en bout, et une dent courbe. Le levier est sur l'axe des bras.
+func _rateau(id: String, piece: Dictionary) -> void:
+	var baisse := monde.baisse(id) if monde else float(piece.baisse)
+	var bout := Rateau.bout_m(plan, piece, baisse)
+	if mecanisme._est_pris(id, "levier"):
+		_ligne(Vector2.ZERO, Vector2(0.0, 0.1), 2.0, MOUVEMENT)
+	_ligne(Vector2.ZERO, bout, _gras(id, "bras_m") + 2.0)
+	_cercle(Vector2.ZERO, 0.03, 1.5)
+	draw_rect(Rect2(bout - Vector2.ONE * 0.04, Vector2.ONE * 0.08), TRAIT, false, 2.0 * _px)
+	var dent := PackedVector2Array()
+	for p in Rateau.dent(signf(bout.x)):
+		dent.append(bout + p)
+	draw_polyline(dent, MOUVEMENT, (_gras(id, "baisse") + 1.5) * _px)
 
 
 func _poulie(id: String, piece: Dictionary) -> void:

@@ -302,6 +302,14 @@ static func chariot_a_vapeur(embraye := 0.0) -> Plan:
 	return plan
 
 
+## Le chariot, avec un râteau devant : le conducteur le voit travailler.
+static func tracteur_a_rateau(baisse := 0.0) -> Plan:
+	var plan := chariot_a_vapeur(baisse)
+	var rateau := plan.poser("rateau", -0.75, -0.25, {"bras_m": 1.0, "rang": 10})
+	plan.relier(plan.poser("trou_levier", 0.72, 0.3, {"position": baisse}), "tringle", rateau, "levier")
+	return plan
+
+
 ## Un banc d'essai pour une pièce forgée : un foyer dessous, son charbon et sa fumée. Renvoie la pièce.
 static func sur_le_feu(plan: Plan, piece: Etagere.PieceForgee, x: float, y: float) -> String:
 	plan.commencer_geste()
@@ -352,6 +360,8 @@ static func demonstration(type: String) -> Plan:
 			return avec_treuil()
 		"roue":
 			return chariot_a_vapeur(1.0)
+		"rateau":
+			return tracteur_a_rateau(1.0)
 		"roue_pales", "lampe", "trou_chute":
 			return roue_a_eau()
 		"robinet", "sifflet":

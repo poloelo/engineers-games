@@ -6,6 +6,7 @@ const Pieces := preload("res://sim/pieces.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Etagere := preload("res://sim/etagere.gd")
 const Roulage := preload("res://sim/roulage.gd")
+const Rateau := preload("res://sim/rateau.gd")
 
 const BATI_KG := 10.0
 
@@ -35,6 +36,8 @@ static func matieres_kg(piece: Dictionary) -> Dictionary:
 			return {"bois": 6.0}  # le tambour, et une corde de fibres tressées
 		"roue":
 			return {"bois": Roulage.masse_kg(piece.rayon_m)}
+		"rateau":
+			return {"bois": Rateau.masse_kg(piece.bras_m)}
 		"engrenage", "poulie", "embrayage", "manivelle", "excentrique", "roue_pales":
 			return {"bois": 0.5 + 100.0 * pow(Pieces.rayon_m(piece), 2.0)}
 	return {}
@@ -61,5 +64,7 @@ static func centre(plan: Plan) -> Vector3:
 	for piece: Dictionary in plan.pieces.values():
 		var kg := _kg(piece)
 		somme += kg * Vector3(piece.x, piece.y, Pieces.profondeur_m(piece))
+		if piece.type == "rateau":
+			somme.x += Rateau.pose_kg(piece.bras_m) * Rateau.cote(plan, piece) * piece.bras_m  # il pèse au bout de ses bras
 		total += kg
 	return somme / total if total > 0.0 else Vector3.ZERO

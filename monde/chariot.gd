@@ -8,6 +8,7 @@ extends RigidBody3D
 ## - Les lames qui portent les roues n'ont pas de poids.
 ## - Le bois et l'eau sont comptés au milieu de leur soute, l'eau de la chaudière avec le reste de la machine.
 ## - Une roue directrice pivote sans effort pour le conducteur.
+## - Les bras d'un râteau ne cognent rien, seules ses dents poussent.
 ## - Renversé, il ne perd ni son eau ni son feu. X le démonte.
 ## - Rechargé, il est remis debout et arrêté.
 
@@ -16,6 +17,7 @@ const Formes := preload("res://monde/formes.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Poids := preload("res://sim/poids.gd")
 const Roulage := preload("res://sim/roulage.gd")
+const Rateau := preload("res://sim/rateau.gd")
 
 const VOIE_MIN_M := 1.0  # d'une roue à l'autre, pour ne pas verser
 const ECART_M := 0.1  # de la machine à ses roues
@@ -23,11 +25,14 @@ const SOUTE_M := 0.2  # le bois et l'eau, juste devant la machine
 const SIEGE_M := 0.35  # du bord de la machine au conducteur, entre les roues de derrière
 const PLANCHER_M := 0.35  # au-dessus du bas des roues
 const BARRE_S := 0.5  # du milieu à fond
+const BAISSE := 0.95  # un râteau dont les dents sont par terre
+const GARDE_M := 0.04  # elles frôlent le sol, sans s'y coincer
 const REPOS_M_S := 0.01
 const REPOS_S := 1.0
 
 var machine: Machine
 var roues: Array[Dictionary] = []  ## Deux par roue du plan : {id, place, rayon_m, directrice, plie_m, braque_rad, charge_n}
+var rateaux: Array[Dictionary] = []  ## {id, pivot, cote, bras_m, angle_rad, leve_m, groupes : [{forme, z, bas_m}]}
 var avant := 1.0  ## Le côté du plan où il va : celui des roues directrices, 1 à droite, -1 à gauche.
 var siege: StaticBody3D
 var barre := 0.0  ## Où le conducteur tient la direction : -1 à gauche, 1 à droite.
@@ -85,7 +90,7 @@ func _init(m: Machine) -> void:
 	# Le châssis, sans ses roues : trop bas, il frotte.
 	var sans_roues: Machine.Plan = Machine.Plan.lire(plan.en_texte())
 	for id: String in sans_roues.pieces.keys():
-		if sans_roues.pieces[id].type == "roue":
+		if sans_roues.pieces[id].type in ["roue", "rateau"]:
 			sans_roues.retirer(id)
 	var cadre := Machine.cadre_de(sans_roues) if sans_roues.pieces else Rect2(Pieces.position(plan.pieces[roues[0].id]) - Vector2(0.3, 0.05), Vector2(0.6, 0.1))
 	var boite := BoxShape3D.new()
@@ -104,10 +109,98 @@ func _init(m: Machine) -> void:
 	marche.size = Vector3(0.6, 1.3, 0.8)
 	Formes.solide(siege, marche, Transform3D(Basis(), Vector3(0.0, 0.65, 0.0)))
 	add_child(siege)
+	for id: String in plan.pieces:
+		if plan.pieces[id].type == "rateau":
+			_atteler(id, plan, bas, milieu_z)
 	add_child(m)
 	_centre = Poids.centre(plan)
 	_centre = m.place(Vector2(_centre.x, _centre.y), _centre.z)
 	_peser()
+
+
+## Les dents d'un râteau : chaque groupe est une planche à part, que le sol soulève.
+func _atteler(id: String, plan: Machine.Plan, bas: float, milieu_z: float) -> void:
+	var piece: Dictionary = plan.pieces[id]
+	var r := {"id": id, "pivot": machine.place(Pieces.position(piece), milieu_z), "cote": Rateau.cote(plan, piece), "bras_m": piece.bras_m,
+			"angle_rad": 0.0, "groupes": []}
+	for i in Rateau.GROUPES:
+		var boite := BoxShape3D.new()
+		boite.size = Vector3(0.05, Rateau.DENTS_M, Rateau.LARGE_M / Rateau.GROUPES - 0.01)
+		var forme := CollisionShape3D.new()
+		forme.shape = boite
+		add_child(forme)
+		r.groupes.append({"forme": forme, "z": milieu_z + Rateau.LARGE_M * ((i + 0.5) / Rateau.GROUPES - 0.5), "bas_m": bas})
+	rateaux.append(r)
+	_placer_dents(r, bas, machine.posee.mecanisme.leviers[id].valeur)
+
+
+## sol_m : le sol sous ses dents, en moyenne, dans le repère du chariot.
+func _placer_dents(r: Dictionary, sol_m: float, baisse: float) -> void:
+	r.angle_rad = Rateau.angle_rad(r.pivot.y - sol_m, r.bras_m, baisse)
+	var bout: Vector3 = r.pivot + r.bras_m * Vector3(r.cote * cos(r.angle_rad), sin(r.angle_rad), 0.0)
+	for g: Dictionary in r.groupes:
+		var bas: float = bout.y - Rateau.DENTS_M
+		if baisse > BAISSE:
+			bas = clampf(g.bas_m, bas - Rateau.JEU_M, bas + Rateau.JEU_M)
+		var ou := Vector3(bout.x, bas + GARDE_M + 0.5 * Rateau.DENTS_M, g.z)
+		if g.forme.position.distance_to(ou) > 0.004:  # Jolt refait le châssis à chaque fois
+			g.forme.position = ou
+
+
+## Le râteau touche le sol, qui le porte et le griffe.
+func _ratisser(duree_s: float, gravite: Vector3) -> void:
+	var b := global_basis.orthonormalized()
+	var com := global_transform * center_of_mass
+	for r in rateaux:
+		var baisse: float = machine.posee.mecanisme.leviers[r.id].valeur
+		var total := 0.0
+		var nb := 0
+		var x: float = r.pivot.x + r.cote * r.bras_m * cos(r.angle_rad)
+		var contacts: Array[Dictionary] = []
+		for g: Dictionary in r.groupes:
+			var v := _sol_sous(global_transform * Vector3(x, r.pivot.y + 0.5, g.z), -b.y)
+			if v:
+				g.bas_m = (global_transform.affine_inverse() * (v.position as Vector3)).y
+				total += g.bas_m
+				nb += 1
+				contacts.append(v)
+		if nb:
+			_placer_dents(r, total / nb, baisse)
+		if baisse <= BAISSE:
+			continue
+		for v in contacts:
+			var charge := Rateau.pose_kg(r.bras_m) * gravite.length() / Rateau.GROUPES
+			var vitesse := linear_velocity + angular_velocity.cross(v.position - com)
+			vitesse -= v.normal * vitesse.dot(v.normal)
+			apply_force(v.normal * charge, v.position - global_position)
+			tirer(-vitesse.normalized() * Rateau.griffe_n(charge, vitesse.length(), mass / Rateau.GROUPES, duree_s), v.position)
+
+
+## Le sol ou le rocher fixe qui est là-dessous, pas ce qui traîne dessus.
+func _sol_sous(d_ou: Vector3, bas: Vector3) -> Dictionary:
+	var rayon := PhysicsRayQueryParameters3D.create(d_ou, d_ou + 2.5 * bas, Formes.SOLIDE, [get_rid()])
+	for i in 4:
+		var v := get_world_3d().direct_space_state.intersect_ray(rayon)
+		if v.is_empty() or v.normal.dot(bas) > -0.3:
+			return {}
+		if not v.collider is RigidBody3D:
+			return v
+		rayon.exclude = rayon.exclude + [v.rid]
+	return {}
+
+
+## Le conducteur baisse ou lève ce qu'il peut, avec leurs manettes. Renvoie false s'il n'y a rien.
+func manier_rateau() -> bool:
+	var fait := false
+	for r in rateaux:
+		for id: String in machine.posee.mecanisme.leviers[r.id].manettes:
+			machine.posee.basculer(id)
+			fait = true
+	return fait
+
+
+func rateau_baisse() -> bool:
+	return rateaux.any(func(r: Dictionary) -> bool: return machine.posee.mecanisme.leviers[r.id].valeur > 0.5)
 
 
 static func _moyenne(xs: Array[float]) -> float:
@@ -143,7 +236,7 @@ func commander(avancer_veut: bool) -> void:
 	var coupe_tout := not leviers.values().any(func(l: Dictionary) -> bool: return l.manettes and l.type in ["embrayage", "frein"])
 	for id: String in machine.posee.voulues:
 		for l: Dictionary in leviers.values():
-			if id in l.manettes and (avancer_veut or coupe_tout or l.type in ["embrayage", "frein"]):
+			if id in l.manettes and l.type != "rateau" and (avancer_veut or coupe_tout or l.type in ["embrayage", "frein"]):
 				machine.posee.voulues[id] = float(avancer_veut != (l.type == "frein"))
 
 
@@ -191,6 +284,7 @@ func avancer(duree_s: float, gravite: Vector3, part := 1.0) -> void:
 		porte += r.charge_n
 		touche.append({"roue": r, "ou": v.position, "normale": v.normal, "vitesse": vitesse})
 	vitesse_m_s = linear_velocity.dot(b.x)
+	_ratisser(duree_s, gravite)
 	var pousse_n := (gravite * mass + _tire).dot(b.x)
 	_tire = Vector3.ZERO
 	var m := machine.posee.mecanisme

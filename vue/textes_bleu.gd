@@ -120,6 +120,17 @@ const PIECES := {
 		},
 		"attaches": {},
 	},
+	"rateau": {
+		"nom": "Râteau", "court": "Râteau",
+		"quoi": "Un grand peigne au bout de deux bras, pour une machine qui a des roues. Posé près des roues de devant il pousse, près de celles de derrière il tire. Dehors il fait 2,4 m de large et ramasse en tas ce qui traîne : troncs, bûches, pierres.",
+		"reglages": {
+			"bras_m": ["Les bras", "Tirer leur bout. Les dents doivent dépasser les roues. Plus longs, ils pèsent plus loin et font pencher le chariot."],
+			"baisse": ["Les dents", "Un clic les baisse jusqu'au sol, un autre les lève. Baissées, elles griffent et la machine force plus."],
+		},
+		"attaches": {
+			"levier": ["Levier", "À relier à une manette, pour le baisser et le lever en conduisant."],
+		},
+	},
 	"engrenage": {
 		"nom": "Engrenage", "court": "Engrenage",
 		"quoi": "Une roue dentée. Deux roues qui se touchent tournent en sens inverse. La plus grande tourne moins vite, avec plus de force.",
@@ -188,7 +199,7 @@ const PIECES := {
 	},
 	"trou_levier": {
 		"nom": "Manette", "court": "Manette",
-		"quoi": "La commande de la machine, au bord de la feuille. Une tringle la relie à un frein, un embrayage, un robinet ou un interrupteur. Une fois la machine posée dehors, c'est elle qu'on a sous la main. Un clic la bascule.",
+		"quoi": "La commande de la machine, au bord de la feuille. Une tringle la relie à un frein, un embrayage, un robinet, un interrupteur ou un râteau. Une fois la machine posée dehors, c'est elle qu'on a sous la main. Un clic la bascule.",
 		"reglages": {
 			"position": ["Le levier", "Penché à droite, la vapeur ou le courant passe, l'embrayage ou le frein est serré. Penché à gauche, c'est l'inverse. Entre les deux, à moitié."],
 		},
@@ -440,6 +451,7 @@ const MODELES := {
 	"machine_reglee": ["Machine réglée", "La machine à vapeur, avec des boules qui l'empêchent de s'emballer et une manette qui coupe la vapeur."],
 	"treuil_a_vapeur": ["Treuil à vapeur", "La machine réglée, un embrayage et un tambour. Dehors, sa corde traîne les troncs."],
 	"chariot_a_vapeur": ["Chariot à vapeur", "La machine réglée, des embrayages, un frein et des roues. Dehors, on monte dessus et on roule."],
+	"tracteur_a_rateau": ["Tracteur à râteau", "Le chariot, avec un grand peigne devant qu'on baisse pour ratisser."],
 	"lampadaire": ["Lampadaire", "Une ampoule en haut, une manette en bas, une prise. Dehors, il lui faut un câble."],
 	"centrale": ["Centrale", "La machine réglée et une dynamo, avec une prise. Dehors, elle éclaire au bout d'un câble."],
 }
@@ -461,13 +473,16 @@ const CONSTATS := {
 	"poulie_gorge": "il lui manque une courroie vers une autre poulie.",
 	"embrayage_gorge": "il lui manque une courroie vers une poulie.",
 	"embrayage_ouvert": "il est desserré, rien ne passe. Un clic sur son levier, ou sur sa manette, le serre.",
-	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet ou d'un interrupteur.",
+	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet, d'un interrupteur ou d'un râteau.",
 	"trou_fil_fil": "aucun fil n'y mène. Relie-la à ce qui donne du courant, ou à ce qui en reçoit.",
 	"roue_seule": "une seule ne tient pas debout. Il en faut une autre, plus loin.",
 	"roue_haute": "elle ne touchera pas le sol : une autre roue descend plus bas.",
 	"roue_frotte": "le bas de la machine descend plus bas qu'elle, et frottera par terre.",
 	"roue_tout_droit": "aucune roue n'est directrice : le chariot n'ira que tout droit. Un clic en change une.",
 	"roue_patine": "elle patine : elle force trop pour le poids qu'elle porte.",
+	"rateau_sans_roues": "il lui faut une machine qui roule. Ajoute des roues.",
+	"rateau_haut": "ses dents ne descendent pas jusqu'au sol. Pose-le plus bas, ou allonge ses bras.",
+	"rateau_court": "ses dents tombent sur une roue. Allonge ses bras, ou avance-le.",
 	"frein_serre": "il est serré. Un clic sur son levier, ou sur sa manette, le lâche.",
 	"ressort_detendu": "il est détendu. Glisse sa clé, ou tourne l'axe à la main.",
 	"balancier_arrete": "il ne bat plus. Un clic le lance, mais il faut quelque chose qui pousse sa roue, comme un ressort remonté.",

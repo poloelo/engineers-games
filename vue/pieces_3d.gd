@@ -12,6 +12,7 @@ const Mouvement := preload("res://sim/mouvement.gd")
 const Recepteurs := preload("res://sim/recepteurs.gd")
 const Solides := preload("res://vue/solides.gd")
 const Roulage := preload("res://sim/roulage.gd")
+const Rateau := preload("res://sim/rateau.gd")
 
 const ATM_PA := 101325.0
 const PRESSION_PLEINE_PA := 1.0e6
@@ -21,6 +22,8 @@ const JAUGE_M := 0.045
 const ROTATION_AVANT := Basis(Vector3.RIGHT, 0.5 * PI)  # un cylindre de Godot est debout : le voici couché vers nous
 const LUMIERE_K := 1300.0  # un filament plus froid n'éclaire rien autour
 const RESSORT_REPOS_TOURS := 2.5
+
+const RATEAU_BLEU_M := 0.3
 
 var plan: Plan
 var mecanisme: Mecanisme
@@ -179,6 +182,37 @@ static func fourche(n: Node3D, r: float) -> void:
 		Solides.boite(n, Vector3(0.03, r + 0.05, 0.014), Solides.fonte(), Vector3(0.0, 0.5 * (r + 0.05), cote * z))
 	Solides.boite(n, Vector3(0.04, 0.02, 2.0 * z + 0.014), Solides.fonte(), Vector3(0.0, r + 0.05, 0.0))
 	Solides.rondin(n, 0.016, 0.08, Solides.laiton(), Vector3(0.0, r + 0.09, 0.0))
+
+
+## Ici il est étroit : dehors, il prend toute la largeur du chariot et plus.
+func _rateau(id: String, piece: Dictionary, n: Node3D, _t: Node3D) -> Variant:
+	var bras := Node3D.new()
+	var peigne := Node3D.new()
+	n.add_child(bras)
+	n.add_child(peigne)
+	var cote := Rateau.cote(plan, piece)
+	bras_de_rateau(bras, piece.bras_m, 0.0)
+	dents_de_rateau(peigne, RATEAU_BLEU_M, 5, cote)
+	Solides.boite(peigne, Vector3(0.08, 0.08, RATEAU_BLEU_M), Solides.bois())
+	return func() -> void:
+		var bout := Rateau.bout_m(plan, piece, mecanisme.leviers[id].valeur)
+		bras.rotation.z = bout.angle()
+		peigne.position = Vector3(bout.x, bout.y, 0.0)
+
+
+static func bras_de_rateau(n: Node3D, bras_m: float, z: float) -> void:
+	Solides.boite(n, Vector3(bras_m, 0.06, 0.05), Solides.bois(), Vector3(0.5 * bras_m, 0.0, z))
+	Solides.rondin(n, 0.03, 0.08, Solides.fonte(), Vector3(0.0, 0.0, z), ROTATION_AVANT)
+
+
+## Des dents de fer courbées vers les roues.
+static func dents_de_rateau(n: Node3D, large_m: float, nb: int, cote: float) -> void:
+	var points := Rateau.dent(cote)
+	for i in nb:
+		var z := large_m * ((i + 0.5) / nb - 0.5)
+		for k in points.size() - 1:
+			var m := Solides.boite(n, Vector3(0.018, 0.018, 1.0), Solides.fonte())
+			Solides.entre(m, Vector3(points[k].x, points[k].y, z), Vector3(points[k + 1].x, points[k + 1].y, z))
 
 
 func _roue_a_rayons(t: Node3D, r: float, jante: float, z0: float, z1: float, matiere: Material) -> void:

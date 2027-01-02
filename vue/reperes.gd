@@ -16,7 +16,7 @@ const RESERVES := {"bois": "Réserve de bois", "pierre": "Réserve de pierre", "
 const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler", "anneau": "Anneau : relever la pièce", "tas": "Prendre une plaque neuve"}
 const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "prise": "Ta machine", "crochet": "Ta machine", "siege": "Ta machine", "bateau": "Bateau"}
 const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"],
-		"interrupteur": ["Courant coupé", "Courant mis"]}
+		"interrupteur": ["Courant coupé", "Courant mis"], "rateau": ["Râteau levé", "Râteau baissé"]}
 const SOUS_TENSION_V := 1.0
 const FROID_K := 700.0  # en dessous, le cuivre durcit sous les coups
 
@@ -51,7 +51,7 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 	if jeu.conduit:
 		var vise := jeu.viser()
 		var sur_la_machine: bool = vise and vise.collider == jeu.conduit.machine
-		return ["Chariot", "Z : partir    S : s'arrêter    Q et D : tourner    " + ("E : allumer le feu, lancer le volant" if sur_la_machine else "E : descendre")]
+		return ["Chariot", "Z : partir    S : s'arrêter    Q et D : tourner    " + _rateau(jeu.conduit) + ("E : allumer le feu, lancer le volant" if sur_la_machine else "E : descendre")]
 	if jeu.a_bord:
 		return ["", ""]
 	var v := jeu.viser()
@@ -162,6 +162,12 @@ func _cable(jeu: Jeu, corps: Node) -> Array:
 		"cuivre":
 			return ["Prise", "Pas assez de cuivre dans ton sac ou autour de toi pour un câble si long"]
 	return ["Prise", "E : brancher le câble, payé en cuivre"]
+
+
+func _rateau(c: Jeu.Chariot) -> String:
+	if c.rateaux.all(func(r: Dictionary) -> bool: return c.machine.posee.mecanisme.leviers[r.id].manettes.is_empty()):
+		return ""
+	return "R : lever le râteau    " if c.rateau_baisse() else "R : baisser le râteau    "
 
 
 ## Ce qu'elle commande, et où elle en est.

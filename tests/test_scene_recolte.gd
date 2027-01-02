@@ -306,3 +306,15 @@ func test_seau_dans_la_mine(p_arbre: SceneTree) -> bool:
 	ok = _dire("Sur l'herbe, il se pose", jeu.porte.is_empty(), jeu.porte) and ok
 	_fermer()
 	return ok
+
+
+## Les bouts coupés d'un rondin se voient du dehors : leurs faces regardent vers l'extérieur.
+func test_bouts_du_rondin(_arbre: SceneTree) -> bool:
+	var mesh := Arbres.dessiner(Tronc.new(PackedVector2Array([Vector2(0.0, 0.1), Vector2(1.0, 0.1)])))
+	var sommets: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var normales: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+	var ok := true
+	for i in sommets.size():
+		ok = ok and (absf(normales[i].y) < 0.9 or normales[i].y * (sommets[i].y - 0.5) > 0.0)
+	print("%s Les deux bouts regardent dehors" % ("ok    " if ok else "ECART "))
+	return ok
