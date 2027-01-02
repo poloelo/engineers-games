@@ -37,23 +37,26 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 
 Regarder une chose donne son nom et la touche qui s'en sert.
 
-- La hache et la pioche.
-- La forge, sous son abri.
+On se réveille devant l'atelier, les mains vides.
+
+- L'atelier : la forge sous son abri, la cage à marteaux, la hache dans son billot et la pioche plantée à côté.
 - Une mare à une trentaine de mètres, avec deux seaux au bord.
 - Des arbres à couper et neuf blocs de roche à casser, dont trois tachés de vert, qui cachent du cuivre.
 
-Rien d'autre : pas de réserve ni de brouette. Ce qu'on amène par terre, à moins de 15 m, paie la machine (B).
+Rien d'autre : pas de réserve, pas de brouette, une feuille bleue vide et aucune pièce forgée dans une autre partie. Ce qu'on amène par terre, à moins de 15 m, paie la machine (B).
 
 ## Le menu
 
-- « Nouvelle partie » : d'abord le personnage (nom, allure, tenue), puis le monde. Chaque partie a son fichier, dans « Parties ». L'ancienne partie unique y est reprise, sans être effacée.
+- « Nouvelle partie » part de zéro, comme pour un joueur : F1, F3 et F4 n'y font rien. D'abord le personnage (nom, allure, tenue), puis le monde. Chaque partie a son fichier, dans « Parties ». L'ancienne partie unique y est reprise, sans être effacée.
+- « Partie en dev » : un clic, sans question. Le dernier personnage, un monde au hasard, la hache et la pioche en main, la réserve de la plage pleine et le panneau F1 ouvert. Ce bouton n'existe que quand le jeu est lancé depuis Godot.
+- Chaque partie garde son mode. Dans la liste, celles de dev portent « dev ». Les parties d'avant gardent leurs outils de dev.
 - Supprimer une partie la met à la corbeille du système.
 - Le personnage se change aussi en cours de partie. On voit sa manche et son gant quand il porte quelque chose, et son ombre.
 - Il vient de `outils/personnage.py`. Un autre modèle le remplace s'il garde les noms de ses morceaux.
 
 ## Le mode dev
 
-Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf avec `-- --dev`). L'interrupteur en bas du menu le coupe, pour jouer exactement comme un joueur.
+Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf avec `-- --dev`). Il n'est là que dans une « Partie en dev ».
 
 | Touche | Effet |
 |---|---|

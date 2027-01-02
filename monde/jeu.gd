@@ -47,7 +47,8 @@ const SEAU_KG := 1.0
 const SEAU_EAU_KG := 10.0
 const PEPITE_KG := 4.0
 
-const REVEIL := Vector2(0.5, 6.0)
+const REVEIL := Vector3(1.9, 0.0, 6.2)  # devant l'atelier, dans son repère
+const REVEIL_VISE := Vector3(0.7, 0.0, 0.0)  # ce qu'on voit en ouvrant les yeux
 const DEPOT_RAYON_M := 9.0
 const CHANTIER_M := 45.0  # une machine se pose jusque-là d'un dépôt
 const AUTOUR_M := 15.0  # sans dépôt, elle prend ce qui traîne jusque-là
@@ -76,6 +77,7 @@ const AIR_S := 5.0  # le bateau change d'air, lentement
 
 var fichier := ""  ## Où cette partie se garde. Vide : nulle part. Voir monde/parties.gd.
 var nom := ""
+var dev := ModeDev.permis: set = _regler_dev  ## Une partie pour essayer, avec les outils de dev. Sinon on part de zéro.
 var personnage := Aspect.lire({})  ## Voir monde/aspect.gd.
 var en_cours := false
 
@@ -218,12 +220,14 @@ func lenteur() -> float:
 # --- Partie ---
 
 ## etat sans joueur : nouvelle partie, dans le monde décrit par etat.monde. Sinon, ce que etat() a rendu.
+## etat.dev faux : elle part de zéro, sans rien de ce qu'on a fait ailleurs. Les parties d'avant ne le disent pas.
 func commencer(etat: Dictionary) -> void:
 	_vider()
 	var neuf := not etat.has("joueur")
 	if etat.has("monde"):
 		planete.refaire(Reglages.lire(etat.monde))
 	nom = etat.get("nom", "")
+	dev = etat.get("dev", true)
 	habiller(etat.get("personnage", {}))
 	duree_s = etat.get("duree_s", 0.0)
 	lumiere_allumee = etat.get("lumiere_allumee", false)
@@ -242,11 +246,15 @@ func commencer(etat: Dictionary) -> void:
 		_creer_machine(Plan.lire(m.plan), m, m.est, m.nord, m.alt, m.cap)
 	if etat.get("bateau"):
 		_creer_bateau(etat.bateau)
+	var de_zero: bool = neuf and not etat.get("dev", true)
+	if de_zero or etat.has("etagere"):
+		Etagere.vider()
 	Etagere.lire(etat.get("etagere"))
-	if etat.has("plan"):
-		bleu.plan = Plan.lire(etat.plan)
+	if de_zero or etat.has("plan"):
+		bleu.quitter_calque()
+		bleu.plan = Plan.lire(etat.plan) if etat.has("plan") else Plan.new()
 		bleu.remettre_a_zero()
-	var j: Dictionary = etat.get("joueur", {"est": REVEIL.x, "nord": REVEIL.y, "alt": 30.0 + pieds_m() + 0.05, "cap": -archipel().plage_azimut})
+	var j: Dictionary = etat.get("joueur", _au_reveil())
 	# Gardée en plein vol, la partie reprend en vol. Si le vol n'est plus permis, ou pour une ancienne partie
 	# qui ne le disait pas, on est posé au sol plutôt que de tomber du ciel.
 	joueur.en_vol = j.get("vol", false) and ModeDev.actif
@@ -301,7 +309,7 @@ func _vider() -> void:
 func etat() -> Dictionary:
 	var j := reperer(joueur.global_position)
 	var e := {
-		"nom": nom, "personnage": personnage.duplicate(),
+		"nom": nom, "dev": dev, "personnage": personnage.duplicate(),
 		"monde": planete.relief.reglages.en_texte(), "duree_s": duree_s, "lumiere_allumee": lumiere_allumee,
 		"porte": porte.duplicate(), "a_bord": en_bateau(), "conduit": machines.find(conduit.machine) if conduit else -1,
 		"joueur": {"est": j.x, "nord": j.y, "alt": j.z, "cap": joueur.cap_rad(repere(j.x, j.y, j.z).basis), "vol": joueur.en_vol},
@@ -386,7 +394,32 @@ func rentrer() -> void:
 	a_bord = false
 	if porte:
 		_lacher_ici()
-	teleporter(REVEIL.x, REVEIL.y, sol_m(REVEIL.x, REVEIL.y) + pieds_m() + 0.05, PI)
+	var r := _au_reveil()
+	teleporter(r.est, r.nord, r.alt, r.cap)
+
+
+## Un point du repère de l'atelier, en (est, nord). Il reste debout sur le sol, où qu'il soit.
+func pres_de_l_atelier(p: Vector3) -> Vector2:
+	var ici := _ancres[forge]
+	var q := Vector2(p.x, -p.z).rotated(ici.w)
+	return Vector2(ici.x, ici.y) + q
+
+
+## Où une partie commence : devant l'atelier, tourné vers lui.
+func reveil() -> Vector2:
+	return pres_de_l_atelier(REVEIL)
+
+
+func _au_reveil() -> Dictionary:
+	var ou := reveil()
+	var vers := pres_de_l_atelier(REVEIL_VISE) - ou
+	return {"est": ou.x, "nord": ou.y, "alt": sol_m(ou.x, ou.y) + pieds_m() + 0.05, "cap": atan2(-vers.x, vers.y)}
+
+
+## Le mode dev suit la partie ouverte.
+func _regler_dev(oui: bool) -> void:
+	dev = oui and ModeDev.permis
+	ModeDev.actif = dev
 
 
 # --- Semer le monde ---
@@ -494,7 +527,7 @@ func _creer_forge() -> void:
 		var note := -20.0 * absf(sol_m(essai.x, essai.y) - sol_m(0.0, 0.0))
 		note += minf(2.0, absf(essai.angle_to(archipel().rivage)))
 		note += 1.5 * essai.normalized().dot(FORGE_DOS)
-		for gene: Array in [[REVEIL, 5.0], [planete.relief.rivieres.mare, 16.0]]:
+		for gene: Array in [[planete.relief.rivieres.mare, 16.0]]:
 			note -= 3.0 * maxf(0.0, gene[1] - essai.distance_to(gene[0]))
 		if note > mieux:
 			mieux = note
@@ -893,6 +926,8 @@ func peut_poser() -> bool:
 			return false
 	elif pose_ici.z < 0.3 or trop_de_machines(plan_voulu()):
 		return false
+	if MachinePosee.alleger(plan_voulu()).pieces.is_empty():
+		return false  # une feuille vide ne fait pas une machine
 	return assez(depot_payeur(), MachinePosee.cout_kg(plan_voulu()))
 
 

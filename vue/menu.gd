@@ -1,5 +1,6 @@
 extends CanvasLayer
 ## Le menu : continuer, nouvelle partie (le personnage, puis le monde), parties gardées, réglages.
+## Lancé depuis Godot, il a aussi « Partie en dev » : un clic, avec les outils de dev et tout sous la main.
 ## S'ouvre au lancement et avec Échap.
 
 const Jeu := preload("res://monde/jeu.gd")
@@ -15,11 +16,14 @@ const LARGE := 400.0
 const IMAGE := Vector2i(320, 180)
 const SUPPRIMER := "Supprimer"
 
+signal partie_dev  ## Une partie en dev commence : vue/panneau_dev.gd donne de quoi essayer.
+
 @export var jeu: Jeu
 
 var parties := Parties.new()
 var continuer: Button
 var nouvelle: Button
+var en_dev: Button  ## Seulement là où le mode dev existe.
 var suite: Button  ## Du personnage au monde, ou retour au jeu si on ne fait que se changer.
 var creer: Button
 var monde := ReglagesMonde.new()
@@ -121,15 +125,11 @@ func _page_accueil() -> void:
 	nouvelle = Habillage.bouton("Nouvelle partie", _nouvelle)
 	_bouton_parties = Habillage.bouton("Parties", aller_a.bind("parties"))
 	_bouton_perso = Habillage.bouton("Personnage", _changer_personnage)
-	for b: Button in [continuer, nouvelle, _bouton_parties, _bouton_perso, Habillage.bouton("Réglages", aller_a.bind("reglages")), Habillage.bouton("Quitter", _quitter)]:
+	en_dev = Habillage.bouton("Partie en dev", _nouvelle_en_dev)
+	en_dev.visible = ModeDev.permis
+	for b: Button in [continuer, nouvelle, en_dev, _bouton_parties, _bouton_perso, Habillage.bouton("Réglages", aller_a.bind("reglages")), Habillage.bouton("Quitter", _quitter)]:
 		c.add_child(b)
 	c.add_child(_ressort())
-	if ModeDev.permis:
-		var dev := CheckButton.new()
-		dev.text = "Mode dev (F1)"
-		dev.button_pressed = ModeDev.actif
-		dev.toggled.connect(_basculer_dev)
-		c.add_child(dev)
 
 
 func _page_parties() -> void:
@@ -213,14 +213,14 @@ func _remplir_accueil() -> void:
 	_bouton_perso.visible = jeu.en_cours
 	_sous_titre.text = ""
 	if jeu.en_cours:
-		_sous_titre.text = _phrase(jeu.nom, jeu.personnage.nom, jeu.duree_s)
+		_sous_titre.text = _phrase(jeu.nom, jeu.personnage.nom, jeu.duree_s, jeu.dev)
 	elif not _liste_lue.is_empty():
-		_sous_titre.text = _phrase(_liste_lue[0].nom, _liste_lue[0].personnage, _liste_lue[0].duree_s)
+		_sous_titre.text = _phrase(_liste_lue[0].nom, _liste_lue[0].personnage, _liste_lue[0].duree_s, _liste_lue[0].dev)
 	(continuer if continuer.visible else nouvelle).grab_focus()
 
 
-static func _phrase(partie: String, personnage: String, duree_s: float) -> String:
-	var morceaux := [partie if partie else "Partie", personnage, "%d h %02d" % [int(duree_s) / 3600, int(duree_s) / 60 % 60]]
+static func _phrase(partie: String, personnage: String, duree_s: float, dev := false) -> String:
+	var morceaux := [partie if partie else "Partie", "dev" if dev and ModeDev.permis else "", personnage, "%d h %02d" % [int(duree_s) / 3600, int(duree_s) / 60 % 60]]
 	return "  ·  ".join(morceaux.filter(func(m: String) -> bool: return not m.is_empty()))
 
 
@@ -260,7 +260,7 @@ func _carte(p: Dictionary) -> Control:
 	textes.add_theme_constant_override("separation", 3)
 	textes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	textes.add_child(Habillage.titre(p.nom if p.nom else "Partie", 22))
-	textes.add_child(Habillage.petit(_phrase(p.personnage if p.personnage else "Sans nom", "", p.duree_s)))
+	textes.add_child(Habillage.petit(_phrase(p.personnage if p.personnage else "Sans nom", "", p.duree_s, p.dev)))
 	var local := int(p.date_s) + int(Time.get_time_zone_from_system().bias) * 60
 	var d := Time.get_datetime_dict_from_unix_time(local)
 	textes.add_child(Habillage.petit("%02d/%02d/%d à %02d:%02d  ·  graine %d" % [d.day, d.month, d.year, d.hour, d.minute, p.graine]))
@@ -375,6 +375,14 @@ func _nouvelle() -> void:
 	aller_a("personnage")
 
 
+## Sans rien demander : le dernier personnage, un monde au hasard. F1 change le reste.
+func _nouvelle_en_dev() -> void:
+	choix.montrer(Preferences.personnage if Preferences.personnage else Aspect.au_hasard())
+	monde.tirer()
+	await _commencer("Dev %d" % (_liste_lue.size() + 1), true)
+	partie_dev.emit()
+
+
 func _changer_personnage() -> void:
 	choix.montrer(jeu.personnage)
 	suite.text = "Garder"
@@ -393,9 +401,15 @@ func _apres_personnage() -> void:
 
 
 func _creer() -> void:
+	await _commencer(_nom_partie.text.strip_edges(), false)
+
+
+func _commencer(nom: String, dev: bool) -> void:
 	await _patienter()
+	if jeu.en_cours:
+		jeu.sauvegarder()
 	jeu.fichier = parties.nouveau_fichier()
-	jeu.commencer({"nom": _nom_partie.text.strip_edges(), "personnage": Aspect.lire(choix.aspect), "monde": monde.lire().en_texte()})
+	jeu.commencer({"nom": nom, "dev": dev, "personnage": Aspect.lire(choix.aspect), "monde": monde.lire().en_texte()})
 	jeu.sauvegarder()
 	_fermer()
 
@@ -409,11 +423,6 @@ func _appliquer() -> void:
 
 static func _plein_ecran(oui: bool) -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if oui else DisplayServer.WINDOW_MODE_WINDOWED)
-
-
-func _basculer_dev(oui: bool) -> void:
-	ModeDev.actif = oui
-	Preferences.garder()
 
 
 func _quitter() -> void:

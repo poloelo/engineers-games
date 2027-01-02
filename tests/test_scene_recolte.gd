@@ -292,7 +292,7 @@ func test_seau_dans_la_mare(p_arbre: SceneTree) -> bool:
 	await _ouvrir(p_arbre)
 	var rivieres := jeu.planete.relief.rivieres
 	var bord := jeu.au_bord_de_la_mare()
-	var ok := _dire("À moins de 45 m du réveil (m)", bord.distance_to(jeu.REVEIL) < 45.0, bord)
+	var ok := _dire("À moins de 45 m du réveil (m)", bord.distance_to(jeu.reveil()) < 45.0, bord)
 	var fond: float = rivieres.surface_m(rivieres.mare.x, rivieres.mare.y) - jeu.sol_m(rivieres.mare.x, rivieres.mare.y)
 	ok = _dire("Profondeur (m)", fond > 0.35 and fond < 0.7, fond) and ok
 	ok = _dire("Le bord est au sec", rivieres.surface_m(bord.x, bord.y) < jeu.sol_m(bord.x, bord.y), jeu.sol_m(bord.x, bord.y)) and ok

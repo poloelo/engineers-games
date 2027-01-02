@@ -1,6 +1,6 @@
 extends RefCounted
 ## Les pièces faites par le joueur, par identifiant. Un plan ne garde que l'identifiant.
-## Une seule étagère pour tout le jeu. Le verrou sert aux tests, qui tournent en même temps.
+## Une seule étagère à la fois : chaque partie gardée a la sienne. Le verrou sert aux tests, qui tournent en même temps.
 
 const PieceForgee := preload("res://sim/piece_forgee.gd")
 
@@ -42,6 +42,12 @@ static func ids() -> Array[String]:
 
 static func en_liste() -> Array:
 	return ids().map(func(id: String) -> Dictionary: return prendre(id).en_dict())
+
+
+static func vider() -> void:
+	_verrou.lock()
+	_pieces.clear()
+	_verrou.unlock()
 
 
 ## Ajoute ce qui manque. Une pièce déjà là n'est pas remplacée.

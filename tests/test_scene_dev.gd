@@ -4,6 +4,8 @@ extends RefCounted
 const Aspect := preload("res://monde/aspect.gd")
 const ModeDev := preload("res://monde/mode_dev.gd")
 const Preferences := preload("res://monde/preferences.gd")
+const Etagere := preload("res://sim/etagere.gd")
+const PieceForgee := preload("res://sim/piece_forgee.gd")
 
 const DOSSIER := "user://test_dev/"
 
@@ -11,7 +13,8 @@ var scene: Node
 var arbre: SceneTree
 
 
-func _ouvrir(p_arbre: SceneTree) -> void:
+## en_dev : avec les outils de dev, mais le personnage et le monde d'une nouvelle partie.
+func _ouvrir(p_arbre: SceneTree, en_dev := true) -> void:
 	arbre = p_arbre
 	_nettoyer()
 	Preferences.fichier = DOSSIER + "preferences.cfg"
@@ -31,6 +34,7 @@ func _ouvrir(p_arbre: SceneTree) -> void:
 	menu.suite.pressed.emit()
 	menu.monde.graine.text = "8"
 	menu.creer.pressed.emit()
+	scene.get_node("Jeu").dev = en_dev
 	await _attendre(5)
 
 
@@ -76,6 +80,86 @@ func test_modele_du_personnage(_arbre: SceneTree) -> bool:
 				print("  il manque ", nom)
 				return false
 	return true
+
+
+## Une nouvelle partie commence de zéro : mains, sac, feuille bleue et étagère vides, sans outils de dev, même après
+## une partie où l'on avait tout. Le réveil est devant l'atelier, et la hache et la pioche y sont en vue.
+func test_partir_de_zero(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre, false)
+	var jeu: Node = scene.get_node("Jeu")
+	var menu: Node = scene.get_node("Menu")
+	var recolte: Node = scene.get_node("Recolte")
+	var ok := true
+	for tour in 2:
+		await _taper(KEY_F1)
+		ok = not jeu.dev and not ModeDev.actif and not scene.get_node("PanneauDev")._panneau.visible and ok
+		ok = jeu.bleu.plan.pieces.is_empty() and Etagere.ids().is_empty() and jeu.machines.is_empty() and ok
+		ok = jeu.porte.is_empty() and recolte.sac_kg() == 0.0 and recolte.possedes.is_empty() and ok
+		ok = not jeu.peut_poser() and ok
+		var devant: Vector3 = -jeu.joueur.global_basis.z
+		for nom: String in recolte.outils_poses:
+			var vers: Vector3 = recolte.outils_poses[nom].global_position - jeu.joueur.global_position
+			print("  %s à %.1f m, à %.0f degrés du regard" % [nom, vers.length(), rad_to_deg(devant.angle_to(vers))])
+			ok = vers.length() < 6.0 and devant.angle_to(vers) < deg_to_rad(40.0) and ok
+		var atelier: Vector3 = jeu.forge.global_position - jeu.joueur.global_position
+		ok = atelier.length() < 8.0 and devant.angle_to(atelier) < deg_to_rad(30.0) and ok
+		if tour == 0:
+			# On remplit tout, puis une autre partie.
+			recolte.donner_outils()
+			recolte.sac.cuivre = 5.0
+			jeu.bleu.poser_modele("moteur")
+			Etagere.ranger(PieceForgee.reguliere(0.1, 0.3, 0.002))
+			menu.ouvrir()
+			menu.nouvelle.pressed.emit()
+			menu.suite.pressed.emit()
+			menu.creer.pressed.emit()
+			await _attendre(5)
+	_fermer()
+	return ok
+
+
+## Un clic suffit : outils en main, réserve pleine, panneau ouvert. Chaque partie garde son mode, et sa feuille bleue.
+func test_partie_en_dev(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre, false)
+	var jeu: Node = scene.get_node("Jeu")
+	var menu: Node = scene.get_node("Menu")
+	var de_zero: String = jeu.fichier
+	menu.ouvrir()
+	menu.en_dev.pressed.emit()
+	await _attendre(5)
+	var ok: bool = jeu.dev and ModeDev.actif and not menu.visible and jeu.fichier != de_zero
+	ok = scene.get_node("PanneauDev")._panneau.visible and scene.get_node("Recolte").possedes.size() == 2 and jeu.depots[0].stock.bois == 1000.0 and ok
+	jeu.bleu.poser_modele("moteur")
+	jeu.sauvegarder()
+	var en_dev: String = jeu.fichier
+	menu._charger(de_zero)
+	await _attendre(3)
+	await arbre.process_frame
+	await arbre.process_frame
+	ok = not jeu.dev and not ModeDev.actif and not scene.get_node("PanneauDev").visible and jeu.bleu.plan.pieces.is_empty() and ok
+	menu._charger(en_dev)
+	await _attendre(3)
+	await arbre.process_frame
+	await arbre.process_frame
+	ok = jeu.dev and ModeDev.actif and not jeu.bleu.plan.pieces.is_empty() and ok
+	var modes: Dictionary = {}
+	for p: Dictionary in menu.parties.lister():
+		modes[p.fichier] = p.dev
+	ok = modes == {de_zero: false, en_dev: true} and ok
+	_fermer()
+	return ok
+
+
+## Une partie d'avant ne dit pas son mode : elle garde les outils de dev, comme avant.
+func test_ancienne_partie_garde_ses_outils(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre, false)
+	var jeu: Node = scene.get_node("Jeu")
+	var garde: Dictionary = JSON.parse_string(JSON.stringify(jeu.etat(), "", true, true))
+	garde.erase("dev")
+	jeu.commencer(garde)
+	var ok: bool = jeu.dev and ModeDev.actif
+	_fermer()
+	return ok
 
 
 ## Mode dev coupé : F1, F3 et F4 ne font rien. Rallumé : ils répondent. Recoupé en vol : on redescend.

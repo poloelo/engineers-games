@@ -40,6 +40,15 @@ func _dire(nom: String, ok: bool, valeur: Variant) -> bool:
 	return ok
 
 
+## Le hasard du monde peut mettre un rocher sur la route : ici on mesure le chariot, pas le choc.
+func _degager(ou: Vector2, rayon_m: float) -> void:
+	var recolte: Node = scene.get_node("Recolte")
+	for v: RigidBody3D in recolte.vivants.duplicate():
+		var p := jeu.reperer(v.global_position)
+		if Vector2(p.x, p.y).distance_to(ou) < rayon_m:
+			recolte._oublier(v)
+
+
 ## Le modèle, sous pression et lancé, à cet endroit.
 func _chariot(est: float, nord: float, cap := 0.0, plan := Exemples.chariot_a_vapeur()) -> Chariot:
 	var ch := {}
@@ -72,6 +81,7 @@ func _fait(c: Chariot, de: Vector3) -> float:
 
 func test_rouler(p_arbre: SceneTree) -> bool:
 	await _ouvrir(p_arbre)
+	_degager(Vector2(-12.0, 14.0), 16.0)
 	var c := _chariot(0.5, 14.0)
 	await _attendre(60)
 	var de := jeu.reperer(c.global_position)

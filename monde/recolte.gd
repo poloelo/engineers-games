@@ -161,12 +161,12 @@ func _plat(ou: Vector2) -> bool:
 	return [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)].all(func(e: Vector2) -> bool: return absf(jeu.sol_m(ou.x + e.x, ou.y + e.y) - z) < 0.5)
 
 
-const PLACES_OUTILS := {"hache": Vector2(-1.9, 4.2), "pioche": Vector2(2.3, 4.6)}
+const PLACES_OUTILS := {"hache": Vector3(-1.2, 0.0, 2.9), "pioche": Vector3(2.45, 0.0, 2.3)}  # dans le repère de l'atelier
 
 
-## Plantés debout près du réveil : la hache dans un billot, la pioche contre une pierre.
+## Devant l'atelier : la hache dans un billot, la pioche plantée dans l'herbe.
 func _poser_outil(nom: String) -> void:
-	var ou: Vector2 = PLACES_OUTILS[nom]
+	var ou := jeu.pres_de_l_atelier(PLACES_OUTILS[nom])
 	var corps := Formes.corps("outil", Formes.VISABLE)
 	corps.set_meta("outil", nom)
 	var f := BoxShape3D.new()
