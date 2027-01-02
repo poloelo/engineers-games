@@ -1124,7 +1124,8 @@ func _cadrer() -> void:
 	var bande := largeur_bande_px()
 	var haut := ecran.y - BARRE_PX - PIED_PX
 	if en_volume:
-		regard.cadre = Rect2(bande, BARRE_PX, ecran.x - bande, ecran.y - BARRE_PX)
+		# Une fenêtre plus petite que la bande : il reste toujours un bout de vue.
+		regard.cadre = Rect2(Vector2(bande, BARRE_PX), (ecran - Vector2(bande, BARRE_PX)).maxf(16.0))
 		transform = Transform2D.IDENTITY  # on dessine par-dessus en pixels : voir toile()
 		return
 	var px_par_m := minf((ecran.x - bande) / VUE_DEPART.size.x, haut / VUE_DEPART.size.y) * _zoom
