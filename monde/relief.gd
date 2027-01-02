@@ -197,8 +197,8 @@ func _altitude_archipel_m(px: float, py: float, pz: float, est: float, nord: flo
 	var place := smoothstep(4.0, 24.0, forme) * biomes.calme(est, nord)
 	if est * est + nord * nord < 9.0e6:
 		place *= 1.0 - smoothstep(60.0, 320.0, archipel.montagne_m(est, nord, 0.0))
-	elif parts[Archipel.FEU] > 0.0:
-		place *= 1.0 - 0.75 * smoothstep(120.0, 420.0, forme)
+	else:
+		place *= 1.0 - 0.75 * parts[Biomes.RELIEF + Archipel.FEU] * smoothstep(120.0, 420.0, forme)
 	if sur_ile2:
 		place *= 0.25
 	if place > 0.0:
@@ -300,7 +300,7 @@ func _altitude_autre_m(x: float, y: float, z: float, trouvees: Array) -> float:
 	trouvees.append(parts)
 	if altitude > 1.0:
 		altitude += calme * smoothstep(1.0, 24.0, altitude) * reglages.relief * biomes.relief_m(px, py, pz, parts, INF, INF, true)
-	var marais := parts[Archipel.MARAIS]
+	var marais := parts[Biomes.CREUX]
 	if marais > 0.0:
 		altitude = lerpf(altitude, 0.4 + biomes.marais_m(px, py, pz), marais)
 	if fiche.mer == MER_GLACE and altitude < 8.0:

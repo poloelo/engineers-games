@@ -123,7 +123,7 @@ func calculer(relief: Relief) -> void:
 				var fondu := 0.0
 				if parts[Archipel.FEU] > 0.5:
 					fondu = relief.lave(PackedFloat64Array([d.x, d.y, d.z]), h[k])
-				elif parts[Archipel.SOURCES] > 0.8:
+				elif parts[Archipel.SOURCES] > 0.8 and parts[Relief.Biomes.RELIEF + Archipel.SOURCES] > 0.6:
 					fondu = -relief.bassin(PackedFloat64Array([d.x, d.y, d.z]), h[k])
 				laves[s] = Vector2(fondu, parts[Archipel.CORAIL])
 			else:

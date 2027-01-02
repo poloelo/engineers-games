@@ -23,10 +23,18 @@ const MARAIS := Archipel.MARAIS
 const CORAIL := Archipel.CORAIL
 const NB := Archipel.NB
 
-## Après les parts des milieux, deux nombres de plus : ce qui déborde d'un milieu chez ses voisins.
+## Après les parts des milieux, ce qui déborde d'un milieu chez ses voisins.
 const TOURS := Archipel.NB  # part des tours de pierre, qui sortent aussi de la forêt ou du marais d'à côté
 const CREUX := Archipel.NB + 1  # combien le marais abaisse le sol
-const TOTAL := Archipel.NB + 2
+const PIEDS := Archipel.NB + 2  # combien les chaînes s'effacent autour des tours
+## Puis les mêmes parts, mais pour le relief. La couleur change en quelques dizaines de mètres, le relief
+## en quelques centaines : un plateau finit en pente, pas en mur au bord de la prairie.
+const RELIEF := Archipel.NB + 3
+const TOTAL := RELIEF + Archipel.NB
+
+const LISIERE_M := 380.0  # largeur du mélange des reliefs
+const LISIERE_POCHE_M := 130.0  # celle des petits milieux, qui n'auraient plus de relief à eux
+const POCHES := [SEL, SOURCES, CORAIL, CHAMPI]
 
 const RIEN := -2  # ni une terre, ni un milieu : la mer
 
@@ -74,6 +82,8 @@ func parts_dessinees(px: float, py: float, pz: float, est: float, nord: float) -
 				var flou: float = 0.30 * _bruit.call(px, py, pz, 1.0 / 480.0) + 0.12 * _bruit.call(py, pz, px, 1.0 / 150.0)
 				parts[CIEL] = smoothstep(-0.1, 0.2, flou + 0.1)
 				parts[TOURS] = parts[CIEL]
+				parts[PIEDS] = parts[CIEL]
+				parts[RELIEF + CIEL] = parts[CIEL]
 			return parts
 	var moyen: float = _bruit.call(px, py, pz, 1.0 / 240.0)
 	var fin: float = _bruit.call(pz, px, py, 1.0 / 66.0)
@@ -102,7 +112,7 @@ func parts_dessinees(px: float, py: float, pz: float, est: float, nord: float) -
 		elif s > avance[z.milieu]:
 			avance[z.milieu] = s
 			tete = maxf(tete, s)
-	var large := lerpf(14.0, 120.0, smoothstep(-0.05, 0.45, _bruit.call(pz, px, py, 1.0 / 560.0) as float))
+	var large := lerpf(45.0, 170.0, smoothstep(-0.05, 0.45, _bruit.call(pz, px, py, 1.0 / 560.0) as float))
 	var somme := smoothstep(-large, 0.0, base - tete)
 	for i in NB:
 		if avance[i] > tete - large:
@@ -111,7 +121,18 @@ func parts_dessinees(px: float, py: float, pz: float, est: float, nord: float) -
 	for i in NB:
 		parts[i] /= somme
 	parts[TOURS] = smoothstep(-250.0, -150.0, avance[CIEL] - tete)
-	parts[CREUX] = smoothstep(-250.0, -15.0, avance[MARAIS] - tete)
+	parts[PIEDS] = smoothstep(-560.0, -200.0, avance[CIEL] - tete)
+	parts[CREUX] = smoothstep(-620.0, -15.0, avance[MARAIS] - tete)
+	var poche := -1e4
+	for i: int in POCHES:
+		poche = maxf(poche, avance[i] - tete)
+	var lisiere := lerpf(LISIERE_M, LISIERE_POCHE_M, smoothstep(-260.0, 0.0, poche))
+	somme = smoothstep(-lisiere, 0.0, base - tete)
+	for i in NB:
+		parts[RELIEF + i] = smoothstep(-lisiere, 0.0, avance[i] - tete)
+		somme += parts[RELIEF + i]
+	for i in NB:
+		parts[RELIEF + i] /= somme
 	# Les coulées sortent du champ de lave et traversent ce qu'elles rencontrent.
 	var langue := smoothstep(-420.0, -260.0, avance[FEU] - tete)
 	if langue > 0.0 and langue * parts[FEU] < 1.0 and _reglages.hostile > 0.0:
@@ -141,12 +162,17 @@ func parts_naturelles(px: float, py: float, pz: float, latitude: float, altitude
 	# À l'intérieur des grands milieux classiques, de rares taches d'un milieu bizarre.
 	var veine: float = _bruit.call(px, pz, py, 1.0 / 2300.0) + 0.3 * _bruit.call(pz, py, px, 1.0 / 560.0)
 	var rare := 0.54 - 0.13 * _reglages.etrange if _reglages.etrange > 0.0 else INF
-	var bande := smoothstep(rare, rare + 0.03, veine)
-	_ceder(parts, ROUGE, SEL, bande)
-	_ceder(parts, FORET, CHAMPI, bande)
-	_ceder(parts, CIEL, CORAIL, bande)
-	_ceder(parts, FEU, SOURCES, smoothstep(0.53, 0.50, feu) * signf(_reglages.etrange))
-	_ceder(parts, FORET, CIEL, smoothstep(-rare - 0.04, -rare - 0.07, veine))
+	for i in NB:
+		parts[RELIEF + i] = parts[i]
+	var source := smoothstep(0.53, 0.50, feu) * signf(_reglages.etrange)
+	for debut: int in [0, RELIEF]:
+		var flou := 0.0 if debut == 0 else 0.10
+		var bande := smoothstep(rare - flou, rare + 0.03 + 0.5 * flou, veine)
+		_ceder(parts, debut + ROUGE, debut + SEL, bande)
+		_ceder(parts, debut + FORET, debut + CHAMPI, bande)
+		_ceder(parts, debut + CIEL, debut + CORAIL, bande)
+		_ceder(parts, debut + FEU, debut + SOURCES, source)
+		_ceder(parts, debut + FORET, debut + CIEL, smoothstep(-rare - 0.04 + flou, -rare - 0.07 - 0.5 * flou, veine))
 	return parts
 
 
@@ -176,7 +202,19 @@ func parts_de(avances: Dictionary, px: float, py: float, pz: float, altitude: fl
 		total += p * p
 	for i: int in notes:
 		parts[i] /= total
+	total = 0.0
+	for i: int in notes:
+		var p := smoothstep(-FLOU_LOIN, 0.0, notes[i] - mieux)
+		parts[RELIEF + i] = p
+		total += p
+	for i: int in notes:
+		parts[RELIEF + i] /= total
+	if notes.has(MARAIS):
+		parts[CREUX] = smoothstep(-FLOU_LOIN, -0.03, notes[MARAIS] - mieux)
 	return parts
+
+
+const FLOU_LOIN := 0.34  # mélange des reliefs sur une autre planète, en avance d'un milieu sur l'autre
 
 
 static func _ceder(parts: PackedFloat32Array, de: int, a: int, part: float) -> void:
@@ -200,9 +238,15 @@ const CHAINES := {FORET: 1.0, ROUGE: 0.55, CIEL: 0.6, FEU: 0.6, GLACE: 0.9, CHAM
 ## Elles suivent les lignes où un bruit change de signe : ce sont des boucles. Des cols s'y ouvrent partout.
 func chaines_m(px: float, py: float, pz: float, parts: PackedFloat32Array, grand: bool) -> float:
 	# Les tours ont besoin d'un sol calme : leur rampe part du pied.
-	var garde := 1.0 - parts[TOURS]
+	var garde := 1.0 - parts[PIEDS]
+	var domine := 0.0
+	var reste := 1.0
 	for i in NB:
-		garde -= (1.0 - parts[TOURS]) * parts[i] * (1.0 - (CHAINES[i] as float))
+		garde -= (1.0 - parts[PIEDS]) * parts[RELIEF + i] * (1.0 - (CHAINES[i] as float))
+		domine = maxf(domine, parts[RELIEF + i])
+		reste -= parts[RELIEF + i]
+	# D'un milieu à l'autre, les chaînes s'abaissent : on passe par des collines.
+	garde *= lerpf(0.4, 1.0, smoothstep(0.5, 0.95, maxf(domine, reste)))
 	garde = (garde - 0.01) / 0.99
 	if garde <= 0.0:
 		return 0.0
@@ -227,31 +271,33 @@ func chaines_m(px: float, py: float, pz: float, parts: PackedFloat32Array, grand
 func relief_m(px: float, py: float, pz: float, parts: PackedFloat32Array, est: float, nord: float, grand: bool) -> float:
 	var prairie := 1.0
 	for i in NB:
-		prairie -= parts[i]
+		prairie -= parts[RELIEF + i]
 	var total := 0.0
 	# Les rochers en mer n'ont aucun milieu : ils gardent leur silhouette.
 	if prairie < 0.999 or not is_finite(est) or est * est + nord * nord < 4200.0 * 4200.0:
 		total = chaines_m(px, py, pz, parts, grand)
 	if prairie > 0.001:
 		total += prairie * _prairie_m(px, py, pz)
-	if parts[FORET] > 0.0:
-		total += parts[FORET] * _foret_m(px, py, pz)
-	if parts[ROUGE] > 0.0:
-		total += parts[ROUGE] * _desert_m(px, py, pz, est, nord, grand)
-	if parts[CIEL] > 0.0:
-		total += parts[CIEL] * _ciel_m(px, py, pz, est, nord)
+	if parts[RELIEF + FORET] > 0.0:
+		total += parts[RELIEF + FORET] * _foret_m(px, py, pz)
+	if parts[RELIEF + ROUGE] > 0.0:
+		total += parts[RELIEF + ROUGE] * _desert_m(px, py, pz, est, nord, grand)
+	if parts[RELIEF + CIEL] > 0.0:
+		total += parts[RELIEF + CIEL] * _ciel_m(px, py, pz, est, nord)
 	if parts[FEU] > 0.0:
-		total += parts[FEU] * _feu_m(px, py, pz)
-	if parts[GLACE] > 0.0:
-		total += parts[GLACE] * _glace_m(px, py, pz)
-	if parts[CHAMPI] > 0.0:
-		total += parts[CHAMPI] * _champi_m(px, py, pz)
-	if parts[SEL] > 0.0:
-		total += parts[SEL] * _sel_m(px, py, pz)
-	if parts[SOURCES] > 0.0:
-		total += parts[SOURCES] * _gradins(px, py, pz).x
-	if parts[CORAIL] > 0.0:
-		total += parts[CORAIL] * _corail_m(px, py, pz)
+		total += parts[FEU] * _lit_m(px, py, pz)
+	if parts[RELIEF + FEU] > 0.0:
+		total += parts[RELIEF + FEU] * _feu_m(px, py, pz)
+	if parts[RELIEF + GLACE] > 0.0:
+		total += parts[RELIEF + GLACE] * _glace_m(px, py, pz)
+	if parts[RELIEF + CHAMPI] > 0.0:
+		total += parts[RELIEF + CHAMPI] * _champi_m(px, py, pz)
+	if parts[RELIEF + SEL] > 0.0:
+		total += parts[RELIEF + SEL] * _sel_m(px, py, pz)
+	if parts[RELIEF + SOURCES] > 0.0:
+		total += parts[RELIEF + SOURCES] * _gradins(px, py, pz).x
+	if parts[RELIEF + CORAIL] > 0.0:
+		total += parts[RELIEF + CORAIL] * _corail_m(px, py, pz)
 	if parts[TOURS] > 0.0 and is_finite(est):
 		total += parts[TOURS] * _tours_m(est, nord, MAILLE_CIEL_M, 2)
 	return total
@@ -315,8 +361,13 @@ func _feu_m(px: float, py: float, pz: float) -> float:
 	var net := smoothstep(-0.1, 0.25, _bruit.call(pz, py, px, 1.0 / 190.0) as float)
 	h = 20.0 + _terrasses(h, 7.0, net, 0.82)
 	h += 3.2 * (1.0 - absf(_bruit.call(py, px, pz, 1.0 / 23.0))) ** 3
+	return h
+
+
+## Le lit d'une coulée. Il suit la couleur du milieu, pas son relief : la lave doit toujours couler dans un creux.
+func _lit_m(px: float, py: float, pz: float) -> float:
 	var large := 0.030 * _reglages.hostile
-	return h - 7.0 * signf(large) * smoothstep(large + 0.045, large + 0.005, lit_de_lave(px, py, pz))
+	return -7.0 * signf(large) * smoothstep(large + 0.045, large + 0.005, lit_de_lave(px, py, pz))
 
 
 ## Distance au milieu d'une coulée, sans unité : la lave est en dessous de 0,03 pour une hostilité normale.
