@@ -25,6 +25,7 @@ const CONTACT_J_M2 := 400.0  # entre cuivre et roche
 const TERRE_J_M2 := 250.0
 
 const PORTEE_M := 0.045  # à cette distance, un joint reçoit trois fois moins
+const COUP_J := 165.0  # un plein coup de pioche : au-delà, la zone secouée grandit comme la racine cubique de l'énergie
 const PERTE := 0.5  # ce que la pointe écrase sur place, même bien placée
 const ELAN := 0.85  # part de l'énergie qui passe d'un joint rompu au suivant
 const ECRASE_MASSE_J := 100.0
@@ -121,6 +122,10 @@ func plus_proche(p: Vector3, parmi: Array[int]) -> Dictionary:
 	return mieux
 
 
+static func portee_m(energie_j: float) -> float:
+	return PORTEE_M * maxf(1.0, pow(energie_j / COUP_J, 1.0 / 3.0))
+
+
 ## Y a-t-il une fente sous la pointe ? Elle cède bien plus vite que la roche pleine.
 func fente_en(p: Vector3) -> bool:
 	var m := plus_proche(p, vivants(true))
@@ -158,7 +163,7 @@ func frapper(ou: Vector3, energie_j: float) -> Dictionary:
 		return {"rompus": rompus, "atteints": atteints}
 	# La pointe ouvre ce qui est sous elle. Plus elle tombe loin d'un joint, plus elle écrase pour rien.
 	var premier := plus_proche(ou, tous)
-	var w := exp(-premier.distance_m / PORTEE_M)
+	var w := exp(-premier.distance_m / portee_m(energie_j))
 	var choisi: int = premier.joint
 	var rendement := w / (w + PERTE)
 	var fente := {}  # les joints au bord de ce qui vient de s'ouvrir

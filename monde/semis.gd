@@ -10,6 +10,7 @@ const Cube := preload("res://monde/cube.gd")
 const Morceau := preload("res://monde/morceau.gd")
 const Position := preload("res://monde/position.gd")
 const Grottes := preload("res://monde/grottes.gd")
+const Blocs := preload("res://monde/blocs.gd")
 
 const NIVEAU := 11  # cellules d'environ 120 m
 const TAILLES := 4  # tailles différentes par modèle, pour partager les formes de collision
@@ -76,6 +77,8 @@ const ROCHES := {
 	PLAGE: Color(0.80, 0.67, 0.52), Archipel.CHAMPI: Color(0.48, 0.44, 0.55), Archipel.SEL: Color(0.94, 0.84, 0.84),
 	Archipel.SOURCES: Color(0.92, 0.77, 0.57), Archipel.MARAIS: Color(0.45, 0.42, 0.34), Archipel.CORAIL: Color(0.92, 0.72, 0.62),
 }
+
+const ROCHE_GROTTE := Color(0.50, 0.47, 0.44)  # le jour n'entre pas
 
 ## Ce qui ne se voit que de près : semé à part, dans des cellules qui ne vivent qu'à côté du joueur.
 const PETITS := ["foret_fougere", "prairie_buisson", "prairie_fleurs", "champi_petit", "marais_roseau", "desert_plante"]
@@ -250,6 +253,7 @@ func _lieux(c: Cellule, hasard: RandomNumberGenerator) -> void:
 			var base := _base(d) * Basis(Vector3.UP, atan2(-g.sens.x, g.sens.y))
 			c.pieces.append(["mine_entree", Transform3D(base, _point(c, d, g.sol_m + 0.02)), Color.WHITE, 0.0, _milieu_dominant(d, g.sol_m)])
 			_cristaux(c, g, hasard)
+			_roches(c, g)
 	var maille := Biomes.MAILLE_CIEL_M
 	var ici := Vector2i((centre / maille).floor())
 	for i in range(-1, 2):
@@ -321,6 +325,27 @@ func _cristaux(c: Cellule, g: Dictionary, hasard: RandomNumberGenerator) -> void
 		var d := Relief.direction(ou.x, ou.y)
 		var taille := 0.5 if i < points.size() - 14 else 1.5
 		c.pieces.append(["grotte_cristal", Transform3D(_base(d) * Basis(Vector3.UP, hasard.randf_range(0.0, TAU)) * taille, _point(c, d, p.z)), Color.WHITE, 0.0, PRAIRIE])
+
+
+## Ce qui se casse dans une grotte : les filons des parois, le bouchon, et les gros rochers de la salle.
+func _roches(c: Cellule, g: Dictionary) -> void:
+	var points: PackedVector3Array = g.points
+	var poser := func(k: int, ou: Vector2, altitude: float, face: Vector2) -> void:
+		# Le devant du bloc est vers son +Z. Le nord est vers -Z.
+		var d := Relief.direction(ou.x, ou.y)
+		c.pieces.append([Blocs.nom(k), Transform3D(_base(d) * Basis(Vector3.UP, atan2(face.x, -face.y)), _point(c, d, altitude)), ROCHE_GROTTE, 0.0, PRAIRIE])
+	for f in Grottes.filons(g):
+		var i: int = f.rang
+		var p := points[i]
+		var droite := -Grottes.cap(g, i).orthogonal()
+		var large := Grottes.LARGE_M * Grottes.bosse(g, i, 0 if f.cote > 0.0 else Grottes.TOUR / 2)
+		poser.call(Blocs.PAROI + i % Blocs.PAROIS, Vector2(p.x, p.y) + droite * f.cote * large, p.z + Grottes.MILIEU_Y * Grottes.HAUT_M, -droite * f.cote)
+	var b := points[Grottes.bouchon(g)]
+	poser.call(Blocs.BOUCHON, Vector2(b.x, b.y), b.z, -Grottes.cap(g, Grottes.bouchon(g)))
+	for i in 3:
+		var q := points[points.size() - 9 + 2 * i]
+		var cote := Grottes.cap(g, points.size() - 9 + 2 * i).orthogonal() * (1.0 if i % 2 else -1.0)
+		poser.call(Blocs.NB + i, Vector2(q.x, q.y) + cote * 0.5 * g.salle_m, q.z, -cote)
 
 
 # --- Se repérer ---

@@ -64,3 +64,8 @@ Idées de Claude dans le même esprit, pas validées :
 - Orage : la foudre frappe ce qui est haut et en métal. Le vent porte un cerf-volant ou fait tourner une éolienne, la pluie éteint un feu et remplit une cuve.
 - Roche radioactive : luit la nuit, chauffe sans feu ni air, blesse qui reste à côté.
 - Animaux : tirer une charrette, laine contre le froid, peur d'un sifflet à vapeur.
+
+## Génération du monde, à reprendre après le passage de la roche (Paul, 02/01/2027, 14:28)
+
+- Elle n'est pas parfaite, il a deux ou trois remarques à donner.
+- Peut-être un monde de départ plus petit, une planète plus petite, avec des options de création à revoir.

@@ -9,12 +9,17 @@ extends RefCounted
 const Decoupe := preload("res://sim/decoupe.gd")
 const Roche := preload("res://sim/roche.gd")
 const Modeles := preload("res://monde/modeles.gd")
+const Grottes := preload("res://monde/grottes.gd")
 
 const PIERRES := 4
 const FILONS := 3
 const NB := PIERRES + FILONS
 const GROS := 3
-const TOUS := NB + GROS
+const PAROI := NB + GROS  # un filon sorti de la paroi d'un couloir : son dos est à z = 0, son milieu à mi-hauteur
+const PAROIS := 2
+const BOUCHON := PAROI + PAROIS  # il ferme un couloir de grotte sur toute sa section, z le long du couloir
+const TOUS := BOUCHON + 1
+const BOUCHON_M := 1.0  # d'épaisseur : plus, et les déblais rempliraient le couloir
 const GROS_GERMES := 84
 const TROP_GROS_M3 := 0.028  # 70 kg : au-delà, un morceau seul se recoupe
 const RECOUPE := 1000  # rang d'un morceau recoupé : RECOUPE x (rang du bloc + 1) + numéro du morceau
@@ -52,7 +57,7 @@ static func modele(k: int) -> Dictionary:
 		var tailles := []
 		tailles.resize(TOUS)
 		var travail := WorkerThreadPool.add_group_task(func(i: int) -> void:
-			tailles[i] = _tailler(i) if i < NB else _tailler_gros(i), TOUS)
+			tailles[i] = _tailler(i) if i < NB else _tailler_gros(i) if i < PAROI else _tailler_paroi(i) if i < BOUCHON else _tailler_bouchon(), TOUS, -1, true)
 		WorkerThreadPool.wait_for_group_task_completion(travail)
 		for i in TOUS:
 			_modeles[i] = tailles[i]
@@ -155,6 +160,70 @@ static func _tailler_gros(k: int) -> Dictionary:
 	_semer(h, plans, demi, germes, germes.size() + GROS_GERMES, 0.1)
 	return _assembler({"cellules": Decoupe.decouper(demi, plans, germes), "germes": germes, "cuivre": cuivre, "centre": centre, "fissures": fissures,
 			"lame": lame, "filon": true, "graine": k, "maille_m": 0.2, "sol": func(c: Vector3, n: Vector3) -> bool: return c.y < -0.2 and n.y < -0.5})
+
+
+## Une lentille de roche et de minerai qui sort de la paroi.
+static func _tailler_paroi(k: int) -> Dictionary:
+	var h := RandomNumberGenerator.new()
+	h.seed = 700 + k
+	var demi := Vector3(1.5, 0.95, 0.42)
+	var plans: Array[Plane] = [Plane(Vector3.FORWARD, 0.06)]
+	for i in 16:
+		var n := Vector3(h.randfn(), h.randfn(), 0.25 + absf(h.randfn())).normalized()
+		plans.append(Plane(n, (n * demi).length() * h.randf_range(0.88, 1.06)))
+	var fissures: Array[Plane] = []
+	for i in 3:
+		fissures.append(Plane(Vector3(1.0, h.randf_range(-0.6, 0.6), 0.0).normalized(), 0.55 * (i - 1)))
+	var lame := Plane(Vector3(h.randf_range(-0.25, 0.25), 1.0, h.randf_range(-0.2, 0.2)).normalized(), h.randf_range(-0.15, 0.15))
+	var germes := PackedVector3Array()
+	var cuivre := {}
+	# La veine court sur toute la longueur, à fleur de paroi.
+	var x := -0.9 * demi.x
+	while x < 0.9 * demi.x:
+		var g := Vector3(x, (lame.d - lame.normal.x * x) / lame.normal.y, 0.6)
+		while g.z > 0.1 and _dedans(plans, demi, g) > -0.09:
+			g.z -= 0.02
+		if _dedans(plans, demi, g) < -0.05:
+			cuivre[germes.size()] = true
+			germes.append(g)
+			for s: float in [-0.07, 0.07]:
+				germes.append(g + lame.normal * s)
+		x += h.randf_range(0.22, 0.34)
+	_semer(h, plans, demi, germes, germes.size() + 22, 0.06)
+	return _assembler({"cellules": Decoupe.decouper(demi, plans, germes), "germes": germes, "cuivre": cuivre, "centre": Vector3.ZERO, "fissures": fissures,
+			"lame": lame, "filon": true, "graine": k, "maille_m": 0.2, "tient_j_m2": Roche.CONTACT_J_M2, "sol": func(_c: Vector3, n: Vector3) -> bool: return n.z < -0.9})
+
+
+## Un pan de montagne tombé dans le couloir. Il tient par les parois.
+static func _tailler_bouchon() -> Dictionary:
+	var h := RandomNumberGenerator.new()
+	h.seed = 900
+	var haut := Grottes.HAUT_M
+	var bas := Grottes.MILIEU_Y * haut
+	var demi := Vector3(1.05 * Grottes.LARGE_M, 1.03 * (haut - bas), 0.5 * BOUCHON_M)
+	var plans: Array[Plane] = [Plane(Vector3.DOWN, bas + 0.02)]
+	# Le tour du couloir, à peine plus grand : pas de jour entre le bouchon et la paroi.
+	for i in range(-2, 12):
+		var a := TAU * i / 18.0
+		var ici := Vector3(Grottes.LARGE_M * cos(a), (haut - bas) * sin(a), 0.0)
+		var n := Vector3(cos(a) / Grottes.LARGE_M, sin(a) / (haut - bas), 0.0).normalized()
+		plans.append(Plane(n, n.dot(ici) * 1.03))
+	# Deux faces irrégulières.
+	for cote: float in [-1.0, 1.0]:
+		for i in 4:
+			var n := Vector3(h.randf_range(-0.3, 0.3), h.randf_range(-0.3, 0.3), cote).normalized()
+			plans.append(Plane(n, 0.5 * BOUCHON_M * h.randf_range(0.85, 1.0)))
+	var fissures: Array[Plane] = []
+	for i in 4:
+		var a := PI * (i + h.randf_range(-0.2, 0.2)) / 4.0
+		fissures.append(Plane(Vector3(cos(a), sin(a), h.randf_range(-0.3, 0.3)).normalized(), h.randf_range(-0.4, 0.4)))
+	var lame := Plane(Vector3(0.4, 1.0, 0.1).normalized(), 0.1)
+	var germes := PackedVector3Array()
+	var cuivre := {}
+	_semer_ruban(h, plans, demi, lame, germes, cuivre)
+	_semer(h, plans, demi, germes, germes.size() + 46, 0.1)
+	return _assembler({"cellules": Decoupe.decouper(demi, plans, germes), "germes": germes, "cuivre": cuivre, "centre": Vector3(0.0, bas, 0.0), "fissures": fissures,
+			"lame": lame, "filon": true, "graine": 90, "maille_m": 0.2, "tient_j_m2": Roche.CONTACT_J_M2, "sol": func(_c: Vector3, n: Vector3) -> bool: return absf(n.z) < 0.5})
 
 
 ## Le minerai suit la lame, juste sous la surface, et s'interrompt par endroits. De la roche de part et d'autre : il reste mince.
@@ -264,6 +333,7 @@ static func _assembler(t: Dictionary) -> Dictionary:
 	for i in cellules.size():
 		var miennes := []
 		var aire_sol := 0.0
+		var assise := PackedVector3Array()  # la plus grande face qui tient à la montagne
 		for f: Dictionary in cellules[i]:
 			var aire := Decoupe.aire_m2(f.points)
 			if aire < 1e-5:
@@ -288,6 +358,8 @@ static func _assembler(t: Dictionary) -> Dictionary:
 				joint = couples.get(Vector2i(i, f.voisin), -1)
 			if f.voisin < 0 and t.sol.call(Decoupe.milieu(pts), f.normale):
 				aire_sol += aire
+				if assise.is_empty() or aire > Decoupe.aire_m2(assise):
+					assise = pts
 			var frais := false  # une face née d'une cassure, quand le morceau vient d'un plus gros
 			if f.voisin < 0 and t.has("dehors"):
 				for q: int in t.dehors:
@@ -299,6 +371,11 @@ static func _assembler(t: Dictionary) -> Dictionary:
 		if aire_sol > 1e-3:
 			var c: Vector3 = morceaux[i].centre
 			c.y = minf(c.y, 0.0)
+			if t.has("tient_j_m2"):
+				joints.append({"a": i, "b": Roche.SOL, "aire": aire_sol, "centre": Decoupe.milieu(assise), "normale": Decoupe.normale(assise), "points": assise,
+						"solidite_j": t.tient_j_m2 * aire_sol, "fissure": false})
+				faces.append(miennes)
+				continue
 			joints.append({"a": i, "b": Roche.SOL, "aire": aire_sol, "centre": c, "normale": Vector3.UP,
 					"points": PackedVector3Array([c + Vector3(0.05, 0, 0), c + Vector3(-0.03, 0, -0.05), c + Vector3(-0.03, 0, 0.05)]),
 					"solidite_j": Roche.TERRE_J_M2 * aire_sol, "fissure": false})

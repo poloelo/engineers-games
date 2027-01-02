@@ -6,6 +6,8 @@ const Jeu := preload("res://monde/jeu.gd")
 const Bois := preload("res://monde/bois.gd")
 const Bloc := preload("res://monde/bloc.gd")
 const Blocs := preload("res://monde/blocs.gd")
+const Outil := preload("res://sim/outil.gd")
+const Grottes := preload("res://monde/grottes.gd")
 const Arbres := preload("res://monde/arbres.gd")
 const Exemples := preload("res://sim/exemples.gd")
 const Tronc := preload("res://sim/tronc.gd")
@@ -317,4 +319,53 @@ func test_bouts_du_rondin(_arbre: SceneTree) -> bool:
 	for i in sommets.size():
 		ok = ok and (absf(normales[i].y) < 0.9 or normales[i].y * (sommets[i].y - 0.5) > 0.0)
 	print("%s Les deux bouts regardent dehors" % ("ok    " if ok else "ECART "))
+	return ok
+
+
+## Une grotte : un filon de paroi donne son cuivre, le bouchon arrête le joueur, puis s'ouvre, et rien ne tombe hors du couloir.
+func test_grotte_filons_et_bouchon(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	recolte.donner_outils()
+	recolte.choisir("pioche")
+	var g: Dictionary = jeu.planete.relief.grottes.liste[0]
+	var b := Grottes.bouchon(g)
+	var devant: Vector3 = g.points[b - 2]
+	var derriere: Vector3 = g.points[b + 2]
+	jeu.teleporter(devant.x, devant.y, devant.z + 0.95)
+	var decor: Node3D = scene.get_node("Decor")
+	for i in 600:
+		await _attendre(1)
+		jeu.teleporter(devant.x, devant.y, devant.z + 0.95)
+		if jeu._toucher(jeu.point(devant.x, devant.y, devant.z + 1.5), -3.0 * jeu.joueur.up_direction):
+			break
+		OS.delay_msec(10)
+	await _attendre(30)
+	var oeil: Vector3 = jeu.joueur.oeil().origin
+	var but := jeu.point(derriere.x, derriere.y, derriere.z + 1.3)
+	var v := jeu._toucher(oeil, (but - oeil) * 1.2)
+	var t: Array = decor.piece_touchee(v.collider, v.shape) if v and v.collider.get_meta("role", "") == "decor" else []
+	var ok := _dire("Le couloir est bouché", t and t[0].pieces[t[1]][0] == Blocs.nom(Blocs.BOUCHON), t[0].pieces[t[1]][0] if t else "")
+	# Une machine qui frappe à 3000 J : le bouchon finit par tomber en morceaux.
+	var gros := Outil.pioche()
+	var coups := 0
+	var h := RandomNumberGenerator.new()
+	h.seed = 1
+	var ouvert := false
+	while coups < 400 and not ouvert:
+		var vise := but + jeu.joueur.up_direction * h.randf_range(-0.9, 1.2) + jeu.joueur.global_basis.x * h.randf_range(-1.0, 1.0)
+		v = jeu._toucher(oeil, (vise - oeil) * 1.2)
+		if v:
+			_regarder(vise)
+			gros.vitesse_m_s = sqrt(2.0 * 3000.0 / gros.tete_kg)
+			recolte.frapper(gros, v)
+			coups += 1
+		await _attendre(3)
+		# Les déblais restent par terre : on regarde si l'on peut passer par-dessus.
+		ouvert = jeu._toucher(oeil + 0.5 * jeu.joueur.up_direction, but - oeil).is_empty()
+	await _attendre(240)
+	ok = _dire("Ouvert en coups de 3000 J", ouvert, coups) and ok
+	var libres := recolte.vivants.filter(func(r: RigidBody3D) -> bool: return not r.ancre and r is Bloc and r.rang >= Blocs.BOUCHON)
+	var perdus := libres.filter(func(r: RigidBody3D) -> bool: return jeu.reperer(r.global_transform * r.center_of_mass).z < derriere.z - 0.6)
+	ok = _dire("Morceaux tombés sous le sol, sur %d" % libres.size(), perdus.is_empty() and libres.size() > 3, perdus.size()) and ok
+	_fermer()
 	return ok

@@ -98,6 +98,13 @@ static func aire_m2(points: PackedVector3Array) -> float:
 	return 0.5 * total.length()
 
 
+static func normale(points: PackedVector3Array) -> Vector3:
+	var total := Vector3.ZERO
+	for i in range(1, points.size() - 1):
+		total += (points[i] - points[0]).cross(points[i + 1] - points[0])
+	return total.normalized()
+
+
 static func milieu(points: PackedVector3Array) -> Vector3:
 	var total := Vector3.ZERO
 	for p in points:
