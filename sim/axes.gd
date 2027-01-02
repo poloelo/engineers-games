@@ -264,6 +264,19 @@ func prendre_elan(a: int, energie_j: float) -> float:
 	return 0.0
 
 
+## Un frein de banc d'essai : met l'axe à cette vitesse. Renvoie l'énergie qu'il a prise, négative s'il a dû pousser.
+func imposer_vitesse(a: int, vitesse: float) -> float:
+	var g := _groupe[a]
+	if _inverse[g] == 0.0:
+		return 0.0
+	var avant := _omega[g]
+	_omega[g] = vitesse / _rapport[a]
+	for b in vitesse_rad_s.size():
+		if _groupe[b] == g:
+			vitesse_rad_s[b] = _omega[g] * _rapport[b]
+	return 0.5 * (avant * avant - _omega[g] * _omega[g]) / _inverse[g]
+
+
 ## Le couple qu'une retenue a vraiment exercé au dernier pas. Positive : contre le sens positif.
 ## Quand l'axe est arrêté, frottements et retenues se partagent l'effort.
 func retenue_exercee_nm(a: int, retenue_nm: float) -> float:

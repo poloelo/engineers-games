@@ -56,6 +56,7 @@ var eau_versee_kg := 0.0
 var puissance_w := 0.0
 var ouverture_m2 := 0.0  ## Aire de passage du gaz. À partir de surface_m2 : couvercle retiré.
 var temperature_ext_k := 293.15
+var pression_ext_pa := PRESSION_ATM_PA
 var pertes_w_par_k := 1.5  ## 0 coupe les pertes de chaleur.
 var evaporation_active := true
 var capacite_metal_j_k := 500.0  ## 1 kg d'acier. 0 : le métal ne stocke rien.
@@ -188,7 +189,7 @@ func avancer(duree_s: float) -> void:
 	for i in nb:
 		_chauffer(dt_s)
 		gaz_sorti_kg += _echanger_gaz(dt_s)
-		impulsion_n_s += (pression_pa() - PRESSION_ATM_PA) * surface_m2 * dt_s
+		impulsion_n_s += (pression_pa() - pression_ext_pa) * surface_m2 * dt_s
 	force_couvercle_n = impulsion_n_s / duree_s
 	debit_gaz_kg_s = gaz_sorti_kg / duree_s
 
@@ -228,13 +229,13 @@ func _renouveler_air(dt_s: float) -> float:
 	if gaz_kg <= 0.0:
 		return 0.0
 	var bulles_m3_s := (puissance_bulles_w / CHALEUR_LATENTE_100C_J_KG
-			* R_VAPEUR_J_KG_K * temperature_k / PRESSION_ATM_PA)
+			* R_VAPEUR_J_KG_K * temperature_k / pression_ext_pa)
 	var sortie_m3 := maxf(0.0, vitesse_renouvellement_m_s * ouverture_m2 - bulles_m3_s) * dt_s
 	var part := minf(FRACTION_GAZ_MAX, sortie_m3 / volume_gaz)
 	var part_air := air_kg * R_AIR_J_KG_K / (air_kg * R_AIR_J_KG_K + vapeur_kg * R_VAPEUR_J_KG_K)
 	var vapeur_sortie_kg := part * vapeur_kg
 	var air_sorti_kg := part * air_kg
-	var air_entre_kg := part * volume_gaz * part_air * PRESSION_ATM_PA / (R_AIR_J_KG_K * temperature_k)
+	var air_entre_kg := part * volume_gaz * part_air * pression_ext_pa / (R_AIR_J_KG_K * temperature_k)
 	vapeur_kg -= vapeur_sortie_kg
 	vapeur_echappee_kg += vapeur_sortie_kg
 	air_kg += air_entre_kg - air_sorti_kg
@@ -248,14 +249,14 @@ func _renouveler_air(dt_s: float) -> float:
 ## quand la pression intérieure dépasse environ deux atmosphères.
 ## Renvoie la masse de gaz sortie (négative si de l'air rentre).
 func _echanger_gaz(dt_s: float) -> float:
-	var ecart_pa := pression_pa() - PRESSION_ATM_PA
+	var ecart_pa := pression_pa() - pression_ext_pa
 	if ouverture_m2 <= 0.0 or ecart_pa == 0.0:
 		return 0.0
 	var sens := signf(ecart_pa)
 	var gaz_kg := air_kg + vapeur_kg
 	var rho_kg_m3 := gaz_kg / _volume_gaz_m3()
 	if sens < 0.0:
-		rho_kg_m3 = PRESSION_ATM_PA / (R_AIR_J_KG_K * temperature_ext_k)
+		rho_kg_m3 = pression_ext_pa / (R_AIR_J_KG_K * temperature_ext_k)
 
 	# Le gaz réagit bien plus vite qu'un sous-pas. On mesure donc de combien la pression
 	# change par kg échangé (eau qui s'évapore comprise), puis on résout exactement
@@ -267,7 +268,7 @@ func _echanger_gaz(dt_s: float) -> float:
 	var t_0 := temperature_k
 	var essai_kg := 0.01 * gaz_kg
 	_deplacer_gaz(sens * essai_kg)
-	var pa_par_kg := sens * (ecart_pa - (pression_pa() - PRESSION_ATM_PA)) / essai_kg
+	var pa_par_kg := sens * (ecart_pa - (pression_pa() - pression_ext_pa)) / essai_kg
 	eau_kg = eau_0
 	vapeur_kg = vapeur_0
 	air_kg = air_0

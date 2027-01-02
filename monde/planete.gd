@@ -197,6 +197,19 @@ func gravite_en(point: Vector3) -> Vector3:
 	return vers.normalized() * f.g_m_s2 * f.rayon_m * f.rayon_m / maxf(vers.length_squared(), 1.0)
 
 
+## L'air à cet endroit : celui de la planète, plus haut ou plus bas, réchauffé ou refroidi par le milieu.
+func air_en(point: Vector3) -> Astres.Air:
+	var f := astres[ici]
+	var air: Astres.Air = Astres.air_de(f.nom).monte_de(maxf(0.0, altitude_m(point)), f.g_m_s2)
+	if ici == 0:
+		var p := locale_de(point)
+		var r := p.rayon_m()
+		var parts := sol.milieux_en(p.x_m / r, p.y_m / r, p.z_m / r, sol.altitude_m(p.x_m / r, p.y_m / r, p.z_m / r))
+		for milieu: int in Astres.ECARTS_K:
+			air.temperature_k += parts[milieu] * Astres.ECARTS_K[milieu]
+	return air
+
+
 ## Le haut selon la planète du départ, même quand on est ailleurs.
 func haut_depart_en(point: Vector3) -> Vector3:
 	return (point - point_de(Position.new())).normalized()

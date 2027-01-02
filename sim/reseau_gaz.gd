@@ -17,6 +17,7 @@ const CHEMINS_MAX := 100
 var chambres: Array[Chambre] = [null]  # par nœud, null pour l'air libre et les raccords
 
 # Par passage
+var pression_ext_pa := Chambre.PRESSION_ATM_PA
 var aire_m2 := PackedFloat64Array()
 var debit_kg := PackedFloat64Array()  ## Masse passée depuis vider_debits(), du premier nœud vers le second.
 var surpression_pa := PackedFloat64Array()  ## Derrière le dernier souffle.
@@ -129,7 +130,7 @@ func couler(dt_s: float) -> void:
 		var de: Chambre = chambres[lot.de]
 		var vers: Chambre = chambres[lot.vers]
 		var eau_kg := de.eau_kg + de.vapeur_kg
-		var pression := de.pression_pa() - (vers.pression_pa() if vers else Chambre.PRESSION_ATM_PA)
+		var pression := de.pression_pa() - (vers.pression_pa() if vers else pression_ext_pa)
 		var sorti := de.echanger(vers, aire, dt_s)
 		if not vers:
 			energie_sortie_j += sorti[1]

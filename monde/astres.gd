@@ -8,10 +8,23 @@ extends RefCounted
 const Relief := preload("res://monde/relief.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Reglages := preload("res://monde/reglages.gd")
+const Air := preload("res://sim/air.gd")
 
 enum Mer { EAU, LAVE, ACIDE, GLACE }
 
 const G_M_S2 := 9.81
+
+## L'air au niveau zéro : pression, température, part d'oxygène. Le feu de la planète rouge mange l'oxygène, l'air toxique
+## n'en a presque pas assez pour une flamme, et la petite planète de glace retient peu d'air.
+const AIRS := {
+	"depart": [Air.PRESSION_PA, Air.TEMPERATURE_K, Air.OXYGENE],
+	"feu": [7.0e4, 340.0, 0.17],
+	"toxique": [1.15e5, 303.0, 0.135],
+	"glace": [4.0e4, 230.0, 0.21],
+}
+
+## Sur la planète du départ, ce que le milieu ajoute à la température.
+const ECARTS_K := {Archipel.FEU: 25.0, Archipel.ROUGE: 12.0, Archipel.SEL: 8.0, Archipel.SOURCES: 8.0, Archipel.GLACE: -30.0}
 
 
 class Fiche:
@@ -43,6 +56,11 @@ class Fiche:
 	var teinte := Color(1.0, 1.0, 1.0)
 	var sable := Color(0.95, 0.87, 0.67)
 	var neige_m := 740.0  ## Au-dessus, la neige.
+
+
+static func air_de(nom: String) -> Air:
+	var a: Array = AIRS[nom]
+	return Air.new(a[0], a[1], a[2])
 
 
 ## reglages : ceux de la partie. La première fiche est la planète du départ.

@@ -472,6 +472,19 @@ const CONSTATS := {
 	"courroie_glisse": "l'effort est trop grand, elle glisse.",
 }
 
+## Le banc d'essai. Les chiffres viennent des mesures.
+const BANC := "Le banc retient l'axe de la machine et mesure ce qu'elle donne à chaque vitesse."
+const CIELS := {"plaine": "Plaine", "sommet": "Sommet", "feu": "Planète de feu", "toxique": "Planète toxique", "glace": "Planète de glace"}
+const BANC_PUISSANCE := "Puissance (W)"
+const BANC_VITESSE := "Vitesse (tours/min)"
+const BANC_MESURE := "Mesure en cours."
+const BANC_BILAN := "Au mieux %s à %s, sous %s.\nElle brûle alors %s de bois par heure, et %s de la chaleur devient du mouvement.\nSi rien ne la retient, elle monte à %s."
+const BANC_DEFAUTS := {
+	"sans_moteur": "Rien à mesurer : le banc essaie les machines à feu, et il faut un foyer sous une chaudière.",
+	"sans_axe": "Rien à mesurer : aucun axe ne peut tourner.",
+	"sans_force": "Ici, elle ne donne rien : elle demande plus de chaleur que son feu n'en fournit, ou ne pousse pas.",
+}
+
 const VIDE := "Feuille vide. Prends une pièce à gauche, ou ouvre « Modèles »."
 const ELAN := "Tout est prêt : lance la grande roue à la main, dans le sens de la flèche."
 const EN_PAUSE := "En pause. On peut construire, Espace pour reprendre."

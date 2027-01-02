@@ -115,3 +115,29 @@ func test_le_foyer_suit_sa_chaudiere(arbre: SceneTree) -> bool:
 	var ok := _verifier("le foyer recule avec elle", p.pieces[id].rang == -4 and p.pieces[foyer].rang == -4)
 	ok = _verifier("et la chauffe toujours", _bleu.mecanisme.foyers[foyer].chaudiere == id) and ok
 	return _fermer() and ok
+
+
+## Une fenêtre plus petite que la bande des pièces : la vue garde une taille, et rien ne se bloque.
+func test_petite_fenetre(arbre: SceneTree) -> bool:
+	await _ouvrir(arbre)
+	_vue.size = Vector2i(64, 64)
+	_image()
+	var ok := _verifier("la vue garde une taille", _bleu.regard.cadre.size.x > 0.0 and _bleu.regard.cadre.size.y > 0.0)
+	return _fermer() and ok
+
+
+func test_banc_d_essai(arbre: SceneTree) -> bool:
+	await _ouvrir(arbre)
+	var essai := preload("res://monde/essai.gd").new()
+	essai.lancer(_bleu.modele("moteur"))
+	OS.delay_msec(300)
+	essai.arreter()  # en pleine mesure : il rend la main
+	var ok := _verifier("arrêté en route, rien n'est montré", essai.cartes().is_empty())
+	essai.lancer(_bleu.modele("roue_a_eau"))
+	for i in 100:
+		OS.delay_msec(20)
+		if essai.avancement()[0] == "":
+			break
+	essai.arreter()
+	ok = _verifier("sans feu, il le dit", essai.cartes().has("plaine") and essai.cartes().plaine.defaut == "sans_moteur") and ok
+	return _fermer() and ok

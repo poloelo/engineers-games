@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ## Voir la méthode et les simplifications dans taches/06-monde-bleu.md.
 
+const Air := preload("res://sim/air.gd")
 const Plan := preload("res://sim/plan.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Axes := preload("res://sim/axes.gd")
@@ -44,6 +45,7 @@ const EPAISSEUR_POULIE_M := 0.008
 
 var plan: Plan
 var gravite_m_s2 := 9.81
+var air := Air.new()  ## Se change avec respirer().
 var axes := Axes.new()
 var gaz := Reseau.new()
 
@@ -112,6 +114,7 @@ func _init(p_plan: Plan, ancien: RefCounted = null) -> void:
 	plan = p_plan
 	if ancien:
 		gravite_m_s2 = ancien.gravite_m_s2
+		air = ancien.air
 	_monter_leviers()
 	_monter_axes(ancien)
 	_monter_chambres(ancien)
@@ -126,8 +129,22 @@ func _init(p_plan: Plan, ancien: RefCounted = null) -> void:
 		p.course_faite_m = _course_faite(p, _angle(p)) if p.axe >= 0 else p.course_faite_m
 		p.contenu_kg = minf(p.contenu_kg, p.aire_m2 * p.course_faite_m * Chambre.RHO_EAU_KG_M3)
 	_actionner(true)
+	respirer(air)
 	depart_j = energie_j()
 	depart_eau_kg = eau_kg()
+
+
+## Change l'air autour de la machine. Ce qui est dedans ne bouge pas : les passages s'en chargent.
+## montee_ici : elle vient d'être assemblée, ce qui n'est pas chaud est plein de l'air d'ici.
+func respirer(nouveau: Air, montee_ici := false) -> void:
+	air = nouveau
+	gaz.pression_ext_pa = air.pression_pa
+	if montee_ici:
+		for c: Dictionary in chaudieres.values() + cylindres.values():
+			c.chambre.remplir_d_air(air.pression_pa)
+	for c: Dictionary in chaudieres.values() + cylindres.values():
+		c.chambre.pression_ext_pa = air.pression_pa
+		c.chambre.temperature_ext_k = air.temperature_k
 
 
 # --- Construction ---
@@ -690,16 +707,16 @@ func avancer(duree_s: float) -> void:
 		for id: String in chaudieres:
 			var c: Dictionary = chaudieres[id]
 			if c.paroi == null:
-				c.eclatee = c.eclatee or c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA > tenue_chaudiere_pa(id)
+				c.eclatee = c.eclatee or c.chambre.pression_pa() - air.pression_pa > tenue_chaudiere_pa(id)
 		for id: String in cylindres:
 			var c: Dictionary = cylindres[id]
-			c.eclate = c.eclate or c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA > tenue_cylindre_pa(id)
+			c.eclate = c.eclate or c.chambre.pression_pa() - air.pression_pa > tenue_cylindre_pa(id)
 
 
 ## La paroi cède lentement devant un sous-pas : elle avance une fois par appel.
 func _gonfler(c: Dictionary, duree_s: float) -> void:
 	var chambre: Chambre = c.chambre
-	var surpression := chambre.pression_pa() - Chambre.PRESSION_ATM_PA
+	var surpression := chambre.pression_pa() - air.pression_pa
 	if c.paroi.avancer(surpression, chambre.temperature_metal_k, duree_s):
 		var avant_j := chambre.energie_interne_j()
 		chambre.changer_volume(c.paroi.volume_m3)
@@ -712,7 +729,7 @@ func _chauffer(dt_s: float) -> void:
 		c.chambre.puissance_w = 0.0
 	for f: Dictionary in foyers.values():
 		var chambre: Chambre = chaudieres[f.chaudiere].chambre if f.chaudiere else null
-		f.puissance_w = f.feu * f.tirage * Feu.puissance_w(chambre.temperature_paroi_k() if chambre else Feu.T_FROID_K)
+		f.puissance_w = f.feu * f.tirage * air.force_du_feu() * Feu.puissance_w(chambre.temperature_paroi_k() if chambre else Feu.T_FROID_K)
 		if not f.alimente:
 			f.puissance_w = minf(f.puissance_w, f.charbon_kg * CHARBON_J_KG / dt_s)
 			f.charbon_kg = maxf(0.0, f.charbon_kg - f.puissance_w * dt_s / CHARBON_J_KG)
@@ -737,11 +754,11 @@ func _ouvrir_passages() -> void:
 		gaz.aire_m2[t.echappement] = Machine.LUMIERE_PROFONDEUR_M * clampf(-ecart - Machine.RECOUVREMENT_M, 0.0, 0.024)
 	for s: Dictionary in soupapes.values():
 		var chambre := gaz.chambres[s.noeud]
-		var trop: float = (chambre.pression_pa() - Chambre.PRESSION_ATM_PA - s.pression_pa) if chambre else 0.0
+		var trop: float = (chambre.pression_pa() - air.pression_pa - s.pression_pa) if chambre else 0.0
 		gaz.aire_m2[s.passage] = SOUPAPE_M2 * clampf(trop / SOUPAPE_LEVEE_PA, 0.0, 1.0)
 	for t: Dictionary in tuyaux.values():
 		for j: Dictionary in t.joints:
-			var surpression: float = chaudieres[j.chaudiere].chambre.pression_pa() - Chambre.PRESSION_ATM_PA
+			var surpression: float = chaudieres[j.chaudiere].chambre.pression_pa() - air.pression_pa
 			gaz.aire_m2[j.passage] = Machine.JOINT_SOUPLESSE_M2_PA * maxf(0.0, surpression - Machine.JOINT_TIENT_PA)
 	for c: Dictionary in cylindres.values():
 		# Le jeu du piston, plus tout le tour quand il sort du cylindre.
@@ -783,7 +800,7 @@ func _tourner(dt_s: float) -> void:
 		var pression := chambre.pression_pa() * pow(dilate, chambre.indice_detente())
 		var bras: float = c.aire_m2 * _levier_m(c, milieu)
 		c.couple_nm = pression * bras
-		c.couple_air_nm = -Chambre.PRESSION_ATM_PA * bras
+		c.couple_air_nm = -air.pression_pa * bras
 		var total: float = c.couple_nm + c.couple_air_nm
 		couples[c.axe] += total
 		frottements[c.axe] += (Machine.FROTTEMENT_SEGMENTS_N_M * c.diametre_m * absf(bras / c.aire_m2)
@@ -869,7 +886,7 @@ func _pousser_recepteurs(couples: PackedFloat64Array, dt_s: float) -> void:
 		var masse: float = gaz.debit_kg[r.passage] - r.deja_kg
 		r.deja_kg = gaz.debit_kg[r.passage]
 		var debit := masse / dt_s
-		r.couple_vapeur_nm = -r.rayon_m * Recepteurs.force_jet_n(debit, Recepteurs.jet_vapeur_m_s(gaz.surpression_pa[r.passage], debit), pale)
+		r.couple_vapeur_nm = -r.rayon_m * Recepteurs.force_jet_n(debit, Recepteurs.jet_vapeur_m_s(gaz.surpression_pa[r.passage], debit, air.pression_pa), pale)
 		var jet := Recepteurs.jet_eau_m_s(r.chute_m, gravite_m_s2)
 		r.eau_kg_s = Chambre.RHO_EAU_KG_M3 * Recepteurs.BUSE_EAU_M2 * jet
 		r.couple_eau_nm = -r.rayon_m * Recepteurs.force_jet_n(r.eau_kg_s, jet, pale)
@@ -1021,7 +1038,7 @@ func _pression_refoulement_pa(p: Dictionary) -> float:
 	if p.source and puits.has(p.source[0]):
 		pression = Chambre.RHO_EAU_KG_M3 * gravite_m_s2 * hauteur_puits_m(p.source[0])
 	if p.cible and chaudieres.has(p.cible[0]):
-		pression += maxf(0.0, chaudieres[p.cible[0]].chambre.pression_pa() - Chambre.PRESSION_ATM_PA)
+		pression += maxf(0.0, chaudieres[p.cible[0]].chambre.pression_pa() - air.pression_pa)
 	return pression
 
 

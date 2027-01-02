@@ -168,7 +168,7 @@ func niveau() -> float:
 func surpression_pa() -> float:
 	var p := 0.0
 	for c: Dictionary in mecanisme.chaudieres.values():
-		p = maxf(p, c.chambre.pression_pa() - Chambre.PRESSION_ATM_PA)
+		p = maxf(p, c.chambre.pression_pa() - mecanisme.air.pression_pa)
 	return p
 
 
@@ -229,7 +229,7 @@ func _alimenter(duree_s: float) -> void:
 		var kg := minf(minf(ALIMENTATION_KG_S * duree_s, eau_kg), (NIVEAU_VOULU - _niveau_de(id)) * c.volume_m3 * 1000.0)
 		if kg > 0.0 and not mecanisme.chaudieres[id].eclatee:
 			# L'eau pousse contre la pression : l'axe paie ce travail, ou la main s'il est arrêté.
-			var travail_j := maxf(0.0, c.pression_pa() - Chambre.PRESSION_ATM_PA) * kg / 1000.0
+			var travail_j := maxf(0.0, c.pression_pa() - mecanisme.air.pression_pa) * kg / 1000.0
 			var a_la_main_j := travail_j
 			if sortie:
 				a_la_main_j = mecanisme.axes.prendre_elan(mecanisme.axe_de[sortie], travail_j)

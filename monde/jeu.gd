@@ -61,6 +61,7 @@ const PAS_VITE := 4  # touche T
 const PAS_DERIVE := 16  # touche T, en panne au large
 const CALCUL_MAX_S := 0.008
 const SAUVEGARDE_S := 60.0
+const AIR_S := 5.0  # le bateau change d'air, lentement
 
 @export var planete: Planete
 @export var joueur: Joueur
@@ -82,6 +83,7 @@ var bateau: Bateau
 var a_bord := false
 var lumiere_allumee := false
 var duree_s := 0.0
+var _depuis_air_s := INF
 var pose_en_cours := false  ## Le joueur choisit où poser sa machine.
 var pose_ici := Vector4.ZERO  ## est, nord, altitude, cap
 var pose_a_bord := false
@@ -807,6 +809,7 @@ func _creer_machine(plan: Plan, e: Dictionary, est: float, nord: float, alt: flo
 	var m := Machine.new(plan, e)
 	machines.append(m)
 	_ancrer(m, est, nord, alt, cap)
+	m.respirer(planete.air_en(m.global_position))
 
 
 ## Tout revient, au kilo près : au dépôt s'il est près, sinon par terre.
@@ -1037,6 +1040,10 @@ func _avancer(duree: float, gaffe: float) -> void:
 	if mine.global_position.distance_to(joueur.global_position) < DISTANCE_ACTIVE_M:
 		mine.galerie.avancer(duree, travail_pompe_j)
 	if bateau and (a_bord or bateau.global_position.distance_to(joueur.global_position) < DISTANCE_ACTIVE_M):
+		_depuis_air_s += duree
+		if bateau.machine and _depuis_air_s > AIR_S:
+			_depuis_air_s = 0.0
+			bateau.machine.respirer(planete.air_en(bateau.global_position))
 		if a_bord:
 			_naviguer(duree, gaffe)
 		else:

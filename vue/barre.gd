@@ -7,6 +7,7 @@ const Dessin := preload("res://vue/dessin.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Textes := preload("res://vue/textes_bleu.gd")
 const Demonstration := preload("res://vue/demonstration.gd")
+const Banc := preload("res://vue/panneau_banc.gd")
 
 const HAUTEUR_REF_PX := 800.0
 const ECHELLE_MAX := 1.5  # plus grand, la barre déborderait de sa place
@@ -24,6 +25,7 @@ var _liste := VBoxContainer.new()
 var _defile := ScrollContainer.new()  # la liste est plus longue qu'un petit écran
 var _image := Control.new()
 var _demonstration := Demonstration.new()
+var _banc := Banc.new()
 var _theme := Theme.new()
 var _echelle := 0.0
 
@@ -38,11 +40,11 @@ func _ready() -> void:
 		["annuler", "Annuler", bleu.annuler], ["refaire", "Refaire", bleu.refaire],
 		["pause", "Pause", bleu.pause], ["ralenti", "Ralenti", bleu.au_ralenti], ["zero", "Remettre à zéro", bleu.remettre_a_zero],
 		["volume", "En 3D", bleu.changer_de_vue], ["copier", "Copier", bleu.copier], ["effacer", "Tout effacer", bleu.effacer],
-		["modeles", "Modèles", _ouvrir_modeles], ["sortir", "Sortir", bleu.basculer],
+		["modeles", "Modèles", _ouvrir_modeles], ["banc", "Banc d'essai", _ouvrir_banc], ["sortir", "Sortir", bleu.basculer],
 	]:
 		boutons[b[0]] = _bouton(Button.new(), b[1], b[2])
 		ligne.add_child(boutons[b[0]])
-	for nom: String in ["pause", "ralenti", "volume", "modeles"]:
+	for nom: String in ["pause", "ralenti", "volume", "modeles", "banc"]:
 		boutons[nom].toggle_mode = true
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.clip_text = true
@@ -58,6 +60,10 @@ func _ready() -> void:
 	_batir_modeles()
 	add_child(_modeles)
 	_modeles.hide()
+	_banc.bleu = bleu
+	_banc.add_theme_stylebox_override("panel", _modeles.get_theme_stylebox("panel"))
+	add_child(_banc)
+	_banc.hide()
 
 
 func _bouton(b: Button, texte: String, quoi: Callable) -> Button:
@@ -135,6 +141,21 @@ func _batir_modeles() -> void:
 
 func _ouvrir_modeles() -> void:
 	_modeles.visible = boutons.modeles.button_pressed
+	if _modeles.visible:
+		_fermer_banc()
+
+
+func _ouvrir_banc() -> void:
+	if not boutons.banc.button_pressed:
+		_fermer_banc()
+		return
+	_fermer_modeles()
+	_banc.show()
+
+
+func _fermer_banc() -> void:
+	_banc.fermer()
+	boutons.banc.button_pressed = false
 
 
 func _choisir(quoi: Callable, nom: String) -> void:
@@ -148,9 +169,11 @@ func _fermer_modeles() -> void:
 	_demonstration.montrer("")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not bleu.visible:
 		_fermer_modeles()
+		if _banc.visible:
+			_fermer_banc()
 		return
 	_mettre_a_l_echelle()
 	var gauche := bleu.largeur_bande_px()
@@ -172,8 +195,13 @@ func _process(_delta: float) -> void:
 	var libre := bleu.geste == MondeBleu.Geste.RIEN
 	_fond.propagate_call("set", ["mouse_filter", Control.MOUSE_FILTER_PASS if libre else Control.MOUSE_FILTER_IGNORE])
 	_fond.mouse_filter = Control.MOUSE_FILTER_STOP if libre else Control.MOUSE_FILTER_IGNORE
-	if libre and (_fond.get_rect().has_point(souris) or (_modeles.visible and _modeles.get_rect().has_point(souris))):
+	_banc.propagate_call("set", ["mouse_filter", Control.MOUSE_FILTER_PASS if libre else Control.MOUSE_FILTER_IGNORE])
+	_banc.mouse_filter = _fond.mouse_filter
+	if libre and [_fond, _modeles, _banc].any(func(c: Control) -> bool: return c.visible and c.get_rect().has_point(souris)):
 		bleu.souris_px = souris
+	if _banc.visible:
+		_banc.suivre(delta, _echelle)
+		_banc.position = Vector2(size.x - _banc.size.x - 12.0, MondeBleu.BARRE_PX + 8.0)
 	if _modeles.visible:
 		_modeles.position = Vector2(gauche + 12.0, MondeBleu.BARRE_PX + 8.0)
 		var haut := _liste.get_combined_minimum_size()

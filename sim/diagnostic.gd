@@ -196,7 +196,7 @@ static func _arrive_de_la_vapeur(plan: Plan, m: Mecanisme, tiroir: String) -> bo
 		ici = bout[0]
 		vus[ici] = true
 		if m.chaudieres.has(ici):
-			return m.chaudieres[ici].chambre.pression_pa() - Chambre.PRESSION_ATM_PA > PRESSION_UTILE_PA
+			return m.chaudieres[ici].chambre.pression_pa() - m.air.pression_pa > PRESSION_UTILE_PA
 		if not m.robinets.has(ici) or m.leviers[ici].tenue < 0.02:
 			return false
 		port = "sortie" if bout[1] == "entree" else "entree"

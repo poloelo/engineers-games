@@ -28,7 +28,7 @@ static func debit_orifice_kg_s(aire_m2: float, amont_pa: float, rho_kg_m3: float
 ## Renvoie [masse sortie d'ici en kg, énergie sortie d'ici en J], négatives si ça rentre.
 func echanger(autre: RefCounted, aire_m2: float, duree_s: float) -> PackedFloat64Array:
 	var p := pression_pa()
-	var p_autre: float = autre.pression_pa() if autre else PRESSION_ATM_PA
+	var p_autre: float = autre.pression_pa() if autre else pression_ext_pa
 	if aire_m2 <= 0.0 or p == p_autre:
 		return PackedFloat64Array([0.0, 0.0])
 	if p < p_autre:
@@ -52,6 +52,12 @@ func detendre(nouveau_m3: float, travail_j: float) -> void:
 	var energie_j := energie_interne_j() - travail_j
 	volume_m3 = nouveau_m3
 	_equilibrer(energie_j)
+
+
+## Ouverte puis refermée : de l'air complète la vapeur jusqu'à cette pression.
+func remplir_d_air(pression: float) -> void:
+	var vapeur_pa := vapeur_kg * R_VAPEUR_J_KG_K * temperature_k / _volume_gaz_m3()
+	air_kg = maxf(0.0, pression - vapeur_pa) * _volume_gaz_m3() / (R_AIR_J_KG_K * temperature_k)
 
 
 ## De l'eau entre avec cette énergie, poussée par une pompe.
@@ -80,9 +86,9 @@ func energie_totale_j() -> float:
 
 
 func _aspirer(aire_m2: float, p: float, duree_s: float) -> PackedFloat64Array:
-	var rho := PRESSION_ATM_PA / (R_AIR_J_KG_K * temperature_ext_k)
-	var debit := debit_orifice_kg_s(aire_m2, PRESSION_ATM_PA, rho, p)
-	var masse_kg := _vers_equilibre_kg(debit, (PRESSION_ATM_PA - p) / raideur_pa_kg(), duree_s)
+	var rho := pression_ext_pa / (R_AIR_J_KG_K * temperature_ext_k)
+	var debit := debit_orifice_kg_s(aire_m2, pression_ext_pa, rho, p)
+	var masse_kg := _vers_equilibre_kg(debit, (pression_ext_pa - p) / raideur_pa_kg(), duree_s)
 	var energie_j := masse_kg * _enthalpie_air_j_kg(temperature_ext_k)
 	_recevoir(PackedFloat64Array([0.0, masse_kg, 0.0, energie_j]))
 	return PackedFloat64Array([-masse_kg, -energie_j])

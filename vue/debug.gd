@@ -81,14 +81,14 @@ func _lire_machine() -> String:
 		lignes.append("vitesse\t%.0f tr/min%s" % [m.axes.vitesse_rad_s[axe] * 60.0 / TAU, " bloqué" if m.axes.est_bloque(axe) else ""])
 	if m.chaudieres.has(id):
 		var c: Dictionary = m.chaudieres[id]
-		lignes.append("pression\t%.2f sur %.1f bar" % [(c.chambre.pression_pa() - Recipient.PRESSION_ATM_PA) / 1e5, m.tenue_chaudiere_pa(id) / 1e5])
+		lignes.append("pression\t%.2f sur %.1f bar" % [(c.chambre.pression_pa() - m.air.pression_pa) / 1e5, m.tenue_chaudiere_pa(id) / 1e5])
 		lignes.append("eau\t%.2f kg à %.0f °C" % [c.chambre.eau_kg, c.chambre.temperature_k - 273.15])
 		if c.get("paroi"):
 			lignes.append("au plus mince\t%.2f mm" % (c.paroi.epaisseur_en(c.paroi.faible) * 1000.0))
 			lignes.append("fente\t%.0f mm, %.1f cm²" % [c.paroi.longueur_fente_m() * 1000.0, c.paroi.trou_m2 * 1e4])
 	if m.cylindres.has(id):
 		var c: Dictionary = m.cylindres[id]
-		lignes.append("pression\t%.2f sur %.1f bar" % [(c.chambre.pression_pa() - Recipient.PRESSION_ATM_PA) / 1e5, m.tenue_cylindre_pa(id) / 1e5])
+		lignes.append("pression\t%.2f sur %.1f bar" % [(c.chambre.pression_pa() - m.air.pression_pa) / 1e5, m.tenue_cylindre_pa(id) / 1e5])
 	if m.foyers.has(id):
 		lignes.append("puissance\t%.0f W" % m.foyers[id].puissance_w)
 	if m.puits.has(id):

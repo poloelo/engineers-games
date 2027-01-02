@@ -35,13 +35,13 @@ const SON_VAPEUR_M_S := 473.0  # racine(1,3 x 461,5 x 373)
 ## Vitesse d'un jet de vapeur à la sortie de la buse.
 ## Au mieux celle d'une détente sans perte. Si un robinet l'étrangle avant, le débit la limite.
 ## Simplification : la vapeur part à la température où l'eau bout sous cette pression.
-static func jet_vapeur_m_s(surpression_pa: float, debit_kg_s: float) -> float:
+static func jet_vapeur_m_s(surpression_pa: float, debit_kg_s: float, air_pa := Chambre.PRESSION_ATM_PA) -> float:
 	if surpression_pa <= 0.0 or debit_kg_s <= 0.0:
 		return 0.0
-	var p := Chambre.PRESSION_ATM_PA + surpression_pa
+	var p := air_pa + surpression_pa
 	var k := (Chambre.GAMMA - 1.0) / Chambre.GAMMA
 	var t := Chambre.temperature_ebullition_k(p)
-	var libre := sqrt(2.0 / k * Chambre.R_VAPEUR_J_KG_K * t * (1.0 - pow(Chambre.PRESSION_ATM_PA / p, k)))
+	var libre := sqrt(2.0 / k * Chambre.R_VAPEUR_J_KG_K * t * (1.0 - pow(air_pa / p, k)))
 	return minf(libre, debit_kg_s / (RHO_VAPEUR_AIR_LIBRE * Chambre.COEF_DEBIT * BUSE_VAPEUR_M2))
 
 

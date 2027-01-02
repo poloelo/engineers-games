@@ -109,6 +109,13 @@ func _touche(code: Key, bas: bool) -> void:
 	Input.flush_buffered_events()
 
 
+## Au sol, à quelques centaines de mètres près, c'est l'air écrit sur la fiche de la planète.
+func _verifier_air(nom: String, air: Planete.Astres.Air) -> bool:
+	var ecrit := Planete.Astres.air_de(nom)
+	print("  %s : %.0f hPa, %.0f K, un feu à %.0f %%" % [nom, air.pression_pa / 100.0, air.temperature_k, 100.0 * air.force_du_feu()])
+	return air.oxygene == ecrit.oxygene and air.pression_pa <= ecrit.pression_pa and air.pression_pa > 0.75 * ecrit.pression_pa
+
+
 ## On vole vers chaque planète en la visant, on s'y pose, on tient debout dessus, et on revient.
 func test_voyage_vers_les_autres_planetes(arbre: SceneTree) -> bool:
 	var atelier := await _ouvrir(arbre)
@@ -149,6 +156,8 @@ func test_voyage_vers_les_autres_planetes(arbre: SceneTree) -> bool:
 		joueur.global_position += joueur.up_direction * 10.0
 		joueur.en_vol = false
 		joueur.velocity = Vector3.ZERO
+		var air := planete.air_en(joueur.global_position)
+		ok = _verifier_air(f.nom, air) and ok
 		while joueur.velocity.length() < 0.5:
 			await arbre.physics_frame
 		var vitesse_m_s := joueur.velocity

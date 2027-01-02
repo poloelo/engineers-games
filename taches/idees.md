@@ -26,5 +26,6 @@ Hors de la tâche en cours. À trier avec Paul.
 - Cage : faces de marteaux à changer (étroite, plate, pour resserrer un col), frappe enregistrée et rejouée par une came.
 - Monde bleu : accélérer le temps en attendant la pression.
 - Monde bleu en volume : renvoi d'angle, pour des axes dans les autres directions. Pièces qui se cognent au lieu de se traverser.
-- Idée de Paul : un banc d'essai dans le monde bleu. On y mesure le moteur avec précision ; dehors le jeu lit ces mesures, et l'environnement les corrige (air, froid, altitude).
+- Dehors, lire la carte du banc d'essai (`sim/carte_moteur.gd`) au lieu de calculer la machine pas à pas. L'eau, le bois, la chaudière et l'élan resteraient calculés, pour que l'énergie reste juste.
+- Banc d'essai pour les roues à eau et les moteurs à pile.
 - La boîte : des prises au bord du plan (axe, fil, tuyau), et des câbles ou des courroies entre deux machines posées.

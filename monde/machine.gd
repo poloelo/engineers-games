@@ -23,6 +23,7 @@ var cout_kg := {}
 var _pousse_s := 0.0
 var _sens := -1.0
 var _deja_poussee := false
+var _a_respire := false
 
 
 func _init(plan: Plan, etat := {}) -> void:
@@ -97,6 +98,12 @@ func utiliser() -> void:
 		_pousse_s = POUSSEE_S
 
 
+## L'air de l'endroit où elle est : il change le feu, la poussée des pistons et le refroidissement.
+func respirer(air: MachinePosee.Mecanisme.Air) -> void:
+	posee.mecanisme.respirer(air, not _a_respire)
+	_a_respire = true
+
+
 func avancer(duree_s: float, couple := Callable()) -> float:
 	if _dort():
 		return 0.0
@@ -116,9 +123,10 @@ func _dort() -> bool:
 			return false
 	for c: Dictionary in m.chaudieres.values() + m.cylindres.values():
 		var ch: MachinePosee.Chambre = c.chambre
-		if absf(ch.pression_pa() - MachinePosee.Chambre.PRESSION_ATM_PA) > REPOS_PA:
+		if absf(ch.pression_pa() - m.air.pression_pa) > REPOS_PA:
 			return false
-		if maxf(ch.temperature_k, ch.temperature_metal_k) > ch.temperature_ext_k + REPOS_K:
+		# Dans le froid, l'eau tiède se refroidit encore, mais il ne se passe plus rien.
+		if maxf(ch.temperature_k, ch.temperature_metal_k) > maxf(ch.temperature_ext_k, MachinePosee.EAU_K) + REPOS_K:
 			return false
 	return true
 
