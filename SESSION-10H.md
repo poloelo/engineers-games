@@ -44,6 +44,11 @@ Fini quand : on part de la pioche, on a envie d'une machine, on la règle dans l
 Aujourd'hui : la pierre et le cuivre deviennent une machine sans passer par rien. La première forge est à part du jeu et Paul ne l'a pas aimée.
 
 - La première forge disparaît. La cage à marteaux reste, à l'essai.
+- **Décidé par Paul (02/01/2027, 14:06)** : les pièces du monde bleu se fabriquent une par une, avec les matières trouvées dans la nature. Elles ne sont plus à l'infini : le joueur s'y perd.
+- **Un carnet de recettes.** Une matière permet un thème à la fois. Une recette, c'est une forme à obtenir dans la cage à marteaux et une façon de frapper : une tige très fine pour le pendule, un cercle très solide, un piston dur.
+- **La fabrication change l'usage.** Épaisseur, fentes et durcissement restent dans la pièce.
+- **L'automatisation.** La cage retient les coups d'une recette réussie. Une machine appuie sur les marteaux à la place du joueur et refait la pièce.
+- Choix de Claude : bois pour le mouvement, pierre pour le poids, cuivre pour la vapeur, fer pour la force et la précision, aimants pour l'électricité. Dans le bleu on ne voit que les pièces fabriquées, avec leur nombre, et on ne les perd jamais en essayant. Tuyaux et courroies restent libres. Les pièces à l'infini restent une option du menu, pour tester.
 - Un four fond le minerai, avec du bois puis du charbon. Le fer demande un feu plus chaud, donc un soufflet, donc une machine.
 - Chaque métal change les machines : le cuivre tient mal la pression, le fer permet de grosses chaudières et des dents de foreuse qui durent.
 
@@ -99,11 +104,7 @@ Choix de Claude, à corriger par Paul.
 
 - **But du jeu** : la lumière au large, puis la deuxième île. Ensuite, jeu libre et défis.
 - **Le sol ne se creuse pas.** On creuse les rochers et la mine, qui sont faits pour.
-- **Monde bleu** : tout y est gratuit, pour essayer. Dehors, tout se paie en matière.
+- **Monde bleu** : on y essaie autant qu'on veut, avec les pièces qu'on a fabriquées (chantier 2). D'ici là, tout y est gratuit.
 - **Ennemis, vie, nourriture et température** : oui (Paul, 02/01/2027), après la roche, les pièces et le transport. Les armes se construisent avec les mêmes pièces.
 - **Les bâtiments** viennent quand un passage en a besoin : le four, puis la base.
 - **En pause** : autres planètes, phare automatique, nuit, ascenseur.
-
-## Pas tranché
-
-- Fabriquer à la main toutes les pièces, ou seulement les pièces maîtresses ? Paul avait demandé toutes (01/01/2027). Une machine en a une trentaine : Claude conseille la chaudière, le cylindre et la tête de foreuse, le reste se montant avec la matière.
