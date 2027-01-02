@@ -17,6 +17,7 @@ const Herbes := preload("res://vue/herbes.gd")
 const VueForge := preload("res://vue/forge.gd")
 const VueCage := preload("res://vue/cage.gd")
 const VueCables := preload("res://vue/cables.gd")
+const VueCordes := preload("res://vue/cordes.gd")
 
 const LAMPE_M := 96.0
 const DEHORS := Vector3(0.45, 0.25, 2.8)  # la caméra derrière le personnage, depuis ses yeux
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_corps.position.y = -jeu.pieds_m()
 	_corps.ombre_seule(true)
 	add_child(VueCables.new(jeu, camera))
+	add_child(VueCordes.new(jeu, camera))
 	jeu.aspect_change.connect(_habiller_joueur)
 	_habiller_joueur()
 	camera.add_child(_camera_dehors)

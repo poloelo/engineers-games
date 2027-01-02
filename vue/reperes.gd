@@ -14,7 +14,7 @@ const Habillage := preload("res://vue/habillage.gd")
 const OBJETS := {"bois": "Bûche", "pierre": "Pierre", "cuivre": "Cuivre", "seau": "Seau"}
 const RESERVES := {"bois": "Réserve de bois", "pierre": "Réserve de pierre", "cuivre": "Réserve de cuivre"}
 const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler", "anneau": "Anneau : relever la pièce", "tas": "Prendre une plaque neuve"}
-const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "prise": "Ta machine", "bateau": "Bateau"}
+const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "prise": "Ta machine", "crochet": "Ta machine", "bateau": "Bateau"}
 const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"],
 		"interrupteur": ["Courant coupé", "Courant mis"]}
 const SOUS_TENSION_V := 1.0
@@ -59,6 +59,12 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 		return [la, "Clic : mettre dedans" if la else "E : lâcher"]
 	if jeu.cables.en_main:
 		return _cable(jeu, corps)
+	if jeu.cordes.en_main:
+		if jeu.cordes.peut_tenir(corps):
+			return ["Tronc" if corps.get_meta("role") == "bois" else "Rocher", "E : l'accrocher"]
+		return ["Crochet en main", "E sur un tronc abattu ou un rocher détaché : l'accrocher    E ailleurs : le lâcher"]
+	if corps and jeu.cordes.tient(corps):
+		return ["Accroché à la corde", "X : décrocher"]
 	match corps.get_meta("role", "") if corps else "":
 		"forge":
 			return ["Forge : faire une pièce de tes mains", "E : s'installer"]
@@ -83,6 +89,10 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 			if porte:
 				return _machine(corps.get_parent() as Machine, porte)
 			return [_manette((corps.get_parent() as Machine).posee, corps.get_meta("manette")), "E : la basculer"]
+		"crochet":
+			if porte:
+				return _machine(corps.get_parent() as Machine, porte)
+			return ["Corde du treuil", "E : prendre le crochet"]
 		"prise":
 			if porte:
 				return _machine(corps.get_parent() as Machine, porte)

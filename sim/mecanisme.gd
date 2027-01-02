@@ -57,6 +57,7 @@ var tiroirs := {}
 var soupapes := {}
 var foyers := {}
 var treuils := {}
+var cordes := {}  ## Les treuils posés dehors, sans leur poids : {axe, tension_n : ce que la charge retient, enroule_m, couple_nm, reste_j}
 var pompes := {}
 var puits := {}
 var robinets := {}
@@ -103,6 +104,7 @@ var eau_reseau_kg := 0.0  ## Prise au trou d'eau.
 var chute_j := 0.0  ## Donnée aux roues par les chutes d'eau.
 var choc_marteau_j := 0.0
 var bobine_j := 0.0  ## Chaleur perdue dans le fil des dynamos et dans les piles.
+var travail_corde_j := 0.0  ## Donné à ce que les cordes tirent dehors, moins ce qui en est revenu.
 var prise_j := 0.0  ## Reçue par les prises, moins ce qu'elles ont donné.
 var pile_j := 0.0  ## Donnée par les piles, moins ce qu'on y a renvoyé : elles ne se rechargent pas.
 var pertes_balancier_j := 0.0
@@ -672,7 +674,7 @@ func _energie_corde_j(t: Dictionary, corde_m: float) -> float:
 func energie_attendue_j() -> float:
 	return (depart_j + chaleur_j + travail_main_j + alimentation_j - pertes_j - gaz.energie_sortie_j
 			- travail_atmosphere_j - travail_pompe_j - travail_paroi_j - axes.frottement_j - axes.refroidi_j
-			+ chute_j + pile_j + prise_j - choc_marteau_j - bobine_j - lumiere_j - pertes_balancier_j)
+			+ chute_j + pile_j + prise_j - travail_corde_j - choc_marteau_j - bobine_j - lumiere_j - pertes_balancier_j)
 
 
 ## Eau et vapeur dans la machine et les puits, plus celle qui est partie, moins celle qui est venue.
@@ -823,6 +825,18 @@ func _tourner(dt_s: float) -> void:
 		couples[t.axe] += t.couple_nm
 		frottements[t.axe] += Machine.FROTTEMENT_REDUCTEUR * absf(t.couple_nm)
 
+	for c: Dictionary in cordes.values():
+		# Le tambour enroule dans les deux sens. L'effort moyen sur le pas, comme au-dessus.
+		var trajet_m := axes.vitesse_rad_s[c.axe] * dt_s * Machine.TAMBOUR_M
+		c.couple_nm = 0.0
+		if c.tension_n > 0.0:
+			var tire := signf(c.enroule_m)
+			if absf(trajet_m) > 1e-9:
+				tire = (absf(c.enroule_m + trajet_m) - absf(c.enroule_m)) / trajet_m
+			c.couple_nm = -c.tension_n * tire * Machine.TAMBOUR_M
+			couples[c.axe] += c.couple_nm
+			frottements[c.axe] += Machine.FROTTEMENT_REDUCTEUR * absf(c.couple_nm)
+
 	for p: Dictionary in pompes.values():
 		if p.axe < 0:
 			continue
@@ -871,6 +885,14 @@ func _tourner(dt_s: float) -> void:
 		t.reste_j += _energie_corde_j(t, t.corde_m) - avant_j + t.couple_nm * tours[t.axe]
 		if t.reste_j != 0.0:
 			t.reste_j = axes.prendre_elan(t.axe, t.reste_j)
+	for c: Dictionary in cordes.values():
+		var avant_m: float = absf(c.enroule_m)
+		c.enroule_m += tours[c.axe] * Machine.TAMBOUR_M
+		var donne_j: float = c.tension_n * (absf(c.enroule_m) - avant_m)
+		travail_corde_j += donne_j
+		c.reste_j += donne_j + c.couple_nm * tours[c.axe]
+		if c.reste_j != 0.0:
+			c.reste_j = axes.prendre_elan(c.axe, c.reste_j)
 	for p: Dictionary in pompes.values():
 		if p.axe >= 0:
 			var travail := axes.retenue_exercee_nm(p.axe, p.retenue_nm) * tours[p.axe]
@@ -987,6 +1009,13 @@ func pousser_balancier(id: String) -> void:
 	b.angle_rad = Mouvement.BALANCIER_POSE_RAD
 	b.vitesse_rad_s = 0.0
 	travail_main_j += Mouvement.energie_balancier_j(b, gravite_m_s2) - avant_j
+
+
+## Dehors, un treuil perd son poids : il ne lui reste que sa corde.
+func lacher_les_poids() -> void:
+	for id: String in treuils:
+		cordes[id] = {"axe": treuils[id].axe, "tension_n": 0.0, "enroule_m": 0.0, "couple_nm": 0.0, "reste_j": 0.0}
+	treuils.clear()
 
 
 # --- Électricité ---

@@ -20,6 +20,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Monde bleu en 3D | Glisser dans le vide : tourner autour. Clic droit et glisser : déplacer la vue. Molette : zoom. Molette en tenant une pièce, ou Page haut et Page bas : la pousser au fond ou la ramener. V : feuille à plat |
 | Banc d'essai | Bouton du monde bleu : la puissance de la machine selon sa vitesse. Un bouton par ciel. La courbe se refait quand on change une pièce |
 | Câble | Dehors, E sur une prise : tirer un câble. E sur la prise d'une autre machine : le brancher, payé en cuivre. X : le débrancher, ou le lâcher. Essayer les modèles « Centrale » et « Lampadaire » |
+| Treuil | Dehors, E sur le crochet du treuil, puis E sur un tronc abattu ou un rocher détaché. Serrer l'embrayage à sa manette : la machine le traîne. X sur ce qu'on traîne : décrocher. Essayer le modèle « Treuil à vapeur » |
 | Dans le monde bleu | Clic sur un levier ou un interrupteur : le manœuvrer. Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
 | B puis clic | poser sa machine dehors ou dans le bateau. Dehors, elle prend ce qui traîne à moins de 15 m, et le sac |
 | X | démonter la machine regardée, tout est rendu, par terre ou au dépôt de la plage |
@@ -125,7 +126,7 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 
 ## Choix faits à ta place
 
-- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, son treuil, son marteau ni sa chute d'eau. Les ressorts, les balanciers et les aiguilles restent aussi dans le bleu. Pile, dynamo, ampoule, lampe et interrupteur sortent. Un frein, un embrayage ou un robinet se manœuvre dehors avec E, s'il est relié à une manette. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
+- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, le poids de son treuil, son marteau ni sa chute d'eau. Les ressorts, les balanciers et les aiguilles restent aussi dans le bleu. Pile, dynamo, ampoule, lampe et interrupteur sortent. Un frein, un embrayage ou un robinet se manœuvre dehors avec E, s'il est relié à une manette. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
 - Ce qui tourne lourd se paie en pierre, ce qui tient la pression en cuivre, le reste en bois.
 - Dehors, le bois et l'eau descendent seuls dans la machine. Sans eau, le foyer se ferme : elle n'éclate pas à sec.
 - Un arbre donne son propre poids de bois, moins les copeaux. Une charge ralentit.

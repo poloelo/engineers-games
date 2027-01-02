@@ -170,7 +170,8 @@ static func marteau_a_ressort() -> Plan:
 
 
 ## Le moteur à vapeur, avec des boules qui ferment sa vapeur quand il s'emballe.
-static func machine_reglee() -> Plan:
+## contrepoids_kg : plus lourd, elle tourne plus vite. soupape : pour celles qui attendent sous pression.
+static func machine_reglee(contrepoids_kg := 2.0, soupape := false) -> Plan:
 	var plan := moteur()
 	var tiroir := ""
 	var chaudiere := ""
@@ -183,8 +184,10 @@ static func machine_reglee() -> Plan:
 	var robinet := plan.poser("robinet", -0.3, 0.45)
 	plan.relier(chaudiere, "vapeur", robinet, "entree")
 	plan.relier(robinet, "sortie", tiroir, "admission")
-	plan.relier(plan.poser("regulateur", 0.0, 0.0, {"contrepoids_kg": 2.0}), "bras", robinet, "levier")
+	plan.relier(plan.poser("regulateur", 0.0, 0.0, {"contrepoids_kg": contrepoids_kg}), "bras", robinet, "levier")
 	plan.relier(plan.poser("trou_levier", -0.3, 0.76), "tringle", robinet, "levier")
+	if soupape:
+		plan.relier(chaudiere, "vapeur", plan.poser("soupape", -1.1, 0.72), "entree")
 	return plan
 
 
@@ -234,13 +237,16 @@ static func courant_au_loin() -> Plan:
 	return plan
 
 
-## La machine à vapeur serrée, avec plus de fil dans sa dynamo et une prise au bord. L'ampoule dit qu'elle donne.
+## Une machine réglée qui fait du courant. Ses boules tiennent la vitesse, donc la tension, que la ligne demande beaucoup ou rien.
+## L'ampoule dit qu'elle donne.
 static func centrale() -> Plan:
-	var plan := moteur_serre()
-	for id: String in plan.pieces.keys():
-		if plan.pieces[id].type == "dynamo":
-			plan.regler(id, "tours", 90.0)
-			plan.relier(id, "fil", plan.poser("trou_fil", 0.38, 0.2, {"rang": 4}), "fil")
+	var plan := machine_reglee(4.0, true)
+	plan.poser("engrenage", 0.0, 0.0, {"dents": 60.0, "rang": 2})
+	var y := -45.0 * Pieces.MODULE_M
+	plan.poser("engrenage", 0.0, y, {"dents": 30.0, "rang": 2})
+	var dynamo := plan.poser("dynamo", 0.0, y, {"tours": 80.0, "rang": 4})
+	plan.relier(dynamo, "fil", plan.poser("ampoule", 0.4, 0.42, {"rang": 4}), "fil")
+	plan.relier(dynamo, "fil", plan.poser("trou_fil", 0.45, 0.0, {"rang": 4}), "fil")
 	return plan
 
 
@@ -252,6 +258,22 @@ static func lampadaire() -> Plan:
 	plan.relier(prise, "fil", inter, "gauche")
 	plan.relier(plan.poser("trou_levier", 0.0, -0.75), "tringle", inter, "levier")
 	plan.relier(inter, "droite", plan.poser("ampoule", 0.0, 0.75), "fil")
+	return plan
+
+
+## La machine réglée tourne sans arrêt. L'embrayage, à sa manette, la met au travail sur le tambour.
+## Dehors, sa corde traîne ce que deux bras ne bougent pas.
+static func treuil_a_vapeur() -> Plan:
+	var plan := machine_reglee(4.0, true)
+	# L'embrayage est du côté rapide : il y passe cinq fois moins d'effort que sur le tambour.
+	var menante := plan.poser("poulie", 0.0, 0.0, {"rang": 2})
+	var menee := plan.poser("embrayage", 0.5, 0.0, {"serrage": 0.0, "rang": 2})
+	plan.relier(menante, "gorge", menee, "gorge")
+	plan.relier(plan.poser("trou_levier", 0.3, -0.35, {"position": 0.0}), "tringle", menee, "levier")
+	plan.poser("engrenage", 0.5, 0.0, {"dents": 20.0, "rang": 4})
+	var x := 0.5 + 60.0 * Pieces.MODULE_M
+	plan.poser("engrenage", x, 0.0, {"dents": 100.0, "rang": 4})
+	plan.poser("treuil", x, 0.0, {"poids_kg": 80.0, "rang": 6})
 	return plan
 
 

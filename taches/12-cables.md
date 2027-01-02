@@ -8,7 +8,7 @@ Demande de Paul (02/01/2027) : les choses du monde bleu, « les ampoules etc. »
 - [x] Dehors, E sur une prise tire un câble, E sur une autre prise le branche. X le débranche. Il se paie en cuivre, à la longueur, et le cuivre revient.
 - [x] Le courant passe dans les deux sens, et se partage entre toutes les machines reliées. Un câble long perd de la tension.
 - [x] Dans le bleu, la réglette de la prise donne un courant d'essai, pour régler un lampadaire sans centrale.
-- [x] Deux modèles : « Lampadaire » et « Centrale ».
+- [x] Deux modèles : « Lampadaire » et « Centrale ». La centrale a des boules qui tiennent sa vitesse : sans elles, la tension montait trop au démarrage et grillait les lampes.
 - [x] Jusqu'à 12 machines sans axe (lampadaires, relais), en plus des 4 qui tournent.
 
 ## Calculs à la main

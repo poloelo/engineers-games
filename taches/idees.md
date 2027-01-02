@@ -29,4 +29,5 @@ Hors de la tâche en cours. À trier avec Paul.
 - Dehors, lire la carte du banc d'essai (`sim/carte_moteur.gd`) au lieu de calculer la machine pas à pas. L'eau, le bois, la chaudière et l'élan resteraient calculés, pour que l'énergie reste juste.
 - Banc d'essai pour les roues à eau et les moteurs à pile.
 - La boîte : des prises d'axe et de tuyau au bord du plan, et des courroies ou des tuyaux entre deux machines posées. La prise de fil est faite (fiche 12).
+- Arracher un arbre entier avec le treuil, ou aider la hache en tirant pendant la coupe. Poulies de renvoi accrochées à un arbre. Hisser une charge.
 - Un câble qui chauffe et fond quand trop de courant y passe, et des sections à choisir. Des poteaux pour le tenir en l'air.

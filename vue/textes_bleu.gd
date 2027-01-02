@@ -131,7 +131,7 @@ const PIECES := {
 	},
 	"treuil": {
 		"nom": "Treuil", "court": "Treuil",
-		"quoi": "Un tambour qui enroule une corde et soulève un poids. De quoi mesurer la force d'une machine.",
+		"quoi": "Un tambour qui enroule une corde et soulève un poids. De quoi mesurer la force d'une machine. Dehors, il n'a plus de poids : sa corde traîne ce que tu y accroches.",
 		"reglages": {
 			"poids_kg": ["Le poids", "Tirer le bord du bloc. Plus gros, il faut plus de force pour le décoller du sol."],
 		},
@@ -429,8 +429,9 @@ const MODELES := {
 	"courant_au_loin": ["Courant au loin", "L'eau fait tourner une dynamo, et le courant lève un marteau plus loin."],
 	"sirene": ["Sirène", "La vapeur lance un disque percé. La note monte avec la vitesse."],
 	"machine_reglee": ["Machine réglée", "La machine à vapeur, avec des boules qui l'empêchent de s'emballer et une manette qui coupe la vapeur."],
+	"treuil_a_vapeur": ["Treuil à vapeur", "La machine réglée, un embrayage et un tambour. Dehors, sa corde traîne les troncs."],
 	"lampadaire": ["Lampadaire", "Une ampoule en haut, une manette en bas, une prise. Dehors, il lui faut un câble."],
-	"centrale": ["Centrale", "La machine à vapeur serrée et sa dynamo, avec une prise. Dehors, elle éclaire au bout d'un câble."],
+	"centrale": ["Centrale", "La machine réglée et une dynamo, avec une prise. Dehors, elle éclaire au bout d'un câble."],
 }
 
 ## Ce que dit sim/diagnostic.gd : ce qui manque, ou ce qui bloque.

@@ -5,7 +5,8 @@ extends RefCounted
 ## Simplifications :
 ## - La réserve de bois et d'eau descend seule dans le foyer et la chaudière.
 ## - Quand l'eau manque, le registre du foyer se ferme : la chaudière ne chauffe jamais à sec.
-## - Puits, pompes, treuils, marteaux et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
+## - Un treuil perd son poids : il tire ce qu'on accroche à sa corde (sim/corde.gd).
+## - Puits, pompes, marteaux et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
 ## - Ressorts, balanciers et aiguilles aussi : personne ne peut encore les remonter dehors.
 ## - Le verre d'une ampoule, le zinc d'une pile et les aimants d'une dynamo se paient en cuivre : on ne les trouve pas encore.
 ## - Une prise du plan perd son courant d'essai : dehors, seul un câble la nourrit (sim/cablage.gd).
@@ -18,7 +19,7 @@ const Chambre := preload("res://sim/chambre.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Etagere := preload("res://sim/etagere.gd")
 
-const RESTENT_AU_BLEU := ["puits", "pompe", "treuil", "trou_eau", "trou_charbon", "trou_chute", "marteau",
+const RESTENT_AU_BLEU := ["puits", "pompe", "trou_eau", "trou_charbon", "trou_chute", "marteau",
 		"ressort", "balancier", "aiguille"]
 const BOIS_J_KG := 8.0e6  # bois sec : 16 MJ/kg, la moitié part en fumée
 const FOYER_BOIS_KG := 0.5
@@ -64,6 +65,7 @@ func _init(p_plan: Plan, etat := {}) -> void:
 		if etat.has("vitesses") and a < etat.vitesses.size():
 			mecanisme.axes.vitesse_rad_s[a] = etat.vitesses[a]
 	mecanisme.axes.assembler()
+	mecanisme.lacher_les_poids()
 	for p: Dictionary in mecanisme.prises.values():
 		p.essai_v = 0.0  # dehors, il n'y a que ce qu'un câble apporte
 	sortie = _trouver_sortie()
@@ -140,6 +142,8 @@ static func cout_kg(p: Plan) -> Dictionary:
 				c.cuivre += 0.05 * piece.etages
 			"volant":
 				c.pierre += Machine.RHO_ACIER_KG_M3 * PI * piece.rayon_m * piece.rayon_m * Machine.VOLANT_EPAISSEUR_M
+			"treuil":
+				c.bois += 6.0  # le tambour, et une corde de fibres tressées
 			"engrenage", "poulie", "embrayage", "manivelle", "excentrique", "roue_pales":
 				c.bois += 0.5 + 100.0 * pow(Pieces.rayon_m(piece), 2.0)
 	return c

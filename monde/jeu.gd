@@ -34,6 +34,7 @@ const Aspect := preload("res://monde/aspect.gd")
 const Forge := preload("res://monde/forge.gd")
 const Etagere := preload("res://sim/etagere.gd")
 const Cables := preload("res://monde/cables.gd")
+const Cordes := preload("res://monde/cordes.gd")
 const Pieces := preload("res://sim/pieces.gd")
 
 const PORTEE_M := 3.2
@@ -95,6 +96,7 @@ var charge_kg := 0.0  ## Ce que le joueur porte ou tire en plus, hors de ce fich
 var annexes: Dictionary[String, Node] = {}  ## D'autres parties du jeu, gardées avec la partie : vider(), commencer(etat), etat().
 
 var cables := Cables.new()
+var cordes := Cordes.new()
 var _ancres: Dictionary[Node3D, Vector4] = {}  ## est, nord, altitude, cap
 var _sauvee_s := 0.0
 var _cale: Node3D
@@ -105,6 +107,9 @@ func _ready() -> void:
 	cables.jeu = self
 	add_child(cables)
 	annexes.cables = cables
+	cordes.jeu = self
+	add_child(cordes)
+	annexes.cordes = cordes
 	planete.recentre.connect(func(_d: Vector3) -> void: _replacer())
 	commencer({})
 	en_cours = false
@@ -675,10 +680,10 @@ func viser() -> Dictionary:
 	return _toucher(joueur.oeil().origin, -joueur.oeil().basis.z * PORTEE_M)
 
 
-## La machine visée, ou celle dont on vise une manette ou une prise.
+## La machine visée, ou celle dont on vise une manette, une prise ou le crochet.
 static func _machine_de(v: Dictionary) -> Machine:
 	var corps: Node = v.collider if v else null
-	return (corps.get_parent() if corps and (corps.has_meta("manette") or corps.has_meta("prise")) else corps) as Machine
+	return (corps.get_parent() if corps and ["manette", "prise", "crochet"].any(corps.has_meta) else corps) as Machine
 
 
 func role_vise() -> String:
@@ -694,8 +699,8 @@ func cliquer() -> bool:
 	var v := viser()
 	var corps: Node = v.collider if v else null
 	var role: String = corps.get_meta("role", "") if corps else ""
-	if cables.en_main:
-		_finir_cable(corps, role)
+	if tire_un_fil():
+		_finir_fil(v)
 		return true
 	if porte:
 		_donner(corps, role, v)
@@ -725,7 +730,7 @@ func cliquer() -> bool:
 func _donner(corps: Node, role: String, v: Dictionary) -> void:
 	var pris := false
 	match role:
-		"machine", "manette", "prise":
+		"machine", "manette", "prise", "crochet":
 			var m: MachinePosee = _machine_de(v).posee
 			if porte.quoi == "bois" and m.bois_kg + porte.kg <= MachinePosee.RESERVE_MAX_KG:
 				m.bois_kg += porte.kg
@@ -832,13 +837,18 @@ func _creer_machine(plan: Plan, e: Dictionary, est: float, nord: float, alt: flo
 	m.respirer(planete.air_en(m.global_position))
 
 
-## Un câble branché à la prise visée se débranche d'abord. Sinon la machine part, avec tous les siens.
+## Ce qui est accroché à une corde se décroche, un câble branché à la prise visée se débranche. Sinon la machine part, avec tous les siens.
 ## Tout revient, au kilo près : au dépôt s'il est près, sinon par terre.
 func demonter() -> void:
-	if cables.en_main:
+	if tire_un_fil():
 		cables.lacher()
+		cordes.lacher()
 		return
 	var v := viser()
+	if v and cordes.tient(v.collider):
+		cordes.decrocher(v.collider)
+		evenement.emit("pose")
+		return
 	if not _machine_de(v):
 		return
 	var m := _machine_de(v)
@@ -860,6 +870,7 @@ func demonter() -> void:
 		kg.bois += m.posee.etat().bois_kg
 		etaler(kg, ou.x, ou.y)
 	cables.debrancher(m)
+	cordes.quitter(m)
 	if a_bord_du_bateau:
 		bateau.machine = null
 		m.queue_free()
@@ -991,8 +1002,8 @@ func _descendre() -> void:
 func utiliser() -> bool:
 	var v := viser()
 	var corps: Node = v.collider if v else null
-	if cables.en_main:
-		_finir_cable(corps, corps.get_meta("role", "") if corps else "")
+	if tire_un_fil():
+		_finir_fil(v)
 		return true
 	match corps.get_meta("role", "") if corps else "":
 		"machine":
@@ -1000,6 +1011,9 @@ func utiliser() -> bool:
 			return true
 		"prise":
 			evenement.emit("prise" if cables.tirer(corps.get_parent() as Machine, corps.get_meta("prise")) else "refus")
+			return true
+		"crochet":
+			evenement.emit("prise" if cordes.prendre(corps.get_parent() as Machine, corps.get_meta("crochet")) else "refus")
 			return true
 		"manette":
 			(corps.get_parent() as Machine).posee.basculer(corps.get_meta("manette"))
@@ -1035,9 +1049,24 @@ func utiliser() -> bool:
 	return false
 
 
-## Le câble qu'on tire : branché si on vise une autre prise, lâché sinon.
-func _finir_cable(corps: Node, role: String) -> void:
-	if role != "prise":
+## Un câble ou un crochet dans la main : pas de place pour autre chose.
+func tire_un_fil() -> bool:
+	return not (cables.en_main.is_empty() and cordes.en_main.is_empty())
+
+
+## Le câble se branche si on vise une autre prise, le crochet s'accroche à un tronc ou à un rocher. Sinon on lâche.
+func _finir_fil(v: Dictionary) -> void:
+	var corps: Node = v.collider if v else null
+	var role: String = corps.get_meta("role", "") if corps else ""
+	if cordes.en_main:
+		if corps and cordes.accrocher(corps, v.position):
+			evenement.emit("construit")
+		elif role in ["bois", "bloc", "arbre"]:
+			evenement.emit("refus")  # encore tenu au sol
+		else:
+			cordes.lacher()
+			evenement.emit("pose")
+	elif role != "prise":
 		cables.lacher()
 		evenement.emit("pose")
 	elif cables.brancher(corps.get_parent() as Machine, corps.get_meta("prise")):
@@ -1066,7 +1095,7 @@ func _physics_process(delta: float) -> void:
 		gaffe = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 		bateau.barre = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	pas_par_image = 1
-	if Input.is_physical_key_pressed(KEY_T):
+	if Input.is_physical_key_pressed(KEY_T) and not cordes.tire():
 		var en_panne := a_bord and (not bateau.machine or absf(bateau.machine.posee.vitesse_rad_s()) < 0.1 and not bateau.machine.posee.allumee)
 		pas_par_image = PAS_DERIVE if en_panne else PAS_VITE
 	var debut := Time.get_ticks_usec()
@@ -1088,6 +1117,7 @@ func _avancer(duree: float, gaffe: float) -> void:
 	var actives: Array[Machine] = []
 	actives.assign(machines.filter(func(m: Machine) -> bool: return m.global_position.distance_to(joueur.global_position) <= DISTANCE_ACTIVE_M))
 	cables.avancer(duree, actives)
+	cordes.avancer(duree)
 	for m in actives:
 		if m == entraine:
 			var couple := mine.galerie.couple_pompe_nm()

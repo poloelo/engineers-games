@@ -56,6 +56,15 @@ func _init(plan: Plan, etat := {}) -> void:
 		Formes.solide(prise, boite, Transform3D())
 		prise.position = place(Pieces.position(posee.plan.pieces[id]), profond.y + MANETTE_Z_M)
 		add_child(prise)
+	for id: String in posee.mecanisme.cordes:
+		var crochet := Formes.corps("crochet")
+		crochet.collision_mask = 0
+		crochet.set_meta("crochet", id)
+		var boite := BoxShape3D.new()
+		boite.size = Vector3(0.18, 0.18, 0.1)
+		Formes.solide(crochet, boite, Transform3D())
+		crochet.position = place_crochet(id)
+		add_child(crochet)
 
 
 ## Le rectangle du plan qui contient toutes les pièces, tuyaux exclus.
@@ -89,6 +98,15 @@ static func profondeur_de(plan: Plan) -> Vector2:
 ## Un point du plan dans le repère de la machine.
 func place(p: Vector2, z := 0.0) -> Vector3:
 	return Vector3(p.x - cadre.get_center().x, p.y - cadre.position.y, z)
+
+
+func place_treuil(id: String) -> Vector3:
+	return place(Pieces.position(posee.plan.pieces[id]), Pieces.profondeur_m(posee.plan.pieces[id]))
+
+
+## Le crochet au repos, devant le bâti.
+func place_crochet(id: String) -> Vector3:
+	return place(Pieces.position(posee.plan.pieces[id]), profond.y + MANETTE_Z_M)
 
 
 ## Où le câble se branche, devant le bâti.

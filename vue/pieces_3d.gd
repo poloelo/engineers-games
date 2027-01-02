@@ -301,6 +301,11 @@ func _treuil(id: String, piece: Dictionary, n: Node3D, t: Node3D) -> Variant:
 	for z: float in [-0.055, 0.055]:
 		Solides.rondin(t, r + 0.02, 0.008, Solides.fonte(), Vector3(0.0, 0.0, z), ROTATION_AVANT)
 	Solides.boite(t, Vector3(0.014, 0.01, 0.002), Solides.rouge(), Vector3(r + 0.008, 0.0, 0.06))
+	if mecanisme.cordes.has(id):
+		# Dehors : la corde enroulée. Ce qui pend ou qui tire est dans vue/cordes.gd.
+		for i in 7:
+			Solides.rondin(t, r + 0.005, 0.011, Solides.chanvre(), Vector3(0.0, 0.0, -0.036 + 0.012 * i), ROTATION_AVANT)
+		return null
 	var corde := Solides.boite(n, Vector3(0.008, 0.008, 1.0), Solides.chanvre())
 	var large := MondeBleu.largeur_poids_m(piece.poids_kg)
 	var poids := Solides.boite(n, Vector3(large, MondeBleu.POIDS_APLATI * large, large), Solides.fonte())

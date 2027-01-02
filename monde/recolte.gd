@@ -347,12 +347,12 @@ func appuyer() -> bool:
 		if not _deposer():
 			lacher()
 		return true
-	if jeu.porte or jeu.cables.en_main:
+	if jeu.porte or jeu.tire_un_fil():
 		return false
 	var role := jeu.role_vise()
 	if role == "outil" or (not en_main and role in ["bois", "bloc"]):
 		return utiliser()
-	if role in ["objet", "tas", "bateau", "machine", "manette", "prise", "cale", "phare"]:
+	if role in ["objet", "tas", "bateau", "machine", "manette", "prise", "crochet", "cale", "phare"]:
 		return false
 	if en_main:
 		outils[en_main].lever()
@@ -374,7 +374,7 @@ func utiliser() -> bool:
 	if tenu:
 		lacher()
 		return true
-	if jeu.porte or jeu.cables.en_main:
+	if jeu.porte or jeu.tire_un_fil():
 		return false
 	var v := jeu.viser()
 	if not v:
@@ -454,14 +454,14 @@ func _deposer() -> bool:
 	if not v:
 		return false
 	var role: String = v.collider.get_meta("role", "")
-	if role not in ["tas", "machine", "manette", "prise", "bateau"]:
+	if role not in ["tas", "machine", "manette", "prise", "crochet", "bateau"]:
 		return false
 	var lots := []
 	var kg := _matieres_kg(tenu)
 	for quoi: String in kg:
 		if kg[quoi] > 0.0:
 			lots.append({"quoi": quoi, "kg": kg[quoi]})
-	if role in ["machine", "manette", "prise"] and lots.size() > 1:
+	if role in ["machine", "manette", "prise", "crochet"] and lots.size() > 1:
 		pris.emit("refus")
 		return true
 	for lot: Dictionary in lots:
