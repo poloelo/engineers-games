@@ -7,7 +7,7 @@ extends RefCounted
 ## Simplifications :
 ## - Chaleur massique, conductivité et masse volumique constantes.
 ## - La vitesse de déformation ne change pas la résistance.
-## - Écroui, le cuivre durcit, mais il ne se fissure pas.
+## - Écroui, le cuivre durcit, mais il ne se fissure pas ici : sim/ebauche.gd ajoute les fentes du martelage à froid.
 
 const RHO_KG_M3 := 8960.0
 const C_J_KG_K := 420.0  # moyenne entre 20 et 900 °C

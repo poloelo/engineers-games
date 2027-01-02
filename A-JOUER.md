@@ -14,7 +14,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Clic gauche, mains vides | ramasser, poser, donner à ce qu'on regarde |
 | 1, 2, molette | hache, pioche, mains |
 | Clic gauche, outil en main | tenir pour lever, lâcher pour frapper. Plus on lève, plus ça tape |
-| E | prendre un outil, saisir ou lâcher un rondin ou un morceau de roche, vider le sac sur un plateau ; se servir de ce qu'on regarde : machine (allumer, puis lancer le volant), cale, bateau, tour, forge |
+| E | prendre un outil, saisir ou lâcher un rondin ou un morceau de roche, vider le sac sur un plateau ; se servir de ce qu'on regarde : machine (allumer, puis lancer le volant), cale, bateau, tour, forge, cage à marteaux |
 | Maj + E | éteindre la machine |
 | Tab | monde bleu : régler sa machine |
 | Dans le monde bleu | Clic sur un levier ou un interrupteur : le manœuvrer. Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
@@ -24,6 +24,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | H | rentrer au départ si on est coincé |
 | Échap | menu. La partie se garde seule |
 | À la forge, souris | cliquer un poste y porte la plaque, clic droit : du feu à l'enclume et retour |
+| À la cage à marteaux | Flèches ou ZQSD : un marteau chacune. Clic sur un marteau : pareil ; clic droit : avec celui d'en face. Espace maintenu : feu. F maintenu : eau. A, E ou molette : tourner. V : étaler en large ou en long. R : refondre. Entrée : terminer. Échap : partir |
 
 ## Ce qu'il y a au départ
 
@@ -58,6 +59,17 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 - Monde : changer de graine ou de curseurs en restant sur place, régler l'heure et la vitesse du temps. L'essai va dans une partie à part.
 - Moi : voler, voir son personnage, se donner des objets, la hache et la pioche, poser un filon ou un arbre devant soi, remplir le dépôt de la plage.
 - Mesures : images par seconde, accrocs, temps de chargement. « Copier cet endroit » donne une ligne à coller dans le chat ou dans la case en dessous : elle ramène au même point du même monde.
+
+## La cage à marteaux
+
+C'est le nouveau prototype à essayer : le grand cadre de fer, juste à droite de la forge. E pour s'y installer. En dev, F1 puis « Forge » y mène.
+
+1. L'anneau de cuivre est déjà chaud. Frapper par deux, haut et bas, puis gauche et droite. Laisser remonter les marteaux : relancés trop tôt, ils tapent moins fort.
+2. Tourner la pièce entre les coups, pour l'amincir partout pareil. À droite, trois barres disent ce que chaque coup change.
+3. Quand elle devient rouge sombre, tenir Espace pour la remettre au feu. Trop longtemps, elle fond.
+4. « Modèle » dessine une forme à viser en pointillé. Ou frapper librement.
+5. Pour finir, tenir F pour la refroidir et donner quelques coups à froid : elle tient plus de pression. Trop de coups et elle se fend.
+6. Entrée, un nom, Entrée : elle arrive dans le monde bleu, sur un feu. Tab ramène à la cage, avec un anneau neuf.
 
 ## La forge
 
@@ -134,7 +146,8 @@ Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore l
 - Le personnage ne bouge pas les jambes. On ne le voit qu'au menu, par son ombre, et en mode dev.
 - Forge : la plaque en cours n'est pas gardée si on quitte le jeu, seules les pièces nommées le sont. On ne peut pas encore jeter une pièce de la bande.
 - Forge : le métal reste à plat sous le marteau, il ne se voile pas, et il n'y a qu'une forme, le tube fermé par deux fonds.
-- Forge : les sons sont fabriqués par calcul et n'ont pas été écoutés.
+- Cage à marteaux : une pièce solide met jusqu'à deux minutes à éclater dans le monde bleu, une pièce mince bien moins. Une seule forme, le tube. La pièce en cours n'est pas gardée si on quitte le jeu.
+- Forge et cage : les sons sont fabriqués par calcul et n'ont pas été écoutés.
 - La lave ne brûle pas et le froid ne fait rien : les milieux dangereux ne le sont encore qu'à l'œil et par leur relief.
 - Seuls les trois arbres de la prairie se coupent, et seuls ses rochers se cassent. Les autres milieux attendent.
 - Une seule main tient le manche, et le feuillage disparaît d'un coup quand les branches cassent.

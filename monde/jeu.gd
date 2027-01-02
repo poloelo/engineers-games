@@ -261,6 +261,7 @@ func _vider() -> void:
 		annexes[nom].vider()
 	if forge:
 		forge.sortir()
+		forge.cage.sortir()
 	for noeud: Node3D in _ancres.keys():
 		_oter(noeud)
 	if bateau:
@@ -472,6 +473,7 @@ func _creer_forge() -> void:
 	forge.faite.connect(func(p: Forge.PieceForgee) -> void:
 		forge.sortir()
 		bleu.essayer(p))
+	forge.cage.faite.connect(bleu.essayer)  # elle reste ouverte dessous : Tab y ramène
 
 
 # --- Dépôt et matières ---
@@ -947,6 +949,10 @@ func utiliser() -> bool:
 		"forge":
 			pose_en_cours = false
 			forge.entrer(joueur)
+			return true
+		"cage":
+			pose_en_cours = false
+			forge.cage.entrer(joueur)
 			return true
 		"cale":
 			_construire_bateau()

@@ -15,6 +15,7 @@ const Personnage := preload("res://vue/personnage.gd")
 const Forge := preload("res://monde/forge.gd")
 const Herbes := preload("res://vue/herbes.gd")
 const VueForge := preload("res://vue/forge.gd")
+const VueCage := preload("res://vue/cage.gd")
 
 const LAMPE_M := 96.0
 const DEHORS := Vector3(0.45, 0.25, 2.8)  # la caméra derrière le personnage, depuis ses yeux
@@ -137,10 +138,11 @@ func _montrer_forge() -> void:
 	if f and not f.has_meta("habillee"):
 		f.set_meta("habillee", true)
 		f.add_child(VueForge.new(f))
+		f.cage.add_child(VueCage.new(f.cage))
 		var ici: Vector4 = jeu._ancres[f]
-		Herbes.matiere().set_shader_parameter("forge", Vector3(ici.x, ici.y, 2.4))
+		Herbes.matiere().set_shader_parameter("forge", Vector3(ici.x, ici.y, 3.9))
 	# À la forge, c'est la souris qui vise : pas de viseur au milieu ni d'objet en main.
-	var ouverte := f != null and f.ouverte
+	var ouverte := f != null and f.occupee()
 	(get_node("../Viseur") as CanvasLayer).visible = not ouverte
 
 

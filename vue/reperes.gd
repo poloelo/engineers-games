@@ -30,7 +30,7 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	var jeu := recolte.jeu
 	var vu := ["", "", ""]
-	if jeu.en_cours and not jeu.bleu.visible:
+	if jeu.en_cours and not jeu.bleu.visible and not (jeu.forge and jeu.forge.cage.ouverte):  # la cage a son propre écran
 		if jeu.forge and jeu.forge.ouverte:
 			vu = _a_la_forge(jeu.forge)
 		elif jeu.pose_en_cours:
@@ -57,6 +57,8 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 	match corps.get_meta("role", "") if corps else "":
 		"forge":
 			return ["Forge : faire une pièce de tes mains", "E : s'installer"]
+		"cage":
+			return ["Cage à marteaux : faire un contenant", "E : s'installer"]
 		"outil":
 			return ["Hache" if corps.get_meta("outil") == "hache" else "Pioche", "E : prendre"]
 		"objet":

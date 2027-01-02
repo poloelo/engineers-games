@@ -1040,6 +1040,39 @@ def forge_abri():
     return assembler(*ms)
 
 
+def forge_cage():
+    """Un cadre de fer debout sur un socle de bois, quatre cylindres qui visent le milieu, à 1,2 m."""
+    ms = [poutre((-1.0, 0.08, z), (1.0, 0.08, z), 0.2, 0.2, graine=480 + i) for i, z in enumerate((-0.28, 0.28))]
+    m0 = np.array([0, 1.22, 0.0])
+
+    def barre(a, b, l, h, c):
+        a, b = np.array(a, float), np.array(b, float)
+        b3 = trimesh.creation.box((l, h, np.linalg.norm(b - a)))
+        b3.apply_transform(trimesh.geometry.align_vectors((0, 0, 1), (b - a) / np.linalg.norm(b - a)))
+        b3.apply_translation((a + b) / 2)
+        b3.unmerge_vertices()
+        return peindre(b3, c)
+
+    def tube(a, b, r, c, cotes=14):
+        t = trimesh.creation.cylinder(r, segment=(m0 + a, m0 + b), sections=cotes)
+        return aretes(peindre(t, c), 0.6)
+
+    d = 0.94
+    for s in (-1, 1):
+        ms.append(barre(m0 + (s * d, -d - 0.1, 0), m0 + (s * d, d + 0.1, 0), 0.26, 0.15, FER * 0.85))
+        ms.append(barre(m0 + (-d - 0.07, s * d, 0), m0 + (d + 0.07, s * d, 0), 0.15, 0.3, FER * 0.95))
+    for k in range(4):
+        u = np.array([np.cos(k * np.pi / 2), np.sin(k * np.pi / 2), 0.0])
+        ms.append(tube(0.56 * u, 1.14 * u, 0.15, FER * 1.15))
+        ms.append(tube(0.56 * u, 0.62 * u, 0.18, FER * 0.9))
+        ms.append(tube(0.30 * u, 0.60 * u, 0.055, FER * 1.7, 10))
+        ms.append(tube(0.19 * u, 0.33 * u, 0.13, FER * 0.8))
+    # L'anneau de cuivre, et le noyau qui le porte depuis l'arrière.
+    for r, z0, z1, c in ((0.125, -0.15, 0.15, np.array([0.80, 0.45, 0.30])), (0.085, -0.5, 0.17, FER * 1.1)):
+        ms.append(tube(np.array([0, 0, z0]), np.array([0, 0, z1]), r, c, 20))
+    return assembler(*ms)
+
+
 NOMS = {
     "champi_a": champi_a, "champi_b": champi_b, "champi_petit": champi_petit, "champi_bas": champi_bas, "champi_voile": champi_voile,
     "sel_cube": lambda: sel_cubes(2.4, 7, 111), "sel_pilier": sel_pilier, "source_cone": source_cone, "source_tour": source_tour,
@@ -1058,7 +1091,7 @@ NOMS = {
     "feu_orgues": orgues, "feu_aiguille": lambda: lames(7, 12, 19), "feu_arbre_mort": arbre_mort,
     "glace_serac": serac, "grotte_cristal": cristal, "mine_entree": mine_entree, "plage_palmier": palmier,
     "forge_enclume": forge_enclume, "forge_foyer": forge_foyer, "forge_braises": forge_braises, "forge_chevalet": forge_chevalet,
-    "forge_marteau": forge_marteau, "forge_abri": forge_abri,
+    "forge_marteau": forge_marteau, "forge_abri": forge_abri, "forge_cage": forge_cage,
 }
 
 

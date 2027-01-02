@@ -287,7 +287,7 @@ func _carte(p: Dictionary) -> Control:
 func _input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
 		return
-	if event.physical_keycode == KEY_ESCAPE and not jeu.bleu.visible and not (jeu.forge and jeu.forge.ouverte):
+	if event.physical_keycode == KEY_ESCAPE and not jeu.bleu.visible and not (jeu.forge and jeu.forge.occupee()):
 		if visible and _page != "accueil":
 			aller_a("accueil")
 		elif visible and jeu.en_cours:

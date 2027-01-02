@@ -21,7 +21,7 @@ static func prendre(nom: String) -> AudioStreamWAV:
 
 ## À lancer dans un fil à part : le premier coup n'attend pas.
 static func preparer() -> void:
-	for nom in ["enclume", "cuivre", "mat", "feu", "chalumeau", "goutte", "anneau", "pose", "refus", "grince", "boum"]:
+	for nom in ["enclume", "cuivre", "mat", "feu", "chalumeau", "goutte", "anneau", "pose", "refus", "grince", "boum", "piston", "eau", "fend"]:
 		prendre(nom)
 
 
@@ -39,6 +39,12 @@ static func _faire(nom: String) -> AudioStreamWAV:
 			return _choc(0.25, [[130.0, 1.0, 0.03], [205.0, 0.6, 0.03]], 0.5, 0.01)
 		"goutte":  # une perle de brasure qui prend
 			return _choc(0.35, [[880.0, 0.5, 0.06], [1766.0, 0.35, 0.05], [2640.0, 0.15, 0.03]], 0.05, 0.002)
+		"piston":  # la vapeur lâchée d'un coup dans le cylindre
+			return _choc(0.18, [[74.0, 0.5, 0.03]], 1.0, 0.03)
+		"fend":  # le cuivre froid qui s'ouvre : sec et aigu
+			return _choc(0.3, [[2310.0, 0.4, 0.02], [3650.0, 0.3, 0.015]], 1.0, 0.004)
+		"eau":
+			return _boucle(1.5, _chuinte)
 		"boum":  # la paroi lâche : un claquement, puis l'air poussé
 			return _souffle_de_rupture()
 		"grince":
@@ -152,6 +158,15 @@ static func _chalumeau(h: RandomNumberGenerator, son: PackedFloat32Array) -> Pac
 		moyen = lerpf(moyen, b, 0.18)
 		son[i] = 0.35 * (b - avant) + 0.9 * moyen
 		avant = b
+	return son
+
+
+static func _chuinte(h: RandomNumberGenerator, son: PackedFloat32Array) -> PackedFloat32Array:
+	var avant := 0.0
+	for i in son.size():
+		var b := h.randf_range(-1.0, 1.0)
+		son[i] = b - avant
+		avant = lerpf(avant, b, 0.8)
 	return son
 
 

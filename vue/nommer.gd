@@ -2,7 +2,6 @@ extends CanvasLayer
 ## La pièce relevée, dessinée sur un plan : sa coupe, et sa tôle déroulée où le clair est épais.
 ## Le joueur lui donne un nom, puis elle part dans le monde bleu. Échap : il la reprend en main.
 
-const Forge := preload("res://monde/forge.gd")
 const Dessin := preload("res://vue/dessin.gd")
 const PieceForgee := preload("res://sim/piece_forgee.gd")
 const Etagere := preload("res://sim/etagere.gd")
@@ -10,14 +9,14 @@ const TAILLE := Vector2(620.0, 470.0)
 const PLEIN_M := 0.0025  # épaisseur dessinée en blanc presque plein
 const LONG_NOM := 18
 
-var forge: Forge
+var forge: Node3D  ## La forge ou la cage : ce qui relève la pièce.
 var nom := LineEdit.new()
 
 var _feuille := Control.new()
 var _vue := Coupe.new()
 
 
-func _init(de: Forge) -> void:
+func _init(de: Node3D) -> void:
 	forge = de
 
 
