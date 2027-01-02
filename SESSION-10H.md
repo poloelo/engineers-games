@@ -11,7 +11,8 @@ Le cap, demandé par Paul le 02/01/2027 : un jeu jouable 10 heures d'affilée, f
    - Qu'est-ce qu'on construit dehors, avec quelles matières, prises où ?
    - Qu'est-ce que ça ouvre ensuite ?
 3. **Une idée va dans `taches/idees.md`.** Elle n'est codée que si un passage en a besoin.
-4. **À la main d'abord, lentement. À la machine ensuite.** C'est la lenteur qui donne envie de construire.
+4. **Tout est physique** (Paul, 02/01/2027, 14:14). Ce qui fabrique ou commande est un objet du monde : un bouton s'enfonce à partir d'une certaine force, d'où qu'elle vienne. La main, une pierre lancée ou un marteau de machine font le même travail.
+5. **À la main d'abord, lentement. À la machine ensuite.** C'est la lenteur qui donne envie de construire.
 
 ## Les 10 heures
 
@@ -47,14 +48,28 @@ Aujourd'hui : la pierre et le cuivre deviennent une machine sans passer par rien
 - **Décidé par Paul (02/01/2027, 14:06)** : les pièces du monde bleu se fabriquent une par une, avec les matières trouvées dans la nature. Elles ne sont plus à l'infini : le joueur s'y perd.
 - **Un carnet de recettes.** Une matière permet un thème à la fois. Une recette, c'est une forme à obtenir dans la cage à marteaux et une façon de frapper : une tige très fine pour le pendule, un cercle très solide, un piston dur.
 - **La fabrication change l'usage.** Épaisseur, fentes et durcissement restent dans la pièce.
-- **L'automatisation.** La cage retient les coups d'une recette réussie. Une machine appuie sur les marteaux à la place du joueur et refait la pièce.
+- **L'automatisation.** Les commandes de la cage sont de vrais boutons dehors. Une machine les enfonce, avec un marteau ou une tige poussée par une came, et refait la pièce.
+- **Découvrir ses recettes** (Paul, 14:14). Pas d'arbre d'engrammes à la Ark. On frappe, et on sent qu'on approche d'une pièce sans savoir laquelle, un peu comme dans Potion Craft, mais sans sa carte. Plusieurs essais sont normaux.
+- **Chaque partie a les siennes, selon la graine.** Un wiki ne doit servir à rien, même un joueur expert doit chercher.
+- Idée de Claude : c'est le métal qui répond. Il sonne plus clair et sa silhouette se précise quand on approche. La graine change le minerai du monde : dureté, étirement, chaleur qu'il demande, et proportions exactes de chaque pièce. Le nombre de coups change donc pour une vraie raison.
 - Choix de Claude : bois pour le mouvement, pierre pour le poids, cuivre pour la vapeur, fer pour la force et la précision, aimants pour l'électricité. Dans le bleu on ne voit que les pièces fabriquées, avec leur nombre, et on ne les perd jamais en essayant. Tuyaux et courroies restent libres. Les pièces à l'infini restent une option du menu, pour tester.
 - Un four fond le minerai, avec du bois puis du charbon. Le fer demande un feu plus chaud, donc un soufflet, donc une machine.
 - Chaque métal change les machines : le cuivre tient mal la pression, le fer permet de grosses chaudières et des dents de foreuse qui durent.
 
 Fini quand : chaque pièce importante d'une machine a une histoire, du filon jusqu'au plan bleu.
 
+### 2 bis. La boîte et la feuille bleue
+
+Demande de Paul, 02/01/2027, 14:14.
+
+- **Les sorties se posent dans le bleu** : marteau, lampe, toupie, et elles agissent dehors telles qu'on les voit. La machine reste montrée en 3D.
+- **Une vraie chose dans le bleu** : un tronc ou un rocher devient un contrepoids, avec sa masse.
+- **La carrosserie** : enfermer un mécanisme dans une boîte qu'on dessine, avec ses entrées et sorties (charbon, eau, vapeur, axe, fil). Le jeu mesure ce qu'elle donne, comme au banc d'essai, puis ne calcule plus que ce qui est hors de la boîte. Les machines ouvertes restent comme aujourd'hui.
+- **Une feuille limitée** : environ 3 m sur 3 au départ, agrandie par des améliorations. Construire une grue se mérite.
+
 ### 3. Se déplacer et transporter
+
+- Une charrette sans moteur, à construire tôt, qu'on tire ou qu'on attelle. Les troncs y gardent leur vraie forme (Paul, 14:14).
 
 Aujourd'hui : chariot, râteau, plateau, treuil et bateau existent, mais séparés, et sans marche arrière.
 
