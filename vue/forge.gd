@@ -413,7 +413,7 @@ func _lire_etat() -> void:
 		_matiere.set_shader_parameter("etat", _etat)
 	else:
 		_etat.update(image)
-	_lueur.light_energy = 0.7 * lumiere
+	_lueur.light_energy = 0.0 if forge.vide else 0.7 * lumiere
 	_lueur.light_color = Color(1.0, 0.25, 0.06).lerp(Color(1.0, 0.72, 0.36), clampf(lumiere * 1.3, 0.0, 1.0))
 
 
@@ -435,10 +435,11 @@ func _placer_plaque() -> void:
 			place.origin.y += 0.34 * sin(PI * k)
 			place.basis = Basis(Vector3.RIGHT, -0.5 * sin(PI * k)) * place.basis
 	_plaque.transform = place
+	_plaque.visible = not forge.vide
 	_lueur.position = place.origin + Vector3(0.0, 0.30, -0.12) if not sur_forme else Forge.FORME + Vector3(0.0, 0.25, 0.1)
 	_matiere.set_shader_parameter("releve", 99.0)
 	for n in _fonds:
-		n.visible = sur_forme
+		n.visible = sur_forme and not forge.vide
 	if sur_forme:
 		var r := tole.rayon_m()
 		for i in 2:

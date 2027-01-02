@@ -274,6 +274,7 @@ func _process(delta: float) -> void:
 	_mesurer()
 	_px = lerpf(_px, minf(PX_PAR_M, RAYON_MAX_PX / maxf(0.01, cage.ebauche.rayon_m())), 1.0 - exp(-8.0 * delta))
 	boutons.sens.text = ("Étaler en large   %s" if cage.large else "Étaler en long   %s") % _lettre(KEY_V)
+	boutons.refondre.text = "Du cuivre   R" if poste.vide else "Refondre   R"
 	boutons.modele.text = "Modèle : " + MODELES[modele][0]
 	_souffler(cage)
 	_semer(cage, delta)
@@ -322,6 +323,9 @@ func _semer(cage: Cage, delta: float) -> void:
 
 ## Trois barres de 0 à 1, calculées par la simulation. Racines : on voit bouger les petites valeurs.
 func _mesurer() -> void:
+	if poste.vide:
+		_mesures.fill(0.0)
+		return
 	var e := poste.cage.ebauche
 	_mesures[0] = sqrt(clampf(e.tenue_pa() / 140.0e5, 0.0, 1.0))
 	# Le même feu chauffe par le flanc : il va d'autant plus vite que la pièce en offre pour ce qu'elle pèse.
@@ -382,12 +386,14 @@ func _dessiner() -> void:
 		_dessin.draw_line(Vector2(0.0, 25.0 * i), Vector2(taille.x, 25.0 * i), Color(1, 1, 1, 0.07 if i % 4 == 0 else 0.03), 1.0)
 	var tremble := Vector2(sin(_t * 97.0), cos(_t * 83.0)) * 5.0 * _secousse
 	_dessin.draw_set_transform(tremble)
-	_lueur()
+	if not poste.vide:
+		_lueur()
 	_bati()
-	_jets(true)
-	_piece()
-	_jets(false)
-	_calque()
+	if not poste.vide:
+		_jets(true)
+		_piece()
+		_jets(false)
+		_calque()
 	for i in 4:
 		_marteau(i)
 	for e in _eclats:
@@ -604,11 +610,13 @@ func _etapes() -> void:
 
 
 func _alerte() -> bool:
-	return Array(poste.cage.ebauche.fente).max() > 0.0 or poste.cage.ebauche.temperature_k[0] > 1310.0
+	return poste.vide or Array(poste.cage.ebauche.fente).max() > 0.0 or poste.cage.ebauche.temperature_k[0] > 1310.0
 
 
 ## Une ligne sur l'état du métal.
 func _dire() -> String:
+	if poste.vide:
+		return "Plus de cuivre. Casse un filon à la pioche, pose les morceaux devant la cage ou garde-les dans ton sac, puis reviens."
 	var cage := poste.cage
 	var e := cage.ebauche
 	var t := e.temperature_moyenne_k()
@@ -636,7 +644,8 @@ func _cote() -> void:
 	_dessin.draw_line(Vector2(x, 0.0), Vector2(x, _dessin.size.y), Color(Dessin.TRAIT, 0.5), 1.5)
 	x += 20.0
 	_texte(Vector2(x, 34.0), "Vue de côté", 20, Dessin.TRAIT)
-	_profil(Rect2(x, 48.0, large, 270.0))
+	if not poste.vide:
+		_profil(Rect2(x, 48.0, large, 270.0))
 	_texte(Vector2(x, 356.0), "Ce que fera ta pièce", 20, Dessin.TRAIT)
 	for i in 3:
 		var y := 388.0 + 84.0 * i

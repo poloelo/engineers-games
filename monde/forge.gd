@@ -5,6 +5,7 @@ extends Node3D
 ## Cliquer un poste y porte la plaque. Sur l'enclume : maintenir pour lever la masse, lâcher pour frapper.
 ## Sur la forme : pousser la plaque pour la rouler ; roulée, maintenir pour chauffer la couture.
 ## L'anneau la scanne. Le tas donne une plaque neuve. Clic droit : du feu à l'enclume et retour.
+## Une pièce finie emporte son cuivre : il en faut d'autre pour la suivante, que fournir() va chercher autour.
 ##
 ## Repère : origine au sol, au milieu de l'enclume. Le forgeron est du côté +Z et regarde vers -Z.
 
@@ -54,6 +55,9 @@ const SCAN_S := 1.7
 
 var tole: Tole
 var ouverte := false
+var vide := false  ## Plus de plaque : il faut apporter du cuivre.
+var creuset_kg := 0.0  ## Les chutes et ce qui a coulé, ici et à la cage. Simplification : rien ne se perd en refondant.
+var fournir: Callable  ## (kg) -> bool : du cuivre pris autour de l'atelier. Sans elle, il n'en manque jamais.
 var cage := Cage.new()  ## La cage à marteaux, à côté de l'abri.
 var survol := ""  ## Le poste sous la souris.
 var visee := Vector2.INF  ## Le point de la plaque sous la souris, en mètres.
@@ -69,6 +73,7 @@ var camera := Camera3D.new()
 var secousse := 0.0  ## Le coup dans les bras, de 0 à 1.
 
 var _joueur: Node3D
+var _plaques: Array[Node3D] = []  # celles du tas
 var _camera_avant: Camera3D
 var _appuie := false
 var _tombe := false
@@ -87,6 +92,7 @@ func _ready() -> void:
 	_cadrer(1.0)
 	_batir()
 	cage.transform = CAGE
+	cage.forge = self
 	add_child(cage)
 	neuve()
 	set_process_input(false)
@@ -110,7 +116,7 @@ func _batir() -> void:
 			Formes.solide(corps, b, Formes.en(x, 1.3, z))
 	# Trois plaques brutes empilées, pour en reprendre une.
 	for i in 3:
-		Formes.boite(corps, Vector3(0.36, 0.014, 0.28), Formes.CUIVRE.darkened(0.12 * i), Transform3D(Basis(Vector3.UP, 0.2 + 0.25 * i), TAS + Vector3(0.0, 0.21 + 0.018 * i, 0.0)), false)
+		_plaques.append(Formes.boite(corps, Vector3(0.36, 0.014, 0.28), Formes.CUIVRE.darkened(0.12 * i), Transform3D(Basis(Vector3.UP, 0.2 + 0.25 * i), TAS + Vector3(0.0, 0.21 + 0.018 * i, 0.0)), false))
 	Formes.boite(corps, Vector3(0.44, 0.2, 0.34), Formes.BOIS, Transform3D(Basis(Vector3.UP, 0.2), TAS + Vector3(0.0, 0.1, 0.0)))
 	# Pour s'installer, on peut viser n'importe où dans l'abri, debout et le regard droit devant aussi.
 	var volume := Formes.corps("forge", Formes.VISABLE)
@@ -121,8 +127,22 @@ func _batir() -> void:
 	add_child(volume)
 
 
-## Une plaque brute, déjà dans le feu. L'ancienne est rendue à la fonte.
+## Ce qu'il y a dans le creuset, et le reste apporté par le joueur. Faux, et rien ne bouge, s'il en manque.
+func prendre_cuivre(kg: float) -> bool:
+	var manque := kg - creuset_kg
+	if manque > 1e-6 and fournir.is_valid() and not fournir.call(manque):
+		return false
+	creuset_kg = maxf(0.0, creuset_kg - kg)
+	return true
+
+
+## Une plaque brute, déjà dans le feu. L'ancienne est rendue à la fonte, avec ce qui en a coulé.
 func neuve() -> void:
+	if tole and not vide:
+		creuset_kg += tole.masse_totale_kg() + tole.coule_kg
+	vide = not prendre_cuivre(Tole.MASSE_KG)
+	for p in _plaques:
+		p.visible = not vide
 	tole = Tole.new(PRECHAUFFEE_K)
 	tole.lieu = Tole.Lieu.FEU
 	depart = Tole.Lieu.FEU
@@ -146,6 +166,8 @@ func entrer(joueur: Node3D) -> void:
 	_figer(true)
 	_camera_avant = get_viewport().get_camera_3d()
 	camera.make_current()
+	if vide:
+		neuve()
 	_cadrer(1.0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	set_process_input(true)
@@ -198,7 +220,7 @@ func _input(event: InputEvent) -> void:
 
 
 func presser() -> void:
-	if scan >= 0.0 or trajet < 1.0:
+	if scan >= 0.0 or trajet < 1.0 or vide and survol != "tas":
 		return
 	match survol:
 		"feu":
@@ -218,7 +240,10 @@ func presser() -> void:
 			scanner()
 		"tas":
 			neuve()
-			deplacee.emit(Tole.Lieu.FEU)
+			if vide:
+				refusee.emit()
+			else:
+				deplacee.emit(Tole.Lieu.FEU)
 
 
 func _lacher() -> void:
@@ -233,7 +258,7 @@ func _lacher() -> void:
 
 ## Brasée, elle ne peut plus être remise à plat.
 func porter(vers: int) -> void:
-	if tole.lieu == vers or trajet < 1.0 or scan >= 0.0:
+	if vide or tole.lieu == vers or trajet < 1.0 or scan >= 0.0:
 		return
 	if tole.est_entamee():
 		refusee.emit()
@@ -261,6 +286,7 @@ func nommer(nom: String) -> void:
 	var piece := en_attente
 	piece.nom = nom
 	Etagere.ranger(piece)
+	_emporter(piece)
 	neuve()
 	faite.emit(piece)
 
@@ -269,9 +295,33 @@ func renoncer() -> void:
 	en_attente = null
 
 
+## La pièce part avec son cuivre. Ce qui a coulé reste au creuset.
+func _emporter(piece: PieceForgee) -> void:
+	creuset_kg += maxf(0.0, tole.masse_totale_kg() + tole.coule_kg - piece.masse_tole_kg)
+	vide = true
+
+
+## Simplification : la pièce en cours n'est pas gardée, son cuivre si. On retrouve une plaque brute.
+func etat() -> Dictionary:
+	return {"creuset_kg": creuset_kg, "vide": vide, "cage_vide": cage.vide}
+
+
+func reprendre(e: Dictionary) -> void:
+	creuset_kg = e.get("creuset_kg", 0.0)
+	vide = e.get("vide", false)
+	cage.vide = e.get("cage_vide", false)
+	for p in _plaques:
+		p.visible = not vide
+
+
 # --- Le temps ---
 
 func _physics_process(delta: float) -> void:
+	if vide:
+		if ouverte:
+			_viser()
+			_cadrer(1.0 - exp(-5.0 * delta))
+		return
 	if not ouverte and tole.plus_chaud_k() < Tole.T_AIR_K + 15.0:
 		return
 	if not ouverte and tole.lieu == Tole.Lieu.FEU:

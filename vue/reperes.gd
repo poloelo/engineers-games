@@ -17,6 +17,7 @@ const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler",
 const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "prise": "Ta machine", "crochet": "Ta machine", "siege": "Ta machine", "bateau": "Bateau"}
 const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"],
 		"interrupteur": ["Courant coupé", "Courant mis"], "rateau": ["Râteau levé", "Râteau baissé"], "plateau": ["Rampe levée", "Rampe baissée"]}
+const MANQUE_CUIVRE := "Casse un filon à la pioche et pose les morceaux devant l'atelier, ou garde-les dans ton sac"
 const SOUS_TENSION_V := 1.0
 const FROID_K := 700.0  # en dessous, le cuivre durcit sous les coups
 
@@ -206,6 +207,8 @@ func _machine(m: Machine, porte: String) -> Array:
 func _a_la_forge(f: Forge) -> Array:
 	if f.en_attente:
 		return ["", "", ""]
+	if f.vide:
+		return ["Il n'y a plus de cuivre", MANQUE_CUIVRE + "    E : sortir", "Prendre une plaque neuve" if f.survol == "tas" else ""]
 	var t := f.tole
 	var nom := "Forge"
 	var geste := ""

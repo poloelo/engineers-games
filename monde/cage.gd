@@ -7,6 +7,7 @@ extends Node3D
 ## V : élargir ou allonger. R : refondre. Entrée : terminer. Échap : partir.
 ##
 ## Simplification : l'anneau brut sort tout fait, et chaud, d'un four qu'on ne voit pas.
+## Son cuivre vient du creuset de la forge, et de ce que le joueur a apporté : Forge.prendre_cuivre().
 
 const Cage := preload("res://sim/cage.gd")
 const Ebauche := preload("res://sim/ebauche.gd")
@@ -32,6 +33,8 @@ const TOUCHES := {
 
 var cage: Cage
 var ouverte := false
+var vide := false  ## Plus d'anneau : il faut apporter du cuivre.
+var forge: Node3D  ## Sans elle, le cuivre ne manque jamais.
 var en_attente: PieceForgee  ## Scannée, pas encore nommée.
 var feu := false  ## Tenus à la souris, sur les boutons.
 var eau := false
@@ -54,8 +57,11 @@ func _batir() -> void:
 	add_child(corps)
 
 
-## Un anneau neuf. L'ancien est rendu à la fonte.
+## Un anneau neuf. L'ancien est rendu à la fonte, avec ce qui en a coulé.
 func refondre() -> void:
+	if forge and cage and not vide:
+		forge.creuset_kg += cage.ebauche.masse_totale_kg() + cage.ebauche.coule_kg
+	vide = forge != null and not forge.prendre_cuivre(Ebauche.MASSE_KG)
 	var large := cage.large if cage else true
 	cage = Cage.new()
 	cage.large = large
@@ -71,6 +77,8 @@ func entrer(joueur: Node3D) -> void:
 		return
 	ouverte = true
 	_joueur = joueur
+	if vide:
+		refondre()
 	_figer(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	entree.emit()
@@ -121,13 +129,13 @@ func _input(event: InputEvent) -> void:
 
 
 func frapper(marteau: int) -> void:
-	if cage.en_cage() and not cage.lance[marteau]:
+	if not vide and cage.en_cage() and not cage.lance[marteau]:
 		cage.lancer(marteau)
 		lance.emit(marteau)
 
 
 func terminer() -> void:
-	if en_attente or cage.ebauche.longueur_m() <= 0.0:
+	if vide or en_attente or cage.ebauche.longueur_m() <= 0.0:
 		return
 	en_attente = cage.ebauche.scanner()
 	relevee.emit(en_attente)
@@ -140,6 +148,9 @@ func nommer(nom: String) -> void:
 	var piece := en_attente
 	piece.nom = nom
 	Etagere.ranger(piece)
+	if forge:
+		forge.creuset_kg += maxf(0.0, cage.ebauche.masse_totale_kg() + cage.ebauche.coule_kg - piece.masse_tole_kg)
+		vide = true
 	refondre()
 	faite.emit(piece)
 
@@ -150,7 +161,7 @@ func renoncer() -> void:
 
 func _physics_process(delta: float) -> void:
 	# Quand personne ne regarde, ou pendant qu'il cherche un nom, la pièce attend au chaud.
-	if not ouverte or en_attente:
+	if not ouverte or en_attente or vide:
 		return
 	var vers := Ebauche.Milieu.CAGE
 	if feu or Input.is_physical_key_pressed(KEY_SPACE):

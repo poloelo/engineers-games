@@ -237,6 +237,7 @@ func commencer(etat: Dictionary) -> void:
 	_creer_phare()
 	_creer_cale()
 	_creer_forge()
+	forge.reprendre(etat.get("forge", {}))
 	if neuf:
 		_premieres_matieres()
 	for p: Dictionary in etat.get("poses", []):
@@ -336,6 +337,7 @@ func etat() -> Dictionary:
 	for nom in annexes:
 		e[nom] = annexes[nom].etat()
 	e.etagere = Etagere.en_liste()
+	e.forge = forge.etat()
 	return e
 
 
@@ -497,10 +499,25 @@ func _creer_forge() -> void:
 			mieux = note
 			ou = essai
 	_ancrer(forge, ou.x, ou.y, sol_m(ou.x, ou.y), atan2(-ou.x, ou.y))
+	forge.fournir = _cuivre_a_la_forge
 	forge.faite.connect(func(p: Forge.PieceForgee) -> void:
 		forge.sortir()
 		bleu.essayer(p))
 	forge.cage.faite.connect(bleu.essayer)  # elle reste ouverte dessous : Tab y ramène
+
+
+## Du cuivre pour l'atelier : le sac et ce qui traîne autour, sinon un dépôt tout près.
+func _cuivre_a_la_forge(kg: float) -> bool:
+	var ici := reperer(forge.global_position)
+	var cout := {"cuivre": kg}
+	if matieres_autour(ici.x, ici.y).cuivre + 1e-6 >= kg:
+		_prendre_autour(ici.x, ici.y, cout)
+		return true
+	var d := depot_pres(ici.x, ici.y, CHANTIER_M)
+	if not assez(d, cout):
+		return false
+	_payer(d, cout)
+	return true
 
 
 # --- Dépôt et matières ---

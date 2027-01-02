@@ -76,7 +76,7 @@ C'est le nouveau prototype à essayer : le grand cadre de fer, juste à droite d
 3. Quand elle devient rouge sombre, tenir Espace pour la remettre au feu. Trop longtemps, elle fond.
 4. « Modèle » dessine une forme à viser en pointillé. Ou frapper librement.
 5. Pour finir, tenir F pour la refroidir et donner quelques coups à froid : elle tient plus de pression. Trop de coups et elle se fend.
-6. Entrée, un nom, Entrée : elle arrive dans le monde bleu, sur un feu. Tab ramène à la cage, avec un anneau neuf.
+6. Entrée, un nom, Entrée : elle arrive dans le monde bleu, sur un feu. Tab ramène à la cage, avec un anneau neuf s'il reste du cuivre (voir La forge).
 
 ## La forge
 
@@ -89,7 +89,7 @@ C'est le premier test des pièces faites à la main. L'abri de planches est à 8
 5. Cliquer l'anneau bleu, donner un nom, Entrée. La pièce arrive dans le monde bleu, posée sur un feu.
 6. La regarder monter en pression. Elle cède là où elle est la plus mince. Elle reste dans la bande, à côté des autres.
 
-Le tas à gauche donne une plaque neuve. Les pièces toutes faites sont encore là : rien d'autre ne change dans la partie.
+Le tas à gauche refond la plaque, sans rien coûter. La première est donnée. Ensuite, chaque pièce finie emporte son cuivre (2 kg à la forge, 3 kg à la cage) : casse un filon à la pioche, pose les morceaux devant l'atelier ou garde-les dans ton sac, et reviens. En dev, F1, « Moi », « Filon devant moi ». Les pièces toutes faites sont encore là : rien d'autre ne change dans la partie.
 
 ## Le monde
 
