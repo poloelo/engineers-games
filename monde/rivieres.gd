@@ -1,6 +1,6 @@
 extends RefCounted
-## Les rivières de l'île et des terres du large. Elles ne sont pas dessinées : l'eau de pluie descend de
-## case en case jusqu'à la mer, et là où assez de pente se réunit, il y a une rivière.
+## Les rivières de l'île et des terres voisines. Elles ne sont pas dessinées : l'eau de pluie descend de
+## case en case jusqu'au lac, et là où assez de pente se réunit, il y a une rivière.
 ## Simplifié : une pluie égale partout, rien ne s'évapore, et l'eau ne change pas au cours de la partie.
 
 const Archipel := preload("res://monde/archipel.gd")
@@ -39,8 +39,8 @@ func tracer(archipel: Archipel, _reglages: Reglages, altitude_en: Callable) -> v
 	var jamais := func(_ou: Vector2) -> bool: return false
 	var bassins: Array[Array] = [[Vector2.ZERO, 1.28 * Archipel.ILE_M, CASE_ILE_M, 5, interdit]]
 	for terre in archipel.terres:
-		if terre.milieu != Archipel.FEU:
-			bassins.append([terre.ou, minf(1.2 * terre.rayon, 6000.0), CASE_TERRE_M, 4, jamais])
+		if terre.milieu in [Archipel.PRAIRIE, Archipel.FORET, Archipel.GLACE]:  # celles qui ont un lac
+			bassins.append([terre.ou, minf(1.2 * terre.rayon, 6000.0), CASE_TERRE_M, 3, jamais])
 	var trouvees: Array[Array] = []
 	trouvees.resize(bassins.size())
 	var un := func(i: int) -> void:
@@ -167,11 +167,14 @@ func _poser(passages: PackedVector2Array, debits: PackedFloat32Array, altitude_e
 	larges.append(larges[-1])
 	for passe in 2:
 		var bouge := points.duplicate()
+		var glisse := 0.0
 		for i in range(1, points.size() - 1):
 			var cote := (points[i + 1] - points[i - 1]).orthogonal().normalized() * 11.0
-			var g: float = altitude_en.call(points[i].x + cote.x, points[i].y + cote.y)
-			var d: float = altitude_en.call(points[i].x - cote.x, points[i].y - cote.y)
-			bouge[i] = points[i] - cote * clampf((g - d) / 8.0, -1.0, 1.0)
+			if i % 3 == 1:  # mesurer la pente tous les 24 m suffit
+				var g: float = altitude_en.call(points[i].x + cote.x, points[i].y + cote.y)
+				var d: float = altitude_en.call(points[i].x - cote.x, points[i].y - cote.y)
+				glisse = clampf((g - d) / 8.0, -1.0, 1.0)
+			bouge[i] = points[i] - cote * glisse
 		for i in range(2, points.size() - 2):
 			points[i] = 0.1 * bouge[i - 2] + 0.2 * bouge[i - 1] + 0.4 * bouge[i] + 0.2 * bouge[i + 1] + 0.1 * bouge[i + 2]
 	var r := Riviere.new()

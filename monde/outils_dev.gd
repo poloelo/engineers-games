@@ -176,19 +176,11 @@ func chercher_milieu(milieu: int) -> Vector2:
 
 func _poches(milieu: int) -> Array[Vector2]:
 	var a := jeu.archipel()
-	var zones: Array = a.zones.duplicate()
-	for t in a.terres:
-		zones.append_array(t.zones)
 	var liste: Array[Vector2] = []
-	for z: Archipel.Zone in zones:
+	for z in a.regions + jeu.planete.relief.cellules.poches:
 		if z.milieu != milieu:
 			continue
-		for ou in z.points if z.points else PackedVector2Array([z.ou]):
-			if z.anneau_m > 0.0:
-				for k in 8:
-					liste.append(ou + Vector2.from_angle(TAU * k / 8.0) * z.anneau_m)
-			else:
-				liste.append(ou)
+		liste.append(z.ou)
 	return liste
 
 
@@ -275,6 +267,7 @@ func lieux() -> Dictionary:
 			"Arbre géant": Array(jeu.planete.relief.geants).map(func(v: Vector2) -> Vector2: return v + Vector2(14.0, 0.0)),
 			"Grotte": jeu.planete.relief.grottes.liste.map(func(g: Dictionary) -> Vector2: return g.ou - g.sens * 6.0),
 			"Rivière": jeu.planete.relief.rivieres.liste.map(_au_bord),
+			"Point d'intérêt": jeu.planete.relief.interets.map(Relief.plan).filter(func(v: Vector2) -> bool: return v.length() < Archipel.RAYON_M and jeu.sol_m(v.x, v.y) > 1.0),
 			"Volcan": a.terres.filter(func(t: Dictionary) -> bool: return t.milieu == Archipel.FEU).map(
 					func(t: Dictionary) -> Vector2: return t.ou + Vector2(1.35 * Archipel.CRATERE_M, 0.0))}
 	for nom: String in l.keys():

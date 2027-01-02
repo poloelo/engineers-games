@@ -13,8 +13,8 @@ const Herbes := preload("res://vue/herbes.gd")
 const Textures := preload("res://vue/textures.gd")
 const Ciel := preload("res://vue/ciel.gd")
 
-const FINESSE := 2.5  # on découpe un morceau plus proche que tant de fois sa taille
-const FINESSE_FUSION := 2.8  # un peu plus loin, pour ne pas hésiter
+const FINESSE := 2.2  # on découpe un morceau plus proche que tant de fois sa taille
+const FINESSE_FUSION := 2.5  # un peu plus loin, pour ne pas hésiter
 const FINESSE_REPERE := 4.0  # fois plus fin sur ce qui se voit de loin : pitons, deuxième île
 const FINESSE_SOMMET := 2.0
 const FINESSE_LARGE := 0.5  # fois moins sur la mer profonde
@@ -45,6 +45,7 @@ class Noeud:
 	var abandonne := false
 	var surfaces: Array = []
 	var herbe := PackedFloat32Array()
+	var parent := PackedFloat64Array()  # hauteurs du morceau découpé, pour ne pas les recalculer
 
 	func _init(id: Vector4i, rayon_m: float) -> void:
 		morceau = Morceau.new(id, rayon_m)
@@ -85,7 +86,7 @@ func _ready() -> void:
 	planete.change.connect(_recommencer)
 	planete.astre_change.connect(_recommencer)
 	_ciel = Ciel.new(planete, soleil, ambiance.environment)
-	planete.change.connect(_ciel.peindre)
+	planete.change.connect(_ciel.oublier)
 	_suivre_origine()
 
 
@@ -146,6 +147,7 @@ func _process(_delta: float) -> void:
 	var oeil := planete.locale_de(camera.global_position)
 	if _oeil_vu and _taches.is_empty() and _voulus.is_empty() and _ecart_m(oeil, _oeil_vu) < _pas_oeil_m(oeil):
 		_taches_max = maxi(2, OS.get_processor_count() - 4)  # le paysage est prêt : le reste sert au jeu
+		_ciel.peindre_si_besoin()
 		return
 	if _oeil_vu and _ecart_m(oeil, _oeil_vu) > VOL_M:
 		_taches_max = maxi(2, OS.get_processor_count() - 1)  # en vol rapide, le sol passe avant le reste
@@ -198,6 +200,7 @@ func _parcourir(noeud: Noeud, oeil: Position) -> void:
 			var id := noeud.morceau.id
 			for k in 4:
 				noeud.enfants.append(Noeud.new(Vector4i(id.x, id.y + 1, 2 * id.z + (k & 1), 2 * id.w + (k >> 1)), planete.sol.rayon_m))
+				noeud.enfants[k].parent = noeud.morceau.hauteurs
 		var prets := true
 		for enfant in noeud.enfants:
 			if enfant.etat != Etat.PRET:
@@ -241,7 +244,8 @@ func _lancer() -> void:
 ## Hors du fil principal.
 func _calculer(noeud: Noeud) -> void:
 	var m := noeud.morceau
-	m.calculer(planete.sol)
+	m.calculer(planete.sol, noeud.parent)
+	noeud.parent = PackedFloat64Array()
 	noeud.finesse = _finesse(m)
 	# Un sommet peut passer entre les mailles : on compte une maille de plus en hauteur, et le
 	# relief le plus haut près des repères. Le morceau déborde aussi de son centre.

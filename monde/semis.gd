@@ -95,6 +95,9 @@ const GRAND_JARDIN := 1.5  # fois plus large, donc 2,25 fois plus lourd : il lui
 const GRAND_BALLONS := 32
 
 
+const CELLULE_M := 122.0  # côté de la cellule à laquelle se rapportent les nombres de SEMIS
+
+
 class Cellule:
 	var id: Vector4i
 	var centre := Position.new()
@@ -107,10 +110,12 @@ class Cellule:
 
 
 var _relief: Relief
+var _surface := 1.0  ## D'une cellule, par rapport à celles pour lesquelles les nombres de SEMIS sont donnés.
 
 
 func _init(relief: Relief) -> void:
 	_relief = relief
+	_surface = pow(0.5 * PI * relief.rayon_m / (1 << (NIVEAU + relief.niveau_fin - 13)) / CELLULE_M, 2.0)
 
 
 func semer(id: Vector4i) -> Cellule:
@@ -138,7 +143,7 @@ func semer(id: Vector4i) -> Cellule:
 			for semis: Array in SEMIS[m]:
 				if fine != (semis[0] in PETITS):
 					continue
-				var nb: float = semis[1] * _relief.reglages.densite
+				var nb: float = semis[1] * _relief.reglages.densite * _surface
 				for i in int(nb + hasard.randf()):
 					_poser(c, m, semis, hasard)
 	if fine:
@@ -205,7 +210,7 @@ func _poser(c: Cellule, milieu: int, semis: Array, hasard: RandomNumberGenerator
 
 ## Au pied des parois, les blocs qui en sont tombés.
 func _eboulis(c: Cellule, hasard: RandomNumberGenerator) -> void:
-	for i in int(16.0 * _relief.reglages.densite):
+	for i in int(16.0 * _relief.reglages.densite * _surface):
 		var d := _direction(c.id, hasard.randf(), hasard.randf())
 		var tour := hasard.randf_range(0.0, TAU)
 		var h := _relief.altitude_m(d[0], d[1], d[2])

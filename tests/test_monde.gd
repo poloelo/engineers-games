@@ -182,3 +182,58 @@ func test_jardins_portes() -> bool:
 	var poids_kg := PI * 12.0 * 12.0 * 30.0
 	print("       jardin : %.0f kg portés, %.0f kg à porter" % [porte_kg, poids_kg])
 	return absf(porte_kg - 13797.0) < 100.0 and poids_kg < porte_kg
+
+
+## L'eau commande : un désert n'est jamais au bord d'un lac, un marais n'en est jamais loin.
+func test_milieux_suivent_l_eau() -> bool:
+	var relief := Relief.new(8)
+	var deserts := 0
+	for c in relief.cellules.liste:
+		if is_finite(c.plan.x):
+			continue
+		if c.milieu == Archipel.ROUGE:
+			deserts += 1
+			if c.pas_de_l_eau < 2:
+				return false
+		elif c.milieu == Archipel.MARAIS and c.pas_de_l_eau != 1:
+			return false
+	return deserts > 100
+
+
+## Un chemin s'arrête au premier qu'il rencontre : deux chemins ne se touchent qu'au bout de l'un d'eux.
+func test_chemins_sans_croisement() -> bool:
+	var ok := true
+	for graine in [8, 21, 777, 1234]:
+		var traces := Relief.new(graine).archipel.traces
+		for i in traces.size():
+			for j in i:
+				for a in range(6, traces[i].size() - 7):
+					for b in range(6, traces[j].size() - 7):
+						var p := traces[i]
+						var q := traces[j]
+						if absf(p[a].x - q[b].x) > 20.0 or absf(p[a].y - q[b].y) > 20.0:
+							continue
+						if Geometry2D.segment_intersects_segment(Vector2(p[a].x, p[a].y), Vector2(p[a + 1].x, p[a + 1].y), Vector2(q[b].x, q[b].y), Vector2(q[b + 1].x, q[b + 1].y)) != null:
+							print("  graine %d : les chemins %d et %d se croisent en %s" % [graine, j, i, p[a]])
+							ok = false
+	return ok
+
+
+## Des points d'intérêt partout sur la terre ferme, jamais deux côte à côte, jamais très loin du suivant.
+func test_points_d_interet_bien_repartis() -> bool:
+	var relief := Relief.new(8)
+	var nus := 0
+	var pris := {}
+	for d in relief.interets:
+		pris[d] = true
+	for c in relief.cellules.liste:
+		if c.eau or is_finite(c.plan.x):
+			continue
+		var voisins := 0
+		for j in c.voisines:
+			voisins += int(relief.cellules.liste[j].d in pris)
+		if c.d in pris and voisins > 0:
+			print("  deux points d'intérêt dans des cellules voisines")
+			return false
+		nus += int(c.d not in pris and voisins == 0)
+	return relief.interets.size() > 1000 and nus < 20

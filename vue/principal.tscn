@@ -21,6 +21,7 @@
 [ext_resource type="Script" path="res://monde/recolte.gd" id="recolte"]
 [ext_resource type="Script" path="res://vue/recolte.gd" id="vue_recolte"]
 [ext_resource type="Script" path="res://vue/rivieres.gd" id="vue_rivieres"]
+[ext_resource type="Script" path="res://vue/cubes.gd" id="vue_cubes"]
 
 [ext_resource type="Script" path="res://vue/reperes.gd" id="reperes"]
 
@@ -95,6 +96,12 @@ decor = NodePath("../Decor")
 process_mode = 3
 script = ExtResource("vue_rivieres")
 planete = NodePath("../Atelier/Planete")
+
+[node name="Cubes" type="Node3D" parent="." node_paths=PackedStringArray("planete", "camera")]
+process_mode = 3
+script = ExtResource("vue_cubes")
+planete = NodePath("../Atelier/Planete")
+camera = NodePath("../Atelier/Joueur/Camera")
 
 [node name="Debug" type="CanvasLayer" parent="." node_paths=PackedStringArray("planete", "monde_bleu", "jeu")]
 process_mode = 3

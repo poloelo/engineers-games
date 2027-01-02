@@ -32,6 +32,8 @@ var fonds := PackedVector2Array()  ## Pour la mer : altitude du fond, part de ma
 var mer := PackedVector3Array()  ## Le même carré au niveau zéro. Vide si tout est hors de l'eau.
 var normales_mer := PackedVector3Array()
 
+var hauteurs := PackedFloat64Array()  ## Altitudes, avec un rang de plus de chaque côté.
+
 var _perces: Dictionary[int, bool] = {}  ## Carreaux ouverts par l'entrée d'une grotte.
 
 
@@ -40,7 +42,8 @@ func _init(p_id: Vector4i, rayon_m := Relief.RAYON_M) -> void:
 	taille_m = 0.5 * PI * rayon_m / (1 << id.y)
 
 
-func calculer(relief: Relief) -> void:
+## parent : les hauteurs du morceau deux fois plus grand qui contient celui-ci. Un sommet sur quatre y est déjà.
+func calculer(relief: Relief, parent := PackedFloat64Array()) -> void:
 	var n: Vector3i = Cube.FACES[id.x][0]
 	var a: Vector3i = Cube.FACES[id.x][1]
 	var b: Vector3i = Cube.FACES[id.x][2]
@@ -68,8 +71,10 @@ func calculer(relief: Relief) -> void:
 	points.resize(large * large)
 	var hauts := PackedVector3Array()
 	hauts.resize(large * large)
-	var h := PackedFloat64Array()
+	var h := hauteurs
 	h.resize(large * large)
+	# Où commence ce morceau dans la grille de son parent.
+	var debut := (id.w & 1) * (COTES / 2) * large + (id.z & 1) * (COTES / 2)
 	var plus_bas := INF
 	var connues: Array[Array] = []
 	connues.resize(large * large)
@@ -85,7 +90,8 @@ func calculer(relief: Relief) -> void:
 			x /= l
 			y /= l
 			z /= l
-			var altitude := relief.altitude_m(x, y, z, trouvees)
+			# Au rang i est le sommet i - 1 : les sommets pairs sont aussi ceux du parent.
+			var altitude := parent[debut + (j + 1) / 2 * large + (i + 1) / 2] if parent and i & j & 1 else relief.altitude_m(x, y, z, trouvees)
 			var r := relief.rayon_m + altitude
 			var k := j * large + i
 			points[k] = Vector3(x * r - cx, y * r - cy, z * r - cz)

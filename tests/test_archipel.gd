@@ -53,14 +53,14 @@ func _ile2_visible_deg(oeil: Vector2) -> float:
 
 
 func test_horizon_calcule_a_la_main() -> bool:
-	# Œil à 2 m : horizon à racine(2 x 159155 x 2) = 798 m. Un sommet de 300 m se cache
-	# 9772 m plus loin. Total : 10,57 km, moins que les 22 km de la deuxième île.
+	# Œil à 2 m : horizon à racine(2 x 127324 x 2) = 713,7 m. Un sommet de 300 m se cache
+	# 8740,4 m plus loin. Total : 9,45 km, moins que les 19 km de la deuxième île.
 	var horizon := sqrt(2.0 * Relief.RAYON_M * 2.0) + sqrt(2.0 * Relief.RAYON_M * Archipel.ILE2_HAUT_M)
-	# De 1000 m : 17 841 + 9772 = 27,6 km, plus que 22 km.
+	# De 1000 m : 15 957 + 8740 = 24,7 km, plus que 19 km et le recul du sommet.
 	var du_sommet := sqrt(2.0 * Relief.RAYON_M * 1000.0) + sqrt(2.0 * Relief.RAYON_M * Archipel.ILE2_HAUT_M)
-	return (_entre("distance de l'île 2", _relief.archipel.ile2.length(), 21900.0, 22100.0)
-			and _entre("portée de la plage", horizon, 10560.0, 10580.0)
-			and _entre("portée du sommet", du_sommet, 27600.0, 27630.0))
+	return (_entre("distance de l'île 2", _relief.archipel.ile2.length(), 18900.0, 19100.0)
+			and _entre("portée de la plage", horizon, 9444.0, 9464.0)
+			and _entre("portée du sommet", du_sommet, 24682.0, 24712.0))
 
 
 func test_ile2_invisible_de_la_plage() -> bool:

@@ -21,6 +21,7 @@ var _soleil: DirectionalLight3D
 var _air: Environment
 var _matiere: ShaderMaterial
 var _tache := -1
+var _a_peindre := false
 var _images: Array[Image] = []
 
 
@@ -29,7 +30,7 @@ func _init(planete: Planete, soleil: DirectionalLight3D, air: Environment) -> vo
 	_soleil = soleil
 	_air = air
 	_matiere = air.sky.sky_material as ShaderMaterial
-	peindre()
+	oublier()
 
 
 func attendre() -> void:
@@ -38,8 +39,8 @@ func attendre() -> void:
 		_tache = -1
 
 
-## Peint les planètes hors du fil principal. D'ici là, elles ont leur couleur moyenne.
-func peindre() -> void:
+## Les planètes vues du ciel reprennent leur couleur moyenne, en attendant d'être peintes.
+func oublier() -> void:
 	attendre()
 	_images.clear()
 	for f in _planete.astres:
@@ -47,6 +48,14 @@ func peindre() -> void:
 		unie.fill(MERS[f.mer])
 		_images.append(unie)
 	_donner()
+	_a_peindre = true
+
+
+## Peint les planètes hors du fil principal, une fois que le sol autour du joueur est prêt : il passe avant.
+func peindre_si_besoin() -> void:
+	if not _a_peindre:
+		return
+	_a_peindre = false
 	var reliefs := _planete.reliefs.duplicate()
 	var fiches := _planete.astres.duplicate()
 	var images := _images

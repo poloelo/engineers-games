@@ -21,9 +21,9 @@ func _proche(nom: String, valeur: float, attendu: float, tolerance: float) -> bo
 	return false
 
 
-func test_tour_de_1000_km() -> bool:
-	# 2 pi x 159 155 = 1 000 000,3 m.
-	return _proche("tour", TAU * Relief.RAYON_M, 1000000.0, 1.0)
+func test_tour_de_800_km() -> bool:
+	# 2 pi x 127 324 = 800 000,3 m.
+	return _proche("tour", TAU * Relief.RAYON_M, 800000.0, 1.0)
 
 
 func test_altitude_identique_a_chaque_appel() -> bool:
