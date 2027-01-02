@@ -11,6 +11,8 @@ const Roche := preload("res://sim/roche.gd")
 const JEU := 0.97  # les formes solides sont un peu plus petites, pour que deux voisins ne se repoussent pas
 const CHOC_MIN_M_S := 0.8
 const ETOILES := 24
+const PAS_M := 0.01  # au-delà, on regarde si le centre a traversé quelque chose
+const SAUT_M := 0.5  # au-delà de sa vitesse, ce n'est pas un mouvement : le monde a été recentré, ou on l'a posé ailleurs
 
 var sim: Roche
 var rang := 0
@@ -19,6 +21,7 @@ var teinte := Color.WHITE
 
 var _dessin := MeshInstance3D.new()
 var _v_avant := Vector3.ZERO
+var _centre_avant := Vector3.INF
 var _eclats: Array[Node3D] = []  # les étoiles blanches laissées par la pointe
 var _formes := {}  # morceau -> sa forme solide
 var _formes_de := -1
@@ -66,6 +69,7 @@ func recouper() -> void:
 
 
 func refaire() -> void:
+	_centre_avant = Vector3.INF
 	_dessin.set_meta("modele", Blocs.nom(rang))
 	for i: int in _formes.keys():
 		if _formes_de != rang or i not in sim.presents or i in sim.ronges and _tailles.get(i, 0.0) != sim.ronges[i].volume_m3:
@@ -148,6 +152,32 @@ func _physics_process(duree: float) -> void:
 	_v_avant = linear_velocity
 	if choc.length() > CHOC_MIN_M_S:
 		secoue.emit(0.5 * mass * choc.length_squared())
+	_rester_dehors(duree)
+
+
+## Le sol et les parois sont des surfaces sans épaisseur : un caillou coincé sous un gros bloc finit par passer au travers,
+## puis tombe sans fin. Son centre reste donc du côté d'où il vient. Il perd la vitesse qui l'enfonçait, rien d'autre.
+func _rester_dehors(duree: float) -> void:
+	var centre := global_transform * center_of_mass
+	var pas := centre.distance_to(_centre_avant) if _centre_avant.is_finite() else INF
+	if pas < PAS_M:
+		return  # sans oublier d'où l'on vient : une traversée lente se voit aussi
+	if pas < SAUT_M + 2.0 * duree * maxf(linear_velocity.length(), _v_avant.length()):
+		var q := PhysicsRayQueryParameters3D.create(_centre_avant, centre, Formes.SOLIDE)
+		q.hit_back_faces = false
+		var exclus: Array[RID] = [get_rid()]
+		for i in 4:
+			q.exclude = exclus
+			var v := get_world_3d().direct_space_state.intersect_ray(q)
+			if v.is_empty():
+				break
+			if v.collider is StaticBody3D:
+				global_position += v.position + 0.05 * v.normal - centre
+				linear_velocity -= minf(0.0, linear_velocity.dot(v.normal)) * v.normal
+				centre = v.position + 0.05 * v.normal
+				break
+			exclus.append(v.rid)  # une autre roche : on regarde derrière
+	_centre_avant = centre
 
 
 func loin_de(p: Vector3) -> bool:

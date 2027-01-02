@@ -337,10 +337,12 @@ func test_grotte_filons_et_bouchon(p_arbre: SceneTree) -> bool:
 	var derriere: Vector3 = g.points[b + 2]
 	jeu.teleporter(devant.x, devant.y, devant.z + 0.95)
 	var decor: Node3D = scene.get_node("Decor")
-	for i in 600:
+	# Le sol et le bouchon arrivent quand leurs calculs sont finis, plus ou moins vite selon l'ordinateur.
+	for i in 2400:
 		await _attendre(1)
 		jeu.teleporter(devant.x, devant.y, devant.z + 0.95)
-		if jeu._toucher(jeu.point(devant.x, devant.y, devant.z + 1.5), -3.0 * jeu.joueur.up_direction):
+		var a_hauteur := jeu.point(devant.x, devant.y, devant.z + 1.3)
+		if jeu._toucher(a_hauteur, -3.0 * jeu.joueur.up_direction) and jeu._toucher(a_hauteur, jeu.point(derriere.x, derriere.y, derriere.z + 1.3) - a_hauteur):
 			break
 		OS.delay_msec(10)
 	await _attendre(30)
@@ -352,24 +354,45 @@ func test_grotte_filons_et_bouchon(p_arbre: SceneTree) -> bool:
 	# Une machine qui frappe à 3000 J : le bouchon finit par tomber en morceaux.
 	var gros := Outil.pioche()
 	var coups := 0
+	var ecartes := 0
 	var h := RandomNumberGenerator.new()
 	h.seed = 1
 	var ouvert := false
-	while coups < 400 and not ouvert:
+	while coups + ecartes < 400 and not ouvert:
 		var vise := but + jeu.joueur.up_direction * h.randf_range(-0.9, 1.2) + jeu.joueur.global_basis.x * h.randf_range(-1.0, 1.0)
 		v = jeu._toucher(oeil, (vise - oeil) * 1.2)
-		if v:
+		if v and v.collider is Bloc and not v.collider.ancre and v.collider.mass < 49.0:
+			# Ce que deux bras soulèvent, on l'écarte derrière soi au lieu de taper dedans.
+			var loin: Vector3 = g.points[b - 5]
+			v.collider.global_position += jeu.point(loin.x, loin.y, loin.z + 1.0) - v.collider.global_transform * v.collider.center_of_mass
+			v.collider.linear_velocity = Vector3.ZERO
+			ecartes += 1
+		elif v:
 			_regarder(vise)
 			gros.vitesse_m_s = sqrt(2.0 * 3000.0 / gros.tete_kg)
 			recolte.frapper(gros, v)
 			coups += 1
 		await _attendre(3)
-		# Les déblais restent par terre : on regarde si l'on peut passer par-dessus.
+		# Les gros déblais restent par terre : on regarde si l'on peut passer par-dessus.
 		ouvert = jeu._toucher(oeil + 0.5 * jeu.joueur.up_direction, but - oeil).is_empty()
 	await _attendre(240)
-	ok = _dire("Ouvert en coups de 3000 J", ouvert, coups) and ok
+	ok = _dire("Ouvert en coups de 3000 J, et cailloux écartés", ouvert, [coups, ecartes]) and ok
 	var libres := recolte.vivants.filter(func(r: RigidBody3D) -> bool: return not r.ancre and r is Bloc and r.rang >= Blocs.BOUCHON)
 	var perdus := libres.filter(func(r: RigidBody3D) -> bool: return jeu.reperer(r.global_transform * r.center_of_mass).z < derriere.z - 0.6)
 	ok = _dire("Morceaux tombés sous le sol, sur %d" % libres.size(), perdus.is_empty() and libres.size() > 3, perdus.size()) and ok
+	# Un caillou poussé à travers le sol, comme sous un gros bloc : il ressort, entier.
+	var caillou: Bloc = libres.reduce(func(x: Bloc, y: Bloc) -> Bloc: return x if x.mass < y.mass else y)
+	var haut := jeu.joueur.up_direction
+	var kg := caillou.mass
+	var sol := jeu._toucher(jeu.point(devant.x, devant.y, devant.z + 1.0), -3.0 * haut)
+	caillou.global_position += sol.position + 0.1 * haut - caillou.global_transform * caillou.center_of_mass
+	caillou.linear_velocity = Vector3.ZERO
+	caillou.sleeping = false
+	await _attendre(2)
+	caillou.global_position -= 0.25 * haut
+	caillou.linear_velocity = -6.0 * haut
+	await _attendre(60)
+	var dessus: float = (caillou.global_transform * caillou.center_of_mass - sol.position).dot(haut)
+	ok = _dire("Poussé sous le sol, un caillou ressort (m)", dessus > -0.1 and caillou.mass == kg, dessus) and ok
 	_fermer()
 	return ok
