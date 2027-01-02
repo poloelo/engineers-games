@@ -34,6 +34,7 @@ Sens des dépendances : `vue` -> `monde` -> `sim`. Jamais l'inverse.
 
 ## Façon de travailler
 
+- Le cap est `SESSION-10H.md` : des passages de jeu complets, pensés pour le monde bleu et le monde réel à la fois (demande de Paul, 02/01/2027).
 - Lire la fiche en cours, et ne faire que ce qu'elle demande.
 - S'arrêter dès que ses conditions de fin sont remplies.
 - Pas de système « pour plus tard », pas de plugin, pas d'asset externe sans accord.

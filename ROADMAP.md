@@ -1,3 +1,5 @@
+> Remplacé par `SESSION-10H.md` le 02/01/2027. Gardé pour l'histoire.
+
 # ROADMAP : un jeu complet, brouillon
 
 Un gros jeu grossier, plein de choses, qu'on peut finir et qui ne plante pas. Moche, ce n'est pas grave.

@@ -32,3 +32,15 @@ Hors de la tâche en cours. À trier avec Paul.
 - Arracher un arbre entier avec le treuil, ou aider la hache en tirant pendant la coupe. Poulies de renvoi accrochées à un arbre. Hisser une charge.
 - Un câble qui chauffe et fond quand trop de courant y passe, et des sections à choisir. Des poteaux pour le tenir en l'air.
 - Chariot : marche arrière et boîte de vitesses montées par le joueur (pignon intermédiaire, deux embrayages), crochet d'attelage fixe, remorque, plateau qui bascule pour décharger, lever du râteau fait par la machine, herse qui creuse, sol mou où l'on s'enfonce.
+
+## Situations où une machine sert, sans voiture ni récolte (Paul, 02/01/2027)
+
+Principe : un lieu pose un problème, le jeu ne dit jamais quelle machine construire, et on peut toujours faire sans.
+
+- Ascenseur de falaise : treuil, contrepoids, frein.
+- Canyon : pont levant, ou nacelle tirée par un câble.
+- Grotte noyée : une pompe tourne pendant qu'on explore.
+- Phare qui s'allume seul chaque soir (Paul aime l'idée) : horloge posée dehors et remontée à la main, came sur un axe lent qui actionne un interrupteur, pile. Il faut le jour et la nuit, essayés puis rangés.
+- Porte ancienne qui s'ouvre à une vitesse précise, ou à un rythme.
+- Défis : lancer un rocher, sonner une cloche de loin, jouer une mélodie aux sifflets.
+- Planète de glace : abri chauffé. Planète toxique : abri ventilé. En pause avec les planètes.
