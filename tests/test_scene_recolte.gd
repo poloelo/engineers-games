@@ -7,6 +7,8 @@ const Bois := preload("res://monde/bois.gd")
 const Bloc := preload("res://monde/bloc.gd")
 const Blocs := preload("res://monde/blocs.gd")
 const Arbres := preload("res://monde/arbres.gd")
+const Exemples := preload("res://sim/exemples.gd")
+const Tronc := preload("res://sim/tronc.gd")
 
 var scene: Node
 var jeu: Jeu
@@ -256,6 +258,29 @@ func test_chantier_paye_avec_ce_qui_traine(p_arbre: SceneTree) -> bool:
 	for quoi: String in cout:
 		pire = maxf(pire, absf(avant[quoi] - cout[quoi] - apres[quoi]))
 	ok = _dire("Écart sur ce qui reste (kg)", pire < 1e-4, pire) and ok
+	_fermer()
+	return ok
+
+
+## Un rondin se donne à la machine, même en visant sa manette.
+func test_rondin_donne_par_la_manette(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	jeu._creer_machine(Exemples.machine_reglee(), {}, 0.5, 9.0, jeu.sol_m(0.5, 9.0), 0.0)
+	await _attendre(3)
+	var machine := jeu.machines[-1]
+	var manette: Node3D = machine.get_children().filter(func(n: Node) -> bool: return n.has_meta("manette"))[0]
+	var p := jeu.reperer(manette.global_position + machine.global_basis.z * 1.5)
+	jeu.teleporter(p.x, p.y, jeu.sol_m(p.x, p.y) + 0.87)
+	await _attendre(3)
+	_regarder(manette.global_position)
+	var ok := _dire("C'est bien la manette qu'on vise", jeu.role_vise() == "manette", jeu.role_vise())
+	var b: Bois = Bois.creer(Tronc.new(PackedVector2Array([Vector2(0.0, 0.06), Vector2(0.5, 0.06)])), "prairie_arbre_b", 1.0, false, false)
+	var oeil := jeu.joueur.oeil()
+	recolte._ajouter(b, Transform3D(oeil.basis, oeil.origin - oeil.basis.z * 0.8))
+	var kg := b.masse_bois_kg()
+	recolte.saisir(b, b.global_transform * b.center_of_mass)
+	recolte.appuyer()
+	ok = _dire("Reçu dans le foyer (kg sur %.3f)" % kg, recolte.tenu == null and absf(machine.posee.bois_kg - kg) < 1e-6, machine.posee.bois_kg) and ok
 	_fermer()
 	return ok
 

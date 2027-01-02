@@ -14,7 +14,7 @@ const Habillage := preload("res://vue/habillage.gd")
 const OBJETS := {"bois": "Bûche", "pierre": "Pierre", "cuivre": "Cuivre", "seau": "Seau"}
 const RESERVES := {"bois": "Réserve de bois", "pierre": "Réserve de pierre", "cuivre": "Réserve de cuivre"}
 const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler", "anneau": "Anneau : relever la pièce", "tas": "Prendre une plaque neuve"}
-const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "bateau": "Bateau"}
+const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "bateau": "Bateau"}
 const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"]}
 const FROID_K := 700.0  # en dessous, le cuivre durcit sous les coups
 
