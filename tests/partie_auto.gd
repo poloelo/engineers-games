@@ -14,6 +14,7 @@ const Formes := preload("res://monde/formes.gd")
 const Recolte := preload("res://monde/recolte.gd")
 const Bois := preload("res://monde/bois.gd")
 const Bloc := preload("res://monde/bloc.gd")
+const Blocs := preload("res://monde/blocs.gd")
 const Arbres := preload("res://monde/arbres.gd")
 
 const PORTABLE_KG := 46.0
@@ -236,7 +237,7 @@ func _amasser(cout: Dictionary) -> void:
 ## Un bloc : la pioche dans ses fentes, jusqu'à en détacher assez, puis le chantier.
 func _casser(quoi: String, kg: float, tour: int, livrer := _au_chantier) -> void:
 	await _outil("pioche")
-	var blocs := recolte.vivants.filter(func(v: RigidBody3D) -> bool: return v is Bloc and v.ancre and Recolte._matieres_kg(v)[quoi] > 5.0)
+	var blocs := recolte.vivants.filter(func(v: RigidBody3D) -> bool: return v is Bloc and v.ancre and not Blocs.est_gros(v.rang) and Recolte._matieres_kg(v)[quoi] > 5.0)
 	await _verifier(not blocs.is_empty(), "plus de bloc de %s" % quoi)
 	var avant := recolte.vivants.duplicate()
 	var bloc: Bloc = blocs[tour % blocs.size()]  # coincé devant l'un, il passe au suivant

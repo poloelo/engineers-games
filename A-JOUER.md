@@ -118,7 +118,7 @@ Pour essayer tout de suite : F1, « Moi », « Foreuse » ou « Chariot à marte
 1. Prendre la hache et la pioche. Abattre un arbre, le débiter, casser un bloc de roche et un bloc taché de vert, et amener les morceaux en tas, pas trop loin de la mare.
 2. Tab : régler la machine. Tab encore, puis B au milieu des morceaux. Les jauges disent ce qui manque. Il faut environ 100 kg de pierre, 15 kg de bois et 5 kg de cuivre.
 3. Donner à la machine un rondin et deux seaux d'eau. Les seaux et l'eau sont à la mare. E pour allumer, attendre la pression, E pour lancer.
-4. À moins de 9 m de la roue de la pompe, une courroie se met seule. Quand l'eau a baissé, traverser le couloir et prendre le cuivre.
+4. Casser d'autres filons, les blocs tachés de vert, jusqu'à 25 kg de cuivre environ, et les emporter. La machine se démonte avec X et rend tout.
 5. Suivre la lumière rose, jusqu'à la plage (environ 2,6 km). Construire le bateau sur la cale avec E : 20 bûches et 20 kg de cuivre.
 6. Poser une machine dans le bateau (B en le regardant), la charger, la lancer, monter avec E.
 7. Aller s'échouer sur le rocher, descendre avec E, puis E au pied de la tour.
