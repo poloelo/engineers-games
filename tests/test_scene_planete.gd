@@ -12,7 +12,9 @@ func _ouvrir(arbre: SceneTree) -> Node3D:
 	await arbre.process_frame
 	arbre.root.add_child(atelier)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	# Un plateau mince sur une caisse : un corps qui ne tient que sur un autre est le plus fragile.
+	# Un plateau mince sur une caisse fixe, comme l'était la casserole sur son fourneau.
+	# Une caisse libre, posée sur le terrain, se retasse d'un dixième de millimètre après un recentrage :
+	# ce serait mesurer le sol, pas le recentrage.
 	var planete: Planete = atelier.get_node("Planete")
 	for lot: Array in [["Caisse", Vector3(0.5, 0.4, 0.5), 0.21], ["Plateau", Vector3(0.3, 0.02, 0.3), 0.425]]:
 		var corps := RigidBody3D.new()
@@ -21,6 +23,7 @@ func _ouvrir(arbre: SceneTree) -> Node3D:
 		forme.shape.size = lot[1]
 		corps.name = lot[0]
 		corps.add_child(forme)
+		corps.freeze = lot[0] == "Caisse"
 		atelier.add_child(corps)
 		corps.global_transform = planete.repere_depart() * Transform3D(Basis(), Vector3(0.9, lot[2], 0.0))
 		planete.objets.append(corps)
