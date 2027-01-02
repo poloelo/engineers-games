@@ -9,6 +9,7 @@ const PAS_S := 1.0 / 60.0
 
 var _vue := SubViewport.new()
 var _bleu := MondeBleu.new()
+var _en_volume := false  # vrai dans test_bleu_volume.gd : les mêmes gestes, la feuille vue de biais
 
 
 func _verifier(cas: String, ok: bool) -> bool:
@@ -25,6 +26,7 @@ func _ouvrir(arbre: SceneTree) -> void:
 	_vue.add_child(_bleu)
 	await arbre.process_frame
 	_bleu.visible = true
+	_bleu.en_volume = _en_volume
 	# Le temps avance à la main, sans attendre l'horloge.
 	_bleu.set_process(false)
 
@@ -65,8 +67,8 @@ func _tirer(de_px: Vector2, vers_px: Vector2) -> void:
 	_bouton(vers_px, false)
 
 
-func _px(ici: Vector2) -> Vector2:
-	return _bleu.transform * ici
+func _px(ici: Vector2, z_m := 0.0) -> Vector2:
+	return _bleu.toile(ici, z_m) if _en_volume else _bleu.transform * ici
 
 
 ## Prend une pièce dans la bande et la lâche là. Renvoie son nom.
@@ -76,7 +78,7 @@ func _poser(type: String, ici: Vector2) -> String:
 
 
 func _relier(de: String, port_de: String, vers: String, port_vers: String) -> void:
-	_tirer(_px(_bleu.place_attache(de, port_de)), _px(_bleu.place_attache(vers, port_vers)))
+	_tirer(_px(_bleu.place_attache(de, port_de), _bleu.z_attache_m(de, port_de)), _px(_bleu.place_attache(vers, port_vers), _bleu.z_attache_m(vers, port_vers)))
 
 
 func _nb(type: String) -> int:
@@ -96,12 +98,13 @@ func _lancer() -> float:
 	var centre := Pieces.position(_bleu.plan.pieces[id])
 	var r := 0.7 * Pieces.rayon_m(_bleu.plan.pieces[id])
 	var angle := 0.4
-	_bouger(_px(centre + Vector2.from_angle(angle) * r))
-	_bouton(_px(centre + Vector2.from_angle(angle) * r), true)
+	var z: float = _bleu.z_poignee_m(id)
+	_bouger(_px(centre + Vector2.from_angle(angle) * r, z))
+	_bouton(_px(centre + Vector2.from_angle(angle) * r, z), true)
 	for i in 90:
 		angle += sens * 8.0 * PAS_S
-		_bouger(_px(centre + Vector2.from_angle(angle) * r))
-	_bouton(_px(centre + Vector2.from_angle(angle) * r), false)
+		_bouger(_px(centre + Vector2.from_angle(angle) * r, z))
+	_bouton(_px(centre + Vector2.from_angle(angle) * r, z), false)
 	for i in 60 * 12:
 		_image()
 	return sens * _bleu.mecanisme.axes.vitesse_rad_s[_bleu.mecanisme.axe_de[id]]
@@ -117,7 +120,7 @@ func _suivre(nom: String) -> bool:
 		var s := _bleu.suite
 		if s.has("piece"):
 			var modele: Dictionary = _bleu.calque.pieces[s.piece]
-			_tirer(_bleu.case_de(modele.type).get_center(), _px(Pieces.position(modele)) + Vector2(11.0, -10.0))
+			_tirer(_bleu.case_de(modele.type).get_center(), _px(Pieces.position(modele), Pieces.profondeur_m(modele)) + Vector2(11.0, -10.0))
 		else:
 			_relier(s.de, s.port_de, s.vers, s.port_vers)
 		_image()

@@ -33,7 +33,7 @@ const CADRES := {
 	"interrupteur": Rect2(-0.4, -0.12, 0.8, 0.45), "dynamo": Rect2(-1.25, -0.6, 2.3, 1.4),
 	"horloge": Rect2(-0.65, -0.75, 1.5, 1.35), "marteau_a_ressort": Rect2(-0.6, -0.42, 1.1, 0.8), "pile_et_moteur": Rect2(-0.95, -1.1, 1.6, 1.7),
 	"courant_au_loin": Rect2(-1.25, -0.65, 2.4, 1.5), "machine_reglee": Rect2(-1.5, -0.45, 1.9, 1.3),
-	"moteur": Rect2(-1.5, -0.45, 1.9, 1.3), "avec_marteau": Rect2(-1.5, -0.75, 1.9, 1.6),
+	"moteur_serre": Rect2(-1.0, -0.45, 1.45, 1.0), "moteur": Rect2(-1.5, -0.45, 1.9, 1.3), "avec_marteau": Rect2(-1.5, -0.75, 1.9, 1.6),
 }
 
 var _type := ""

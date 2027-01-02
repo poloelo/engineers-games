@@ -399,12 +399,18 @@ const COMMANDES := [
 	["Molette", "zoom"], ["Espace", "pause"], ["Tab", "sortir"],
 ]
 
+const COMMANDES_VOLUME := [
+	["Clic maintenu", "poser, déplacer, relier"], ["Dans le vide", "tourner"], ["Clic droit", "retirer, glisser la vue"],
+	["Molette", "zoom, profondeur si tu tiens une pièce"], ["V", "à plat"], ["Tab", "sortir"],
+]
+
 ## Les modèles à calquer : [nom, à quoi ça ressemble].
 const MODELES := {
 	"roue_a_eau": ["Roue à eau", "De l'eau tombe sur une roue, et une lampe s'allume. Pour commencer."],
 	"marmite_qui_siffle": ["Marmite qui siffle", "Du feu, de l'eau, un robinet. Le premier pas avec la vapeur."],
 	"roue_a_vapeur": ["Roue à vapeur", "Un jet de vapeur sur une roue. Un vrai moteur, sans piston."],
 	"moteur": ["Machine à vapeur", "Piston, bielle, tiroir et volant. Plus forte, avec moins de charbon."],
+	"moteur_serre": ["Machine à vapeur serrée", "La même, rangée en profondeur : la chaudière passe derrière, et une dynamo allume une ampoule."],
 	"avec_marteau": ["Marteau-pilon", "La machine à vapeur soulève un marteau et le lâche."],
 	"avec_pompe": ["Vider un puits", "La machine à vapeur fait marcher une pompe."],
 	"horloge": ["Horloge", "Un ressort, une ancre, un balancier d'un mètre et deux aiguilles. Elle s'arrête quand le ressort est à bout."],
@@ -461,6 +467,8 @@ const CONSTATS := {
 	"calage": "il va en même temps que la manivelle, la vapeur entre au mauvais moment. Fais tourner son rond autour de l'axe.",
 	"lampe_grillee": "trop de courant, le filament a fondu. R la répare.",
 	"engrenages_coinces": "ces roues se bloquent entre elles.",
+	"courroie_travers": "sa courroie part de travers. Mets les deux poulies à la même profondeur.",
+	"engrenage_decale": "sa voisine n'est pas à la même profondeur, les dents ne se touchent pas.",
 	"courroie_glisse": "l'effort est trop grand, elle glisse.",
 }
 
@@ -468,6 +476,7 @@ const VIDE := "Feuille vide. Prends une pièce à gauche, ou ouvre « Modèles �
 const ELAN := "Tout est prêt : lance la grande roue à la main, dans le sens de la flèche."
 const EN_PAUSE := "En pause. On peut construire, Espace pour reprendre."
 const CALQUE_FINI := "Le modèle est complet."
+const PROFONDEUR := "Molette : plus loin ou plus près. Sur un axe, la pièce glisse à la place libre."
 const RELIER := "Lâche sur un point allumé, ou n'importe où sur la pièce à relier."
 
 

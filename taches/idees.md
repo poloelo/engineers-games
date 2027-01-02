@@ -17,7 +17,7 @@ Hors de la tâche en cours. À trier avec Paul.
 - Jeter ou renommer une pièce forgée, et la refaire à partir de sa fiche (v2, v3).
 - Monde bleu : vis sans fin (gros rapport, ne se laisse pas entraîner à l'envers), soufflet pour attiser un foyer, ventilateur.
 - Monde bleu : électroaimant qui attire une masse, donc relais, sonnette et télégraphe. Branchement en série.
-- Freins, ressorts et électricité dehors, quand on pourra manœuvrer une machine posée.
+- Ressorts, balanciers et aiguilles dehors.
 - Idée de Paul : une machine du monde bleu devient une boîte fermée. On sait ce qu'elle mange (bois, eau) et ce qu'elle donne sur son axe, selon la charge. Dehors, le jeu lit ces mesures au lieu de tout calculer. Elle entraînerait un marteau-pilon, un laminoir, une pompe.
 - Une fusée fabriquée par le joueur pour aller sur les autres planètes, à la place du vol de test.
 - Air toxique, acide et froid qui agissent vraiment, et un équipement à fabriquer pour les supporter.
@@ -25,3 +25,6 @@ Hors de la tâche en cours. À trier avec Paul.
 - Cage : rouleaux pour étirer, presse pour former un fond, tour pour finir, fonderie pour choisir la masse de l'anneau.
 - Cage : faces de marteaux à changer (étroite, plate, pour resserrer un col), frappe enregistrée et rejouée par une came.
 - Monde bleu : accélérer le temps en attendant la pression.
+- Monde bleu en volume : renvoi d'angle, pour des axes dans les autres directions. Pièces qui se cognent au lieu de se traverser.
+- Idée de Paul : un banc d'essai dans le monde bleu. On y mesure le moteur avec précision ; dehors le jeu lit ces mesures, et l'environnement les corrige (air, froid, altitude).
+- La boîte : des prises au bord du plan (axe, fil, tuyau), et des câbles ou des courroies entre deux machines posées.

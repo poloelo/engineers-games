@@ -33,7 +33,7 @@ func finir_geste() -> void:
 func poser(type: String, x: float, y: float, reglages := {}) -> String:
 	if not Pieces.REGLAGES.has(type) or not is_finite(x) or not is_finite(y):
 		return ""
-	var piece := {"type": type, "x": Pieces.arrondir(x), "y": Pieces.arrondir(y)}
+	var piece := {"type": type, "x": Pieces.arrondir(x), "y": Pieces.arrondir(y), "rang": _rang(reglages.get("rang", 0))}
 	for nom: String in Pieces.REGLAGES[type]:
 		piece[nom] = Pieces.borner(type, nom, reglages.get(nom, Pieces.REGLAGES[type][nom][0]))
 	if type == "forgee":
@@ -49,6 +49,14 @@ func deplacer(id: String, x: float, y: float) -> void:
 		var piece: Dictionary = pieces[id].duplicate()
 		piece.x = Pieces.arrondir(x)
 		piece.y = Pieces.arrondir(y)
+		_changer("pieces", id, piece)
+
+
+## Plus loin derrière, ou plus près devant.
+func enfoncer(id: String, rang: int) -> void:
+	if pieces.has(id):
+		var piece: Dictionary = pieces[id].duplicate()
+		piece.rang = _rang(rang)
 		_changer("pieces", id, piece)
 
 
@@ -168,7 +176,7 @@ static func lire(texte: String) -> RefCounted:
 			if not (p is Dictionary and p.get("type") is String and Pieces.REGLAGES.has(p.type)
 					and _nombre(p.get("x")) and _nombre(p.get("y"))):
 				continue
-			var piece := {"type": p.type, "x": Pieces.arrondir(p.x), "y": Pieces.arrondir(p.y)}
+			var piece := {"type": p.type, "x": Pieces.arrondir(p.x), "y": Pieces.arrondir(p.y), "rang": _rang(p.get("rang"))}
 			for nom: String in Pieces.REGLAGES[p.type]:
 				var valeur: float = p[nom] if _nombre(p.get(nom)) else Pieces.REGLAGES[p.type][nom][0]
 				piece[nom] = Pieces.borner(p.type, nom, valeur)
@@ -200,6 +208,10 @@ static func lire(texte: String) -> RefCounted:
 			plan.liens[id] = lien
 			plan._suivant = maxi(plan._suivant, id.to_int() + 1)
 	return plan
+
+
+static func _rang(v: Variant) -> int:
+	return clampi(roundi(v), -Pieces.RANG_MAX, Pieces.RANG_MAX) if _nombre(v) else 0
 
 
 static func _nombre(v: Variant) -> bool:

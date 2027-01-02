@@ -28,6 +28,7 @@ const SUITES := [
 ## Ceux-là ont besoin de l'arbre de scène.
 const SUITES_SCENE := [
 	preload("res://tests/test_bleu_souris.gd"),
+	preload("res://tests/test_bleu_volume.gd"),
 	preload("res://tests/test_scene_planete.gd"),
 	preload("res://tests/test_scene_dev.gd"),
 	preload("res://tests/test_scene_recolte.gd"),

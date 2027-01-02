@@ -179,8 +179,7 @@ func test_manette_dehors() -> bool:
 	plan.poser("volant", 0.0, 0.0)
 	var manette := plan.poser("trou_levier", -1.0, 0.0, {"position": 0.0})
 	plan.relier(manette, "tringle", plan.poser("frein", 0.0, 0.0), "levier")
-	var seule := plan.poser("trou_levier", -1.0, 0.5)
-	plan.relier(seule, "tringle", plan.poser("interrupteur", 0.5, 0.5), "levier")
+	var seule := plan.poser("trou_levier", -1.0, 0.5)  # elle ne manœuvre rien : elle ne sort pas
 	var p := MachinePosee.new(plan)
 	p.pousser(6.0)
 	for i in 180:
@@ -294,3 +293,23 @@ func test_dynamo_et_moteur() -> bool:
 	var b := m.axes.vitesse_rad_s[m.axe_de[la_bas]]
 	print("       %.2f et %.2f rad/s" % [a, b])
 	return b > 0.0 and b < a and _bilans(m)
+
+
+## Une ampoule est un objet du vrai monde : posée dehors avec sa pile, elle éclaire, et la pile s'use pour de bon.
+func test_ampoule_dehors() -> bool:
+	var plan := Plan.new()
+	var pile := plan.poser("pile", 0.0, 0.0, {"etages": 20.0})
+	var ampoule := plan.poser("ampoule", 0.4, 0.0, {"rang": 3})
+	plan.relier(pile, "fil", ampoule, "fil")
+	var m := MachinePosee.new(plan)
+	for i in 60:
+		m.avancer(0.1)
+	# À la main, comme dans le bleu : 2,5 A, donc 15 C en 6 s, et un filament à 3011 K.
+	var ok := _proche("Filament dehors (K)", m.mecanisme.ampoules[ampoule].temperature_k, 3011.0, 2.0)
+	ok = _proche("Charge partie (C)", 1.0e4 - m.mecanisme.piles[pile].reste_c, 15.0, 0.3) and ok
+	ok = m.courant_passe() and ok
+	m.mecanisme.ampoules[ampoule].grillee = true
+	var e: Dictionary = JSON.parse_string(JSON.stringify(m.etat(), "", true, true))
+	var apres := MachinePosee.new(plan, e)
+	ok = _proche("Charge gardée (C)", apres.mecanisme.piles[pile].reste_c, m.mecanisme.piles[pile].reste_c, 1e-6) and ok
+	return apres.mecanisme.ampoules[ampoule].grillee and ok

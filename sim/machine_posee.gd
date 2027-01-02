@@ -5,8 +5,9 @@ extends RefCounted
 ## Simplifications :
 ## - La réserve de bois et d'eau descend seule dans le foyer et la chaudière.
 ## - Quand l'eau manque, le registre du foyer se ferme : la chaudière ne chauffe jamais à sec.
-## - Puits, pompes, treuils, lampes, marteaux et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
-## - Ressorts, balanciers, aiguilles et tout l'électrique aussi : personne ne peut encore les remonter ou s'en servir dehors.
+## - Puits, pompes, treuils, marteaux et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
+## - Ressorts, balanciers et aiguilles aussi : personne ne peut encore les remonter dehors.
+## - Le verre d'une ampoule, le zinc d'une pile et les aimants d'une dynamo se paient en cuivre : on ne les trouve pas encore.
 ## - Le capot est fermé : un frein, un robinet ou un embrayage sans manette reste comme il a été réglé.
 
 const Plan := preload("res://sim/plan.gd")
@@ -16,8 +17,8 @@ const Chambre := preload("res://sim/chambre.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 const Etagere := preload("res://sim/etagere.gd")
 
-const RESTENT_AU_BLEU := ["puits", "pompe", "treuil", "trou_eau", "trou_charbon", "trou_chute", "lampe", "marteau",
-		"ressort", "balancier", "aiguille", "pile", "dynamo", "ampoule", "interrupteur"]
+const RESTENT_AU_BLEU := ["puits", "pompe", "treuil", "trou_eau", "trou_charbon", "trou_chute", "marteau",
+		"ressort", "balancier", "aiguille"]
 const BOIS_J_KG := 8.0e6  # bois sec : 16 MJ/kg, la moitié part en fumée
 const FOYER_BOIS_KG := 0.5
 const NIVEAU_VOULU := 0.5
@@ -51,6 +52,12 @@ func _init(p_plan: Plan, etat := {}) -> void:
 			c.paroi.reprendre(e)
 	for f: Dictionary in mecanisme.foyers.values():
 		f.charbon_kg = 0.0
+	for id: String in etat.get("piles_c", {}):
+		if mecanisme.piles.has(id):
+			mecanisme.piles[id].reste_c = etat.piles_c[id]
+	for id: String in etat.get("grillees", []):
+		if _filaments().has(id):
+			_filaments()[id].grillee = true
 	mecanisme = Mecanisme.new(plan, mecanisme)
 	for a in mecanisme.axes.vitesse_rad_s.size():
 		if etat.has("vitesses") and a < etat.vitesses.size():
@@ -65,6 +72,17 @@ func _init(p_plan: Plan, etat := {}) -> void:
 		voulues[id] = mecanisme.manettes[id].position
 
 
+## Ce qui brille : les ampoules, et les lampes à bobine.
+func _filaments() -> Dictionary:
+	return mecanisme.ampoules.merged(mecanisme.lampes)
+
+
+## Un filament chaud ou une pile qui se vide : il se passe encore quelque chose, même à l'arrêt.
+func courant_passe() -> bool:
+	return (mecanisme.piles.values().any(func(p: Dictionary) -> bool: return absf(p.courant_a) > 1e-3)
+			or _filaments().values().any(func(f: Dictionary) -> bool: return f.temperature_k > Mecanisme.Recepteurs.T_AMBIANTE_K + 10.0))
+
+
 ## Ce qu'il faut pour la refaire pareille. Seule la vapeur en route est oubliée.
 func etat() -> Dictionary:
 	var c := {}
@@ -76,7 +94,11 @@ func etat() -> Dictionary:
 	var restant := 0.0
 	for f: Dictionary in mecanisme.foyers.values():
 		restant += f.charbon_kg * Mecanisme.CHARBON_J_KG / BOIS_J_KG
-	return {"plan": plan.en_texte(), "bois_kg": bois_kg + restant, "eau_kg": eau_kg, "allumee": allumee,
+	var piles_c := {}
+	for id: String in mecanisme.piles:
+		piles_c[id] = mecanisme.piles[id].reste_c
+	var grillees := _filaments().keys().filter(func(id: String) -> bool: return _filaments()[id].grillee)
+	return {"piles_c": piles_c, "grillees": grillees, "plan": plan.en_texte(), "bois_kg": bois_kg + restant, "eau_kg": eau_kg, "allumee": allumee,
 			"manettes": voulues.duplicate(), "chaudieres": c, "vitesses": Array(mecanisme.axes.vitesse_rad_s)}
 
 
@@ -106,6 +128,12 @@ static func cout_kg(p: Plan) -> Dictionary:
 				c.cuivre += 30.0 * PI * piece.diametre_m * piece.course_m
 			"tiroir", "soupape", "robinet", "sifflet", "sirene", "cliquet", "regulateur", "frein", "trou_levier":
 				c.cuivre += 0.5
+			"dynamo", "lampe":
+				c.cuivre += 0.5 + 0.01 * piece.tours
+			"ampoule", "interrupteur":
+				c.cuivre += 0.2
+			"pile":
+				c.cuivre += 0.05 * piece.etages
 			"volant":
 				c.pierre += Machine.RHO_ACIER_KG_M3 * PI * piece.rayon_m * piece.rayon_m * Machine.VOLANT_EPAISSEUR_M
 			"engrenage", "poulie", "embrayage", "manivelle", "excentrique", "roue_pales":

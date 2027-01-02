@@ -97,6 +97,16 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 			"engrenage":
 				if m.axes.est_bloque(m.axe_de[id]) and not _bielle_coincee(m, m.axe_de[id]):
 					trouves.append(_constat(id, "engrenages_coinces"))
+	for id: String in plan.liens:
+		var lien: Dictionary = plan.liens[id]
+		if plan.nature(lien.de, lien.port_de) == "courroie" and not Pieces.meme_rang(plan.pieces[lien.de], plan.pieces[lien.vers]):
+			trouves.append(_constat(lien.vers, "courroie_travers", lien.port_vers))
+	var roues: Array = plan.pieces.keys().filter(func(id: String) -> bool: return plan.pieces[id].type == "engrenage")
+	for i in roues.size():
+		if roues.any(func(r: String) -> bool: return r != roues[i] and Pieces.s_engrenent(plan.pieces[r], plan.pieces[roues[i]])):
+			continue
+		if roues.any(func(r: String) -> bool: return r != roues[i] and Pieces.se_font_face(plan.pieces[r], plan.pieces[roues[i]])):
+			trouves.append(_constat(roues[i], "engrenage_decale", "", false))
 	for id: String in m.courroies:
 		if absf(m.axes.courroies[m.courroies[id]].glisse_m_s) > GLISSE_M_S:
 			trouves.append(_constat(id, "courroie_glisse", "", false))

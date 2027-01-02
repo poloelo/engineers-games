@@ -37,12 +37,12 @@ func _ready() -> void:
 	for b: Array in [
 		["annuler", "Annuler", bleu.annuler], ["refaire", "Refaire", bleu.refaire],
 		["pause", "Pause", bleu.pause], ["ralenti", "Ralenti", bleu.au_ralenti], ["zero", "Remettre à zéro", bleu.remettre_a_zero],
-		["copier", "Copier", bleu.copier], ["effacer", "Tout effacer", bleu.effacer],
+		["volume", "En 3D", bleu.changer_de_vue], ["copier", "Copier", bleu.copier], ["effacer", "Tout effacer", bleu.effacer],
 		["modeles", "Modèles", _ouvrir_modeles], ["sortir", "Sortir", bleu.basculer],
 	]:
 		boutons[b[0]] = _bouton(Button.new(), b[1], b[2])
 		ligne.add_child(boutons[b[0]])
-	for nom: String in ["pause", "ralenti", "modeles"]:
+	for nom: String in ["pause", "ralenti", "volume", "modeles"]:
 		boutons[nom].toggle_mode = true
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.clip_text = true
@@ -162,6 +162,7 @@ func _process(_delta: float) -> void:
 	boutons.effacer.disabled = bleu.plan.pieces.is_empty()
 	boutons.pause.set_pressed_no_signal(bleu.rythme == 0.0)
 	boutons.ralenti.set_pressed_no_signal(bleu.rythme > 0.0 and bleu.rythme < 1.0)
+	boutons.volume.set_pressed_no_signal(bleu.en_volume)
 	_quitter.visible = bleu.calque != null
 	var dit := _dire()
 	_message.text = dit[0]
@@ -195,6 +196,8 @@ func _dire() -> Array:
 		return [Textes.refus(plan.pieces[bleu.refus.de].type, bleu.refus.port, vers), Dessin.MAL]
 	if bleu.geste == MondeBleu.Geste.RELIER:
 		return [Textes.RELIER, Dessin.TRAIT]
+	if bleu.en_volume and bleu.geste in [MondeBleu.Geste.POSER, MondeBleu.Geste.DEPLACER]:
+		return [Textes.PROFONDEUR, Dessin.TRAIT]
 	if bleu.calque and bleu.suite:
 		return ["Étape %d sur %d : %s" % [bleu.calque_etape + 1, bleu.calque_total, _etape()], Dessin.MOUVEMENT]
 	if bleu.rythme == 0.0:

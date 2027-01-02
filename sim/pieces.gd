@@ -96,10 +96,15 @@ const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "se
 const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier"]
 
 const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)
+## La profondeur : chaque pièce a un rang, de l'arrière vers l'avant. Tous les axes traversent la feuille tout droit,
+## donc deux pièces au même endroit sont sur le même axe, quel que soit leur rang.
+const RANG_M := 0.05
+const RANG_MAX := 12
 const MODULE_M := 0.0026  # rayon d'une roue dentée = dents x module / 2
 const TIGE_M := 0.06  # de la course du piston à la bielle
 const BRIDE_M := 0.03
 const FOYER_M := Vector2(0.32, 0.16)
+const FOYER_PROFOND_M := 0.3
 const CONTACT_M := 0.03
 const MEME_AXE_M := 0.001
 const DENTS_TOUCHENT_M := 0.002
@@ -131,6 +136,14 @@ static func borner(type: String, nom: String, valeur: float) -> float:
 ## Au milliardième : la lecture d'un fichier perd parfois le dernier chiffre d'un nombre, pas ceux-là.
 static func arrondir(valeur: float) -> float:
 	return roundf(valeur * 1e9) / 1e9
+
+
+static func profondeur_m(piece: Dictionary) -> float:
+	return RANG_M * piece.get("rang", 0)
+
+
+static func meme_rang(a: Dictionary, b: Dictionary) -> bool:
+	return a.get("rang", 0) == b.get("rang", 0)
 
 
 static func position(piece: Dictionary) -> Vector2:
@@ -293,14 +306,19 @@ static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0
 
 ## Un tuyau très court est une bride.
 static func est_bride(plan: RefCounted, lien: Dictionary) -> bool:
-	return lien.vers != "" and attache(plan, lien.de, lien.port_de).distance_to(attache(plan, lien.vers, lien.port_vers)) < BRIDE_M
+	return lien.vers != "" and meme_rang(plan.pieces[lien.de], plan.pieces[lien.vers]) and attache(plan, lien.de, lien.port_de).distance_to(attache(plan, lien.vers, lien.port_vers)) < BRIDE_M
 
 
 ## Le foyer est juste sous la chaudière.
 static func chauffe(foyer: Dictionary, chaudiere: Dictionary) -> bool:
 	var ecart_y: float = chaudiere.y - chaudiere.rayon_m - foyer.y - 0.5 * FOYER_M.y
-	return absf(ecart_y) < CONTACT_M and absf(chaudiere.x - foyer.x) < 0.5 * longueur_chaudiere_m(chaudiere)
+	return absf(ecart_y) < CONTACT_M and absf(profondeur_m(chaudiere) - profondeur_m(foyer)) < 0.5 * FOYER_PROFOND_M and absf(chaudiere.x - foyer.x) < 0.5 * longueur_chaudiere_m(chaudiere)
 
 
 static func s_engrenent(a: Dictionary, b: Dictionary) -> bool:
+	return meme_rang(a, b) and se_font_face(a, b)
+
+
+## Leurs dents se toucheraient, si elles étaient au même rang.
+static func se_font_face(a: Dictionary, b: Dictionary) -> bool:
 	return absf(position(a).distance_to(position(b)) - rayon_m(a) - rayon_m(b)) < DENTS_TOUCHENT_M

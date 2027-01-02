@@ -40,6 +40,7 @@ var monde: MondeBleu
 
 var _px := 0.002  # un pixel, en mètres
 var _base := Transform2D.IDENTITY
+var _en_pixels := false  # y descend : voir toile() dans monde/monde_bleu.gd
 var _couleur := TRAIT
 
 
@@ -981,13 +982,14 @@ func _points(id: String, chemin_m: float) -> void:
 	if plan.nature(lien.de, lien.port_de) in MondeBleu.DIRECTS:
 		return  # une barre ne transporte rien
 	var couleur: Color = COULEURS[plan.nature(lien.de, lien.port_de)]
-	var trace := monde.trace(lien)
-	var reste := fposmod(chemin_m, PAS_POINTS_M)
+	var trace := Array(monde.trace_en_volume(lien)).map(func(v: Vector3) -> Vector2: return monde.toile(Vector2(v.x, v.y), v.z))
+	var pas := PAS_POINTS_M / (monde.pixel_m() if monde.en_volume else 1.0)
+	var reste := fposmod(chemin_m, PAS_POINTS_M) / PAS_POINTS_M * pas
 	for i in trace.size() - 1:
-		var long := trace[i].distance_to(trace[i + 1])
+		var long: float = trace[i].distance_to(trace[i + 1])
 		while reste < long:
 			draw_circle(trace[i].lerp(trace[i + 1], reste / long), 2.5 * _px, couleur)
-			reste += PAS_POINTS_M
+			reste += pas
 		reste -= long
 
 
@@ -1035,7 +1037,7 @@ func _courant_a(id: String, port: String) -> float:
 func _mot(ou: Vector2, texte: String, couleur := TRAIT, taille_px := 13) -> void:
 	var police := ThemeDB.fallback_font
 	var large := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille_px).x
-	draw_set_transform_matrix(_base * Transform2D(Vector2(_px, 0.0), Vector2(0.0, -_px), ou))
+	draw_set_transform_matrix(_base * Transform2D(Vector2(_px, 0.0), Vector2(0.0, _px if _en_pixels else -_px), ou))
 	draw_rect(Rect2(8.0, -0.62 * taille_px, large + 8.0, 1.35 * taille_px), Color(FOND.darkened(0.35), 0.9))
 	draw_string(police, Vector2(12.0, 0.4 * taille_px), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille_px, couleur)
 	_repere(Transform2D.IDENTITY)

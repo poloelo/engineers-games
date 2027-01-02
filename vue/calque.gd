@@ -18,7 +18,7 @@ func _notification(quoi: int) -> void:
 
 
 func _process(_delta: float) -> void:
-	visible = bleu.visible and bleu.calque != null
+	visible = bleu.visible and bleu.calque != null and not bleu.en_volume
 	if not visible:
 		return
 	if _a_part.plan != bleu.calque:

@@ -20,6 +20,7 @@ const PALE := Color(0.72, 0.83, 0.95)
 
 @export var bleu: MondeBleu
 
+var _pied_en_volume := -1  # les gestes écrits en bas : ceux de la feuille à plat, ou du volume
 var _cadre := PanelContainer.new()
 var _texte := RichTextLabel.new()
 var _image := Control.new()
@@ -52,7 +53,6 @@ func _ready() -> void:
 		t.scroll_active = false
 		t.add_theme_color_override("default_color", PALE)
 	_pied.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_pied.text = "     ".join(Textes.COMMANDES.map(func(c: Array) -> String: return _vif(c[0]) + "  " + c[1]))
 	add_child(_pied)
 	add_child(_cadre)
 	_cadre.hide()
@@ -66,6 +66,10 @@ func _process(delta: float) -> void:
 		_cacher()
 		return
 	_mettre_a_l_echelle()
+	if _pied_en_volume != int(bleu.en_volume):
+		_pied_en_volume = int(bleu.en_volume)
+		var gestes := Textes.COMMANDES_VOLUME if bleu.en_volume else Textes.COMMANDES
+		_pied.text = "     ".join(gestes.map(func(c: Array) -> String: return _vif(c[0]) + "  " + c[1]))
 	_pied.position = Vector2(bleu.largeur_bande_px() + MARGE_PX, size.y - _pied.size.y - 6.0)
 	var vu := _regarde()
 	_depuis_s = _depuis_s + delta if vu == _vu else 0.0

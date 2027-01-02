@@ -263,8 +263,8 @@ func _monter_axes(ancien: RefCounted) -> void:
 			continue
 		var a: Dictionary = plan.pieces[lien.de]
 		var b: Dictionary = plan.pieces[lien.vers]
-		if axe_de[lien.de] == axe_de[lien.vers]:
-			continue
+		if axe_de[lien.de] == axe_de[lien.vers] or not Pieces.meme_rang(a, b):
+			continue  # de travers, la courroie saute des poulies
 		courroies[id] = axes.relier_courroie(axe_de[lien.de], axe_de[lien.vers], a.rayon_m, b.rayon_m,
 				Pieces.position(a).distance_to(Pieces.position(b)), minf(_prise_n(lien.de), _prise_n(lien.vers)))
 		for bout: String in [lien.de, lien.vers]:

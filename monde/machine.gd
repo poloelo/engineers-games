@@ -7,15 +7,16 @@ const Pieces := preload("res://sim/pieces.gd")
 const Plan := preload("res://sim/plan.gd")
 const Formes := preload("res://monde/formes.gd")
 
-const EPAIS_M := 0.4
+const DEMI_EPAIS_M := 0.2  # autour de la pièce la plus loin et de la plus proche
 const POUSSEE_RAD_S := 6.0
 const POUSSEE_S := 3.0
-const MANETTE_Z_M := 0.24  # elle dépasse devant le bâti
+const MANETTE_Z_M := 0.04  # elle dépasse devant le bâti
 const REPOS_PA := 500.0
 const REPOS_K := 1.0
 
 var posee: MachinePosee
 var cadre: Rect2
+var profond: Vector2  ## De l'arrière à l'avant, en mètres.
 var plan_origine: Plan  ## Tel qu'il a été payé, pour tout rendre.
 var cout_kg := {}
 
@@ -33,8 +34,9 @@ func _init(plan: Plan, etat := {}) -> void:
 	posee = MachinePosee.new(plan, etat)
 	cadre = cadre_de(posee.plan)
 	var f := BoxShape3D.new()
-	f.size = Vector3(cadre.size.x, cadre.size.y, EPAIS_M)
-	Formes.solide(self, f, Formes.en(0.0, 0.5 * cadre.size.y, 0.0))
+	profond = profondeur_de(posee.plan)
+	f.size = Vector3(cadre.size.x, cadre.size.y, profond.y - profond.x)
+	Formes.solide(self, f, Formes.en(0.0, 0.5 * cadre.size.y, 0.5 * (profond.x + profond.y)))
 	for id: String in posee.mecanisme.manettes:
 		var manette := Formes.corps("manette")
 		manette.collision_mask = 0
@@ -42,7 +44,7 @@ func _init(plan: Plan, etat := {}) -> void:
 		var boite := BoxShape3D.new()
 		boite.size = Vector3(0.14, 0.2, 0.1)
 		Formes.solide(manette, boite, Transform3D())
-		manette.position = place(Pieces.position(posee.plan.pieces[id]), MANETTE_Z_M)
+		manette.position = place(Pieces.position(posee.plan.pieces[id]), profond.y + MANETTE_Z_M)
 		add_child(manette)
 
 
@@ -64,13 +66,23 @@ static func cadre_de(plan: Plan) -> Rect2:
 	return Rect2(-0.3, -0.3, 0.6, 0.6) if vide else r.grow(0.03)
 
 
+static func profondeur_de(plan: Plan) -> Vector2:
+	var p := Vector2.ZERO
+	var vide := true
+	for piece: Dictionary in plan.pieces.values():
+		var z := Pieces.profondeur_m(piece)
+		p = Vector2(z, z) if vide else Vector2(minf(p.x, z), maxf(p.y, z))
+		vide = false
+	return p + Vector2(-DEMI_EPAIS_M, DEMI_EPAIS_M)
+
+
 ## Un point du plan dans le repère de la machine.
 func place(p: Vector2, z := 0.0) -> Vector3:
 	return Vector3(p.x - cadre.get_center().x, p.y - cadre.position.y, z)
 
 
 func place_sortie() -> Vector3:
-	return place(Pieces.position(posee.plan.pieces[posee.sortie]), -0.3) if posee.sortie else Vector3.ZERO
+	return place(Pieces.position(posee.plan.pieces[posee.sortie]), profond.x - 0.1) if posee.sortie else Vector3.ZERO
 
 
 ## Éteinte : on l'allume. Allumée : on lance le volant.
@@ -96,7 +108,7 @@ func avancer(duree_s: float, couple := Callable()) -> float:
 ## Éteinte, froide, arrêtée et servie en eau : plus rien ne changerait, on ne la calcule pas.
 ## Simplification : la dernière fraction de degré ne se perd pas.
 func _dort() -> bool:
-	if posee.allumee or _pousse_s > 0.0 or posee.manettes_bougent() or absf(posee.vitesse_rad_s()) > 1e-3:
+	if posee.allumee or _pousse_s > 0.0 or posee.manettes_bougent() or posee.courant_passe() or absf(posee.vitesse_rad_s()) > 1e-3:
 		return false
 	var m := posee.mecanisme
 	for id: String in m.chaudieres:

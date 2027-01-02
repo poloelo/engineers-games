@@ -110,3 +110,18 @@ func test_liens_compatibles() -> bool:
 	plan.relier(c, "tige", b, "maneton")
 	return (_verifier("Un seul lien, le dernier", plan.liens.size() == 1 and plan.liens.values()[0].vers == b)
 			and _verifier("Vapeur sur une manivelle : refusé", plan.relier(c, "lumiere", a, "maneton") == ""))
+
+
+## Une pièce a un rang dans la profondeur. Un plan d'avant n'en a pas : tout y est sur la même feuille.
+func test_profondeur() -> bool:
+	var plan := Plan.new()
+	var a := plan.poser("poulie", 0.0, 0.0, {"rang": -3})
+	plan.enfoncer(a, 99)
+	var ok := _verifier("le rang s'arrête au bord", plan.pieces[a].rang == Pieces.RANG_MAX)
+	plan.annuler()
+	ok = _verifier("annuler le rend", plan.pieces[a].rang == -3) and ok
+	ok = _verifier("il se garde", Plan.lire(plan.en_texte()).pieces == plan.pieces) and ok
+	var ancien: Plan = Plan.lire('{"pieces": {"1": {"type": "poulie", "x": 0.0, "y": 0.0, "rayon_m": 0.08}}, "liens": {}}')
+	ok = _verifier("un vieux plan est à plat", ancien.pieces["1"].rang == 0) and ok
+	# À la main : 3 rangs de 5 cm.
+	return _verifier("0,15 m derrière", is_equal_approx(Pieces.profondeur_m(plan.pieces[a]), -0.15)) and ok

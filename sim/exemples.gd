@@ -84,6 +84,36 @@ static func moteur() -> Plan:
 	return plan
 
 
+## La même machine, rangée en profondeur : la chaudière et son feu sont derrière le cylindre, la dynamo à côté du volant.
+## Elle tient sur la moitié de la largeur.
+static func moteur_serre() -> Plan:
+	var plan := Plan.new()
+	var x := -(0.08 + Machine.BIELLE_M + 1.1 * 0.16 + Pieces.TIGE_M)
+	var manivelle := plan.poser("manivelle", 0.0, 0.0, {"phase_rad": PI - DEPART_RAD})
+	var excentrique := plan.poser("excentrique", 0.0, 0.0, {"phase_rad": PI - DEPART_RAD + CALAGE_RAD})
+	plan.poser("volant", 0.0, 0.0, {"rang": -1})
+	var cylindre := plan.poser("cylindre", x, 0.0)
+	var tiroir := plan.poser("tiroir", x + 0.012, 0.098)
+	var derriere := -9
+	var chaudiere := plan.poser("chaudiere", x + 0.3, 0.05, {"rang": derriere})
+	var foyer := plan.poser("foyer", x + 0.3, -0.13, {"rang": derriere})
+	var charbon := plan.poser("trou_charbon", x + 0.02, -0.02, {"rang": derriere})
+	var fumee := plan.poser("trou_fumee", x + 0.54, 0.3, {"rang": derriere})
+	plan.relier(cylindre, "tige", manivelle, "maneton")
+	plan.relier(tiroir, "tige", excentrique, "maneton")
+	plan.relier(tiroir, "cylindre", cylindre, "lumiere")
+	plan.relier(chaudiere, "vapeur", tiroir, "admission")
+	plan.relier(foyer, "charbon", charbon, "charbon")
+	plan.relier(foyer, "fumee", fumee, "fumee")
+	plan.poser("engrenage", 0.0, 0.0, {"dents": 60.0, "rang": 2})
+	var y := 45.0 * Pieces.MODULE_M
+	plan.poser("engrenage", 0.0, y, {"dents": 30.0, "rang": 2})
+	var dynamo := plan.poser("dynamo", 0.0, y, {"tours": 60.0, "rang": 4})
+	var ampoule := plan.poser("ampoule", 0.0, 0.42, {"rang": 4})
+	plan.relier(dynamo, "fil", ampoule, "fil")
+	return plan
+
+
 ## La machine de l'étape 1 : pignon, roue et treuil.
 static func avec_treuil(poids_kg := 150.0) -> Plan:
 	var plan := moteur()

@@ -182,15 +182,17 @@ func _montrer_fantome() -> void:
 	_fantome.visible = jeu.pose_en_cours
 	if not jeu.pose_en_cours:
 		return
-	var cadre := Machine.cadre_de(MachinePosee.alleger(jeu.plan_voulu()))
-	var taille := Vector3(cadre.size.x, cadre.size.y, Machine.EPAIS_M)
+	var plan := MachinePosee.alleger(jeu.plan_voulu())
+	var cadre := Machine.cadre_de(plan)
+	var profond := Machine.profondeur_de(plan)
+	var taille := Vector3(cadre.size.x, cadre.size.y, profond.y - profond.x)
 	(_fantome.mesh as BoxMesh).size = taille
 	var place: Transform3D
 	if jeu.pose_a_bord:
 		place = jeu.bateau.global_transform * Transform3D(Basis(Vector3.UP, PI / 2.0), Bateau.PLACE_MACHINE)
 	else:
 		place = jeu.repere(jeu.pose_ici.x, jeu.pose_ici.y, jeu.pose_ici.z, jeu.pose_ici.w)
-	_fantome.global_transform = place.translated_local(Vector3(0.0, 0.5 * taille.y, 0.0))
+	_fantome.global_transform = place.translated_local(Vector3(0.0, 0.5 * taille.y, 0.5 * (profond.x + profond.y)))
 	(_fantome.material_override as StandardMaterial3D).albedo_color = Color(0.6, 0.85, 1.0, 0.35) if jeu.peut_poser() else Color(1.0, 0.55, 0.2, 0.35)
 
 

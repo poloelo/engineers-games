@@ -3,6 +3,7 @@ extends RefCounted
 
 const Plan := preload("res://sim/plan.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
+const Pieces := preload("res://sim/pieces.gd")
 const Exemples := preload("res://sim/exemples.gd")
 const Machine := preload("res://sim/machine_vapeur.gd")
 
@@ -253,3 +254,43 @@ func test_piston_qui_sort_fuit() -> bool:
 		fuites.append(fuite)
 	print("       fuite du piston en 10 s : %.4f kg, puis %.4f kg avec la grande manivelle" % fuites)
 	return fuites[1] > 3.0 * fuites[0]
+
+
+func _verifier(cas: String, ok: bool) -> bool:
+	print("%s %s" % ["ok    " if ok else "ECART ", cas])
+	return ok
+
+
+## Même axe à toute profondeur. Mais des dents, une courroie ou un feu ne servent qu'en face l'un de l'autre.
+func test_profondeur_des_liaisons() -> bool:
+	var plan := Plan.new()
+	var a := plan.poser("engrenage", 0.0, 0.0, {"dents": 40.0})
+	var b := plan.poser("engrenage", 60.0 * Pieces.MODULE_M, 0.0, {"dents": 80.0})
+	var volant := plan.poser("volant", 0.0, 0.0, {"rang": 6})
+	var pa := plan.poser("poulie", 0.0, 0.0, {"rang": 3})
+	var pc := plan.poser("poulie", 0.0, 0.8, {"rang": 3})
+	plan.relier(pa, "gorge", pc, "gorge")
+	var chaudiere := plan.poser("chaudiere", -1.0, 0.0)
+	var foyer := plan.poser("foyer", -1.0, -0.18)
+	var m := Mecanisme.new(plan)
+	m.main_piece = a
+	m.main_vitesse_rad_s = 4.0
+	for i in 30:
+		m.avancer(0.01)
+	var w := func(id: String, de: Mecanisme) -> float: return de.axes.vitesse_rad_s[de.axe_de[id]]
+	var ok := _verifier("le volant est sur le même axe, six rangs devant", m.axe_de[a] == m.axe_de[volant])
+	# À la main : 40 dents contre 80, deux fois moins vite et dans l'autre sens.
+	ok = _verifier("en face, les dents entraînent", absf(w.call(b, m) + 0.5 * w.call(a, m)) < 1e-6 and absf(w.call(a, m)) > 0.3) and ok
+	ok = _verifier("et la courroie aussi", absf(w.call(pc, m)) > 0.3) and ok
+	ok = _verifier("le foyer chauffe", m.foyers[foyer].chaudiere == chaudiere) and ok
+	plan.enfoncer(b, 1)
+	plan.enfoncer(pc, 4)
+	plan.enfoncer(foyer, -3)
+	m = Mecanisme.new(plan)
+	m.main_piece = a
+	m.main_vitesse_rad_s = 4.0
+	for i in 30:
+		m.avancer(0.01)
+	ok = _verifier("un rang plus loin, elles ne se touchent plus", w.call(b, m) == 0.0) and ok
+	ok = _verifier("de travers, la courroie est tombée", w.call(pc, m) == 0.0 and m.courroies.is_empty()) and ok
+	return _verifier("15 cm derrière, le foyer ne chauffe plus", m.foyers[foyer].chaudiere == "") and ok
