@@ -22,6 +22,8 @@ const Machine := preload("res://sim/machine_vapeur.gd")
 const Diagnostic := preload("res://sim/diagnostic.gd")
 const Etagere := preload("res://sim/etagere.gd")
 const Rateau := preload("res://sim/rateau.gd")
+const Plateau := preload("res://sim/plateau.gd")
+const Roulage := preload("res://sim/roulage.gd")
 const Regard := preload("res://monde/regard_bleu.gd")
 
 ## Ces liens vont tout droit : ce sont des barres ou des bandes, pas des tuyaux.
@@ -34,7 +36,7 @@ const GROUPES := [
 	["Mouvement", ["roue_pales", "volant", "manivelle", "engrenage", "poulie", "excentrique"]],
 	["Régler le mouvement", ["embrayage", "frein", "cliquet", "ressort", "balancier", "regulateur"]],
 	["Feu et vapeur", ["foyer", "chaudiere", "robinet", "cylindre", "tiroir", "soupape"]],
-	["Ce que ça fait marcher", ["roue", "rateau", "marteau", "treuil", "pompe", "puits", "sifflet", "sirene", "aiguille"]],
+	["Ce que ça fait marcher", ["roue", "rateau", "plateau", "marteau", "treuil", "pompe", "puits", "sifflet", "sirene", "aiguille"]],
 	["Électricité", ["pile", "dynamo", "interrupteur", "ampoule", "lampe"]],
 	["Entrées et sorties", ["trou_chute", "trou_charbon", "trou_fumee", "trou_eau", "trou_axe", "trou_levier", "trou_fil"]],
 ]
@@ -48,7 +50,7 @@ const PIED_PX := 30.0
 
 ## Les modèles à calquer ou à poser, du plus simple au plus compliqué.
 const MODELES := ["roue_a_eau", "marmite_qui_siffle", "roue_a_vapeur", "moteur", "moteur_serre", "avec_marteau", "avec_pompe",
-	"horloge", "marteau_a_ressort", "pile_et_moteur", "courant_au_loin", "sirene", "machine_reglee", "treuil_a_vapeur", "chariot_a_vapeur", "tracteur_a_rateau", "lampadaire", "centrale"]
+	"horloge", "marteau_a_ressort", "pile_et_moteur", "courant_au_loin", "sirene", "machine_reglee", "treuil_a_vapeur", "chariot_a_vapeur", "tracteur_a_rateau", "chariot_a_plateau", "lampadaire", "centrale"]
 
 ## Dans quel ordre calquer : du feu vers ce qu'il fait marcher. Les autres pièces viennent après.
 const ORDRE_CALQUE := ["trou_chute", "chaudiere", "foyer", "trou_charbon", "trou_fumee", "soupape", "robinet", "sifflet", "roue_pales",
@@ -117,7 +119,7 @@ const EPAISSEURS := {
 	"manivelle": [-0.015, 0.02], "excentrique": [0.025, 0.055], "roue_pales": [-0.025, 0.065], "frein": [0.03, 0.07],
 	"ressort": [0.03, 0.06], "cliquet": [0.04, 0.06], "balancier": [0.03, 0.06], "aiguille": [0.06, 0.08], "sirene": [0.04, 0.06],
 	"regulateur": [-0.02, 0.1], "lampe": [-0.03, 0.03], "dynamo": [-0.05, 0.05], "treuil": [-0.06, 0.06], "marteau": [-0.03, 0.03],
-	"roue": [-0.03, 0.03], "rateau": [-0.03, 0.03], "foyer": [-0.15, 0.15], "trou_axe": [-0.02, 0.08],
+	"roue": [-0.03, 0.03], "rateau": [-0.03, 0.03], "plateau": [-0.15, 0.15], "foyer": [-0.15, 0.15], "trou_axe": [-0.02, 0.08],
 }
 const EPAIS_M := 0.025
 const Z_ATTACHES := {"maneton": 0.03, "tige": 0.03, "gorge": -0.05}
@@ -502,6 +504,8 @@ static func boite_de(p: Plan) -> AABB:
 			"rateau":
 				var bout := Rateau.bout_m(p, piece, 1.0)
 				ici = ici.expand(Vector3(piece.x + bout.x, piece.y + bout.y - Rateau.DENTS_M, ici.position.z))
+			"plateau":
+				ici = ici.expand(Vector3(piece.x + Roulage.cote(p, piece) * (piece.longueur_m + 0.2), piece.y, ici.position.z))
 		if dessous > r:
 			ici = ici.expand(Vector3(piece.x, piece.y - dessous - 0.04, ici.position.z))
 		b = b.merge(ici) if b.size else ici
@@ -1070,7 +1074,7 @@ func _demandee(id: String, nom: String) -> float:
 		"hauteur_m":
 			return (ici.y - 0.04) / CHUTE_ECHELLE
 		"longueur_m":
-			return ici.distance_to(PENDULE) if piece.type == "balancier" else ici.y - SIFFLET_PIED_M
+			return absf(ici.x) if piece.type == "plateau" else ici.distance_to(PENDULE) if piece.type == "balancier" else ici.y - SIFFLET_PIED_M
 		"serrage":
 			return ici.y / Pieces.LEVIER_COURSE_M + 0.5
 		"position":
@@ -1419,6 +1423,8 @@ func poignees(id: String) -> Dictionary:
 			return points
 		"frein":
 			return {} if est_tringlee(id) else {"serrage": ici + levier_m(piece, piece.serrage)}
+		"plateau":
+			return {"longueur_m": ici + Vector2(Roulage.cote(plan, piece) * piece.longueur_m, 0.0)}
 		"rateau":
 			return {"bras_m": ici + Rateau.bout_m(plan, piece, baisse(id))}
 		"trou_fil":
@@ -1651,6 +1657,10 @@ func _taille_si_dedans(id: String, p: Vector2) -> float:
 			return 0.06 if Rect2(-0.035, -Pieces.PILE_BAS_M, 0.07, Pieces.hauteur_pile_m(piece)).has_point(ici) else INF
 		"trou_fil":
 			return 0.045 if Rect2(-0.04, -0.04, 0.08, 0.08).has_point(ici) else INF
+		"plateau":
+			var loin := ici.x * Roulage.cote(plan, piece)
+			if loin > -0.02 and loin < piece.longueur_m and ici.y > -0.05 and ici.y < Plateau.RIDELLE_M:
+				return 0.3
 		"rateau":
 			var bout := Rateau.bout_m(plan, piece, baisse(id))
 			if minf(Geometry2D.get_closest_point_to_segment(ici, Vector2.ZERO, bout).distance_to(ici),

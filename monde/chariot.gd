@@ -18,6 +18,7 @@ const Pieces := preload("res://sim/pieces.gd")
 const Poids := preload("res://sim/poids.gd")
 const Roulage := preload("res://sim/roulage.gd")
 const Rateau := preload("res://sim/rateau.gd")
+const Plateau := preload("res://sim/plateau.gd")
 
 const VOIE_MIN_M := 1.0  # d'une roue à l'autre, pour ne pas verser
 const ECART_M := 0.1  # de la machine à ses roues
@@ -27,12 +28,15 @@ const PLANCHER_M := 0.35  # au-dessus du bas des roues
 const BARRE_S := 0.5  # du milieu à fond
 const BAISSE := 0.95  # un râteau dont les dents sont par terre
 const GARDE_M := 0.04  # elles frôlent le sol, sans s'y coincer
+const PLANCHE_M := 0.05  # pour Jolt, plus épaisse que la vraie : rien ne passe au travers
+const JEU_RAMPE_M := 0.15  # le creux derrière lui qu'elle peut suivre
 const REPOS_M_S := 0.01
 const REPOS_S := 1.0
 
 var machine: Machine
 var roues: Array[Dictionary] = []  ## Deux par roue du plan : {id, place, rayon_m, directrice, plie_m, braque_rad, charge_n}
 var rateaux: Array[Dictionary] = []  ## {id, pivot, cote, bras_m, angle_rad, leve_m, groupes : [{forme, z, bas_m}]}
+var plateaux: Array[Dictionary] = []  ## {id, place : le devant de son fond, cote, longueur_m, haut_m, rampe_rad, rampe : sa forme}
 var avant := 1.0  ## Le côté du plan où il va : celui des roues directrices, 1 à droite, -1 à gauche.
 var siege: StaticBody3D
 var barre := 0.0  ## Où le conducteur tient la direction : -1 à gauche, 1 à droite.
@@ -90,7 +94,10 @@ func _init(m: Machine) -> void:
 	# Le châssis, sans ses roues : trop bas, il frotte.
 	var sans_roues: Machine.Plan = Machine.Plan.lire(plan.en_texte())
 	for id: String in sans_roues.pieces.keys():
-		if sans_roues.pieces[id].type in ["roue", "rateau"]:
+		var ou := Pieces.position(plan.pieces[id])
+		# Un frein sur l'essieu reste entre les roues : il ne grossit pas le bloc.
+		var essieu: bool = plan.pieces[id].type == "frein" and roues.any(func(q: Dictionary) -> bool: return Pieces.position(plan.pieces[q.id]).distance_to(ou) < 0.01)
+		if essieu or sans_roues.pieces[id].type in ["roue", "rateau", "plateau"]:
 			sans_roues.retirer(id)
 	var cadre := Machine.cadre_de(sans_roues) if sans_roues.pieces else Rect2(Pieces.position(plan.pieces[roues[0].id]) - Vector2(0.3, 0.05), Vector2(0.6, 0.1))
 	var boite := BoxShape3D.new()
@@ -112,6 +119,8 @@ func _init(m: Machine) -> void:
 	for id: String in plan.pieces:
 		if plan.pieces[id].type == "rateau":
 			_atteler(id, plan, bas, milieu_z)
+		elif plan.pieces[id].type == "plateau":
+			_porter_plateau(id, plan, bas, milieu_z)
 	add_child(m)
 	_centre = Poids.centre(plan)
 	_centre = m.place(Vector2(_centre.x, _centre.y), _centre.z)
@@ -121,7 +130,7 @@ func _init(m: Machine) -> void:
 ## Les dents d'un râteau : chaque groupe est une planche à part, que le sol soulève.
 func _atteler(id: String, plan: Machine.Plan, bas: float, milieu_z: float) -> void:
 	var piece: Dictionary = plan.pieces[id]
-	var r := {"id": id, "pivot": machine.place(Pieces.position(piece), milieu_z), "cote": Rateau.cote(plan, piece), "bras_m": piece.bras_m,
+	var r := {"id": id, "pivot": machine.place(Pieces.position(piece), milieu_z), "cote": Roulage.cote(plan, piece), "bras_m": piece.bras_m,
 			"angle_rad": 0.0, "groupes": []}
 	for i in Rateau.GROUPES:
 		var boite := BoxShape3D.new()
@@ -132,6 +141,81 @@ func _atteler(id: String, plan: Machine.Plan, bas: float, milieu_z: float) -> vo
 		r.groupes.append({"forme": forme, "z": milieu_z + Rateau.LARGE_M * ((i + 0.5) / Rateau.GROUPES - 0.5), "bas_m": bas})
 	rateaux.append(r)
 	_placer_dents(r, bas, machine.posee.mecanisme.leviers[id].valeur)
+
+
+## Un fond, trois ridelles et une rampe au bout. Ce qu'on y pose pèse sur les roues : Jolt s'en charge.
+func _porter_plateau(id: String, plan: Machine.Plan, bas: float, milieu_z: float) -> void:
+	var piece: Dictionary = plan.pieces[id]
+	var place := machine.place(Pieces.position(piece), milieu_z)
+	var p := {"id": id, "place": place, "cote": Roulage.cote(plan, piece), "longueur_m": piece.longueur_m, "haut_m": place.y - bas, "plus_bas_m": place.y - bas + JEU_RAMPE_M, "rampe_rad": INF}
+	var long: float = piece.longueur_m
+	var milieu: float = p.place.x + 0.5 * p.cote * long
+	var e := PLANCHE_M
+	# Le bord du fond s'abaisse, plus que les 2 cm dont Jolt laisse s'enfoncer deux objets, et la rampe est en biseau :
+	# un tronc lourd qu'on tire ne bute nulle part.
+	_planche_de_cote([Vector2(0.0, 0.0), Vector2(0.0, -e), Vector2(long, -e), Vector2(long, -0.04), Vector2(long - 0.15, 0.0)], p.cote, Plateau.LARGE_M).position = p.place
+	for z: float in [-0.5, 0.5]:
+		_planche(Vector3(long, Plateau.RIDELLE_M, e), Vector3(milieu, place.y + 0.5 * Plateau.RIDELLE_M, milieu_z + z * (Plateau.LARGE_M + e)))
+	_planche(Vector3(e, Plateau.RIDELLE_M, Plateau.LARGE_M), Vector3(p.place.x - 0.5 * p.cote * e, place.y + 0.5 * Plateau.RIDELLE_M, milieu_z))
+	p.rampe = _planche_de_cote([Vector2(0.0, 0.0), Vector2(0.0, -e), Vector2(0.7 * Plateau.RAMPE_M, -e), Vector2(Plateau.RAMPE_M, 0.0)], p.cote, Plateau.LARGE_M - 0.02)
+	plateaux.append(p)
+	_tourner_rampe(p)
+
+
+func _planche(taille: Vector3, ou: Vector3) -> CollisionShape3D:
+	var boite := BoxShape3D.new()
+	boite.size = taille
+	var forme := CollisionShape3D.new()
+	forme.shape = boite
+	forme.position = ou
+	add_child(forme)
+	return forme
+
+
+## Son contour vu de côté, sur toute cette largeur.
+func _planche_de_cote(contour: Array[Vector2], cote: float, large_m: float) -> CollisionShape3D:
+	var coins := PackedVector3Array()
+	for q in contour:
+		for z: float in [-0.5, 0.5]:
+			coins.append(Vector3(cote * q.x, q.y, z * large_m))
+	var bloc := ConvexPolygonShape3D.new()
+	bloc.points = coins
+	bloc.margin = 0.005
+	var forme := CollisionShape3D.new()
+	forme.shape = bloc
+	add_child(forme)
+	return forme
+
+
+## Baissée, elle descend jusqu'au sol qu'elle trouve. Sa charnière bute un peu plus bas : sans cela elle soulèverait le chariot.
+func _tourner_rampe(p: Dictionary) -> void:
+	if is_inside_tree() and machine.posee.mecanisme.leviers[p.id].valeur > 0.0:
+		var bout: Vector3 = p.place + Vector3(p.cote * (p.longueur_m + Plateau.RAMPE_M), 0.0, 0.0)
+		var v := _sol_sous(global_transform * (bout + Vector3.UP * 0.5), -global_basis.y.normalized())
+		if v:
+			p.haut_m = minf(p.place.y - (global_transform.affine_inverse() * (v.position as Vector3)).y, p.plus_bas_m)
+	var angle := Plateau.rampe_rad(p.haut_m, machine.posee.mecanisme.leviers[p.id].valeur)
+	if absf(angle - p.rampe_rad) < 0.002:
+		return
+	# Sa charnière est au bord du fond, le dessus des deux au même niveau.
+	var b := Basis(Vector3.BACK, angle if p.cote > 0.0 else -angle)
+	var la := Transform3D(b, p.place + Vector3(p.cote * p.longueur_m, 0.0, 0.0))
+	if angle > p.rampe_rad and angle > 0.0 and _gene(p.rampe.shape, la):
+		return  # ce qui dépasse l'empêche de se fermer
+	p.rampe_rad = angle
+	p.rampe.transform = la
+
+
+## Un objet détaché occupe déjà cette place.
+func _gene(forme: Shape3D, la: Transform3D) -> bool:
+	if not is_inside_tree():
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.transform = global_transform * la
+	q.collision_mask = Formes.VISABLE
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 4).any(func(v: Dictionary) -> bool: return v.collider is RigidBody3D)
 
 
 ## sol_m : le sol sous ses dents, en moyenne, dans le repère du chariot.
@@ -189,18 +273,23 @@ func _sol_sous(d_ou: Vector3, bas: Vector3) -> Dictionary:
 	return {}
 
 
-## Le conducteur baisse ou lève ce qu'il peut, avec leurs manettes. Renvoie false s'il n'y a rien.
-func manier_rateau() -> bool:
+## Ce que la touche R manie : le râteau, sinon la rampe du plateau.
+func outils() -> Array[Dictionary]:
+	return (rateaux if rateaux else plateaux).filter(func(r: Dictionary) -> bool: return not machine.posee.mecanisme.leviers[r.id].manettes.is_empty())
+
+
+## Le conducteur le baisse ou le lève, avec sa manette. Renvoie false s'il n'y a rien.
+func manier_outil() -> bool:
 	var fait := false
-	for r in rateaux:
+	for r in outils():
 		for id: String in machine.posee.mecanisme.leviers[r.id].manettes:
 			machine.posee.basculer(id)
 			fait = true
 	return fait
 
 
-func rateau_baisse() -> bool:
-	return rateaux.any(func(r: Dictionary) -> bool: return machine.posee.mecanisme.leviers[r.id].valeur > 0.5)
+func outil_baisse() -> bool:
+	return outils().any(func(r: Dictionary) -> bool: return machine.posee.mecanisme.leviers[r.id].valeur > 0.5)
 
 
 static func _moyenne(xs: Array[float]) -> float:
@@ -229,14 +318,16 @@ func _peser() -> void:
 
 
 ## Avancer : le conducteur pousse ce qui met la machine au travail et lâche les freins. Sinon l'inverse.
-## Ce sont les manettes du plan, comme si on les basculait une par une.
+## Ce sont les manettes du plan, comme si on les basculait une par une. Celles d'un treuil restent au joueur.
 func commander(avancer_veut: bool) -> void:
 	var leviers := machine.posee.mecanisme.leviers
 	# Sans embrayage ni frein à tirer, il ne reste que la vapeur à couper.
+	var levage := machine.posee.mecanisme.levage()
 	var coupe_tout := not leviers.values().any(func(l: Dictionary) -> bool: return l.manettes and l.type in ["embrayage", "frein"])
 	for id: String in machine.posee.voulues:
-		for l: Dictionary in leviers.values():
-			if id in l.manettes and l.type != "rateau" and (avancer_veut or coupe_tout or l.type in ["embrayage", "frein"]):
+		for piece: String in leviers:
+			var l: Dictionary = leviers[piece]
+			if id in l.manettes and not l.type in ["rateau", "plateau"] and not piece in levage and (avancer_veut or coupe_tout or l.type in ["embrayage", "frein"]):
 				machine.posee.voulues[id] = float(avancer_veut != (l.type == "frein"))
 
 
@@ -285,6 +376,8 @@ func avancer(duree_s: float, gravite: Vector3, part := 1.0) -> void:
 		touche.append({"roue": r, "ou": v.position, "normale": v.normal, "vitesse": vitesse})
 	vitesse_m_s = linear_velocity.dot(b.x)
 	_ratisser(duree_s, gravite)
+	for p in plateaux:
+		_tourner_rampe(p)
 	var pousse_n := (gravite * mass + _tire).dot(b.x)
 	_tire = Vector3.ZERO
 	var m := machine.posee.mecanisme

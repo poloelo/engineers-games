@@ -31,4 +31,4 @@ Hors de la tâche en cours. À trier avec Paul.
 - La boîte : des prises d'axe et de tuyau au bord du plan, et des courroies ou des tuyaux entre deux machines posées. La prise de fil est faite (fiche 12).
 - Arracher un arbre entier avec le treuil, ou aider la hache en tirant pendant la coupe. Poulies de renvoi accrochées à un arbre. Hisser une charge.
 - Un câble qui chauffe et fond quand trop de courant y passe, et des sections à choisir. Des poteaux pour le tenir en l'air.
-- Chariot : marche arrière et boîte de vitesses montées par le joueur (pignon intermédiaire, deux embrayages), crochet d'attelage fixe, remorque, benne où le râteau pousse son tas, lever du râteau fait par la machine, herse qui creuse, sol mou où l'on s'enfonce.
+- Chariot : marche arrière et boîte de vitesses montées par le joueur (pignon intermédiaire, deux embrayages), crochet d'attelage fixe, remorque, plateau qui bascule pour décharger, lever du râteau fait par la machine, herse qui creuse, sol mou où l'on s'enfonce.

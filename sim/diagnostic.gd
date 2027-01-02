@@ -10,6 +10,7 @@ const Mecanisme := preload("res://sim/mecanisme.gd")
 const Mouvement := preload("res://sim/mouvement.gd")
 const Chambre := preload("res://sim/chambre.gd")
 const Rateau := preload("res://sim/rateau.gd")
+const Roulage := preload("res://sim/roulage.gd")
 
 ## Écart d'angle entre tiroir et piston hors duquel la vapeur entre au mauvais moment.
 ## Mesuré sur la machine d'exemple : en dehors, elle cale.
@@ -21,6 +22,7 @@ const ARRET_RAD_S := 0.5
 const GLISSE_M_S := 0.3
 const ROUE_ECART_M := 0.3  # plus près, le chariot bascule
 const ROUE_HAUTE_M := 0.06
+const PLATEAU_BAS_M := 0.15
 const DETENDU_RAD := 0.6
 
 ## Les attaches sans lesquelles une pièce ne sert à rien, dans l'ordre où on les cherche.
@@ -104,6 +106,11 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 					trouves.append(_constat(id, "engrenages_coinces"))
 			"rateau":
 				_rateau(trouves, id, plan)
+			"plateau":
+				if plan.pieces.values().all(func(p: Dictionary) -> bool: return p.type != "roue"):
+					trouves.append(_constat(id, "plateau_sans_roues"))
+				elif plan.pieces[id].y - Roulage.sol_m(plan, plan.pieces[id], 0.0) < PLATEAU_BAS_M:
+					trouves.append(_constat(id, "plateau_bas"))
 	_roues(trouves, plan, m)
 	for id: String in plan.liens:
 		var lien: Dictionary = plan.liens[id]
@@ -139,7 +146,7 @@ static func _roues(trouves: Array[Dictionary], plan: Plan, m: Mecanisme) -> void
 			trouves.append(_constat(id, "roue_seule"))
 		elif piece.y - piece.rayon_m > bas + ROUE_HAUTE_M:
 			trouves.append(_constat(id, "roue_haute"))
-		elif plan.pieces.values().any(func(p: Dictionary) -> bool: return not p.type in ["roue", "rateau"] and not p.type in Pieces.TROUS and not p.type in RESTENT and _bas_m(p) < bas):
+		elif plan.pieces.values().any(func(p: Dictionary) -> bool: return not p.type in ["roue", "rateau", "plateau"] and not p.type in Pieces.TROUS and not p.type in RESTENT and _bas_m(p) < bas):
 			trouves.append(_constat(id, "roue_frotte", "", false))
 		elif plan.pieces.values().all(func(p: Dictionary) -> bool: return p.type != "roue" or p.directrice < 0.5):
 			trouves.append(_constat(id, "roue_tout_droit", "", false))
@@ -149,7 +156,7 @@ static func _roues(trouves: Array[Dictionary], plan: Plan, m: Mecanisme) -> void
 
 static func _rateau(trouves: Array[Dictionary], id: String, plan: Plan) -> void:
 	var piece: Dictionary = plan.pieces[id]
-	var cote := Rateau.cote(plan, piece)
+	var cote := Roulage.cote(plan, piece)
 	var roues := plan.pieces.values().filter(func(p: Dictionary) -> bool: return p.type == "roue")
 	if roues.is_empty():
 		trouves.append(_constat(id, "rateau_sans_roues"))

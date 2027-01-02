@@ -239,7 +239,7 @@ func test_ratisser(p_arbre: SceneTree) -> bool:
 	await _attendre(60)
 	ok = _dire("R le baisse (m)", absf(bas.call() - Chariot.GARDE_M) < 0.03, bas.call()) and ok
 	c.commander(true)
-	ok = _dire("Partir ne le lève pas", c.rateau_baisse(), c.rateau_baisse()) and ok
+	ok = _dire("Partir ne le lève pas", c.outil_baisse(), c.outil_baisse()) and ok
 	for i in 3:
 		await _attendre(200)
 		print("       ", _etat(c), "  ", buches.map(func(b: Bois) -> float: return snappedf((c.global_transform.affine_inverse() * b.global_position).x, 0.01)))
@@ -251,5 +251,54 @@ func test_ratisser(p_arbre: SceneTree) -> bool:
 	_touche(KEY_R, false)
 	await _attendre(90)
 	ok = _dire("Levé, il les laisse en tas (m)", bas.call() > 0.4, bas.call()) and ok
+	scene.free()
+	return ok
+
+
+## La rampe baissée, le treuil y hisse un tronc que deux bras ne portent pas. Rampe levée, il voyage.
+func test_charger_le_plateau(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var c := _chariot(0.5, 14.0, 0.0, Exemples.chariot_a_plateau())
+	c.commander(false)
+	var p: Dictionary = c.plateaux[0]
+	var m := c.machine.posee
+	var place := func(b: Node3D) -> Vector3:
+		var ici := c.global_transform.affine_inverse() * (b.global_position)
+		return Vector3((ici.x - p.place.x) * p.cote, ici.y - p.place.y, ici.z - p.place.z)
+	await _attendre(90)
+	var ok := _dire("Il tient sur ses six roues, %s" % _etat(c), c.roues.all(func(q: Dictionary) -> bool: return q.charge_n > 50.0), c.mass)
+	# Un tronc d'1,5 m et 55 cm, dans l'axe, derrière la rampe.
+	var tronc := _buche(6.9, 14.0, 1.5, 0.275, 0.0)
+	m.basculer(m.mecanisme.leviers[p.id].manettes[0])
+	await _attendre(60)
+	ok = _dire("Trop lourd pour deux bras (kg)", tronc.mass > 120.0, tronc.mass) and ok
+	var treuil: String = m.mecanisme.cordes.keys()[0]
+	ok = _dire("Son crochet se prend", jeu.cordes.prendre(c.machine, treuil), treuil) and ok
+	jeu.joueur.global_position = tronc.global_position + jeu.joueur.up_direction
+	ok = _dire("Et s'accroche", jeu.cordes.accrocher(tronc, tronc.global_transform * Vector3(0.0, 0.05, 0.0)), place.call(tronc)) and ok
+	var embrayage: String = m.mecanisme.leviers[m.mecanisme.levage()[0]].manettes[0]
+	m.basculer(embrayage)
+	for i in 12:
+		await _attendre(180)
+		if place.call(tronc).x < 0.08:
+			break
+		print("       tronc %s, corde %.0f N, %s" % [place.call(tronc), m.mecanisme.cordes[treuil].tension_n, _etat(c)])
+	var monte: Vector3 = place.call(tronc)
+	ok = _dire("Le tronc est sur le plateau (m)", monte.x > -0.05 and monte.x < p.longueur_m and monte.y > 0.0, monte) and ok
+	m.basculer(embrayage)
+	jeu.cordes.decrocher(tronc)
+	m.basculer(m.mecanisme.leviers[p.id].manettes[0])
+	await _attendre(60)
+	ok = _dire("La rampe se ferme derrière lui (rad)", p.rampe_rad > 1.4, p.rampe_rad) and ok
+	var de := jeu.reperer(c.global_position)
+	jeu._monter(c)
+	c.commander(true)
+	ok = _dire("Partir ne serre pas le treuil", m.voulues[embrayage] == 0.0, m.voulues[embrayage]) and ok
+	for i in 3:
+		await _attendre(200)
+		print("       tronc %s, %s" % [place.call(tronc), _etat(c)])
+	var porte: Vector3 = place.call(tronc)
+	ok = _dire("En 10 s il a roulé (m)", _fait(c, de) > 8.0, _fait(c, de)) and ok
+	ok = _dire("Et le tronc avec lui (m)", porte.x > -0.1 and porte.x < p.longueur_m and porte.y > 0.0, porte) and ok
 	scene.free()
 	return ok

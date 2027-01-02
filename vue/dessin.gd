@@ -10,6 +10,8 @@ const Machine := preload("res://sim/machine_vapeur.gd")
 const Axes := preload("res://sim/axes.gd")
 const Mouvement := preload("res://sim/mouvement.gd")
 const Rateau := preload("res://sim/rateau.gd")
+const Plateau := preload("res://sim/plateau.gd")
+const Roulage := preload("res://sim/roulage.gd")
 
 const FOND := Color(0.055, 0.2, 0.42)
 const TRAIT := Color(0.93, 0.97, 1.0)
@@ -27,11 +29,12 @@ const JAUGE_RAYON_M := 0.045
 const JAUGE_FORGEE_PA := 2.4e6
 const PAROI_M := 0.008  # dessinée plus épaisse qu'en vrai, sinon on ne la verrait pas
 const RESSORT_REPOS_TOURS := 2.5  # dessinée avec peu de spires, sinon elle ne se lit pas. Chaque tour de l'axe en ajoute bien un.
+const RAMPE_SEULE_M := 0.45  # le sol sous un plateau sans roues
 const PAS_POINTS_M := 0.05
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "roue", "rateau", "poulie", "embrayage",
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "roue", "plateau", "rateau", "poulie", "embrayage",
 		"engrenage", "frein", "sirene", "ressort", "dynamo", "aiguille", "balancier", "cliquet", "treuil", "marteau", "lampe", "regulateur",
 		"pile", "ampoule", "interrupteur", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
@@ -759,6 +762,21 @@ func _roue(id: String, piece: Dictionary) -> void:
 		_ligne(Vector2(0.0, r + 0.015), Vector2(0.0, r + 0.07), 3.0, MOUVEMENT)
 		_ligne(Vector2(-0.06, r + 0.07), Vector2(0.06, r + 0.07), 3.0, MOUVEMENT)
 	_moyeu(id)
+
+
+## Le fond, sa ridelle, et la rampe qui tourne au bout.
+func _plateau(id: String, piece: Dictionary) -> void:
+	var cote := Roulage.cote(plan, piece)
+	var baisse := monde.baisse(id) if monde else float(piece.baisse)
+	var bout := Vector2(cote * piece.longueur_m, 0.0)
+	if mecanisme._est_pris(id, "levier"):
+		_ligne(Vector2.ZERO, Vector2(0.0, 0.1), 2.0, MOUVEMENT)
+	_ligne(Vector2.ZERO, bout, _gras(id, "longueur_m") + 2.0)
+	_ligne(Vector2.ZERO, Vector2(0.0, Plateau.RIDELLE_M), _gras(id))
+	_ligne(Vector2(0.0, Plateau.RIDELLE_M), bout + Vector2(0.0, Plateau.RIDELLE_M), 1.0)
+	_ligne(bout, bout + Vector2(0.0, Plateau.RIDELLE_M), 1.0)
+	var angle := Plateau.rampe_rad(piece.y - Roulage.sol_m(plan, piece, RAMPE_SEULE_M), baisse)
+	_ligne(bout, bout + Plateau.RAMPE_M * Vector2(cote * cos(angle), sin(angle)), _gras(id, "baisse") + 2.0, MOUVEMENT)
 
 
 ## Ses bras, la poutre vue en bout, et une dent courbe. Le levier est sur l'axe des bras.

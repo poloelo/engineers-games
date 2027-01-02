@@ -332,6 +332,43 @@ func rouler(vitesse_m_s: float, masse_kg: float, charges_n: Dictionary, pousse_n
 		axes.courroies[r.pneu].prise_n = Roulage.ADHERENCE * r.charge_n
 
 
+## Les embrayages et les freins qui ne servent qu'à un treuil. Aucun si les roues tournent avec le tambour.
+func levage() -> Array[String]:
+	var vus: Array[int] = []
+	var reste: Array[int] = []
+	for t: Dictionary in treuils.values() + cordes.values():
+		reste.append(t.axe)
+	var trouves: Array[String] = []
+	while reste:
+		var axe: int = reste.pop_back()
+		if axe in vus:
+			continue
+		vus.append(axe)
+		for id: String in axe_de:
+			if axe_de[id] != axe:
+				continue
+			var piece: Dictionary = plan.pieces[id]
+			match piece.type:
+				"roue":
+					return []
+				"frein":
+					trouves.append(id)
+				"engrenage":
+					for autre: String in axe_de:
+						if plan.pieces[autre].type == "engrenage" and autre != id and Pieces.s_engrenent(piece, plan.pieces[autre]):
+							reste.append(axe_de[autre])
+		for id: String in courroies:
+			var bouts := [plan.liens[id].de, plan.liens[id].vers]
+			if not axe in bouts.map(func(b: String) -> int: return axe_de[b]):
+				continue
+			var lachent := bouts.filter(func(b: String) -> bool: return plan.pieces[b].type == "embrayage")
+			if lachent:
+				trouves.append_array(lachent)
+			else:
+				reste.append_array(bouts.map(func(b: String) -> int: return axe_de[b]))
+	return trouves
+
+
 ## Rien sous les roues : elles tournent dans le vide.
 func lever_les_roues() -> void:
 	if axe_sol >= 0:

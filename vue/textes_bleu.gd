@@ -120,6 +120,17 @@ const PIECES := {
 		},
 		"attaches": {},
 	},
+	"plateau": {
+		"nom": "Plateau", "court": "Plateau",
+		"quoi": "De quoi transporter, pour une machine qui a des roues. Pose-le derrière elles, à la hauteur du fond. Au bout, une rampe : baissée, un treuil y hisse un tronc trop lourd pour les bras. Chargé, il lui faut ses propres roues.",
+		"reglages": {
+			"longueur_m": ["La longueur", "Tirer le bout du fond. Plus long, il porte plus, mais il pèse plus loin."],
+			"baisse": ["La rampe", "Un clic la baisse jusqu'au sol, un autre la lève. Levée, elle retient la charge."],
+		},
+		"attaches": {
+			"levier": ["Levier", "À relier à une manette, pour manier la rampe."],
+		},
+	},
 	"rateau": {
 		"nom": "Râteau", "court": "Râteau",
 		"quoi": "Un grand peigne au bout de deux bras, pour une machine qui a des roues. Posé près des roues de devant il pousse, près de celles de derrière il tire. Dehors il fait 2,4 m de large et ramasse en tas ce qui traîne : troncs, bûches, pierres.",
@@ -199,7 +210,7 @@ const PIECES := {
 	},
 	"trou_levier": {
 		"nom": "Manette", "court": "Manette",
-		"quoi": "La commande de la machine, au bord de la feuille. Une tringle la relie à un frein, un embrayage, un robinet, un interrupteur ou un râteau. Une fois la machine posée dehors, c'est elle qu'on a sous la main. Un clic la bascule.",
+		"quoi": "La commande de la machine, au bord de la feuille. Une tringle la relie à un frein, un embrayage, un robinet, un interrupteur, un râteau ou un plateau. Une fois la machine posée dehors, c'est elle qu'on a sous la main. Un clic la bascule.",
 		"reglages": {
 			"position": ["Le levier", "Penché à droite, la vapeur ou le courant passe, l'embrayage ou le frein est serré. Penché à gauche, c'est l'inverse. Entre les deux, à moitié."],
 		},
@@ -452,6 +463,7 @@ const MODELES := {
 	"treuil_a_vapeur": ["Treuil à vapeur", "La machine réglée, un embrayage et un tambour. Dehors, sa corde traîne les troncs."],
 	"chariot_a_vapeur": ["Chariot à vapeur", "La machine réglée, des embrayages, un frein et des roues. Dehors, on monte dessus et on roule."],
 	"tracteur_a_rateau": ["Tracteur à râteau", "Le chariot, avec un grand peigne devant qu'on baisse pour ratisser."],
+	"chariot_a_plateau": ["Chariot à plateau", "Un plateau derrière, une rampe, et un treuil. Il charge lui-même les troncs trop lourds pour toi."],
 	"lampadaire": ["Lampadaire", "Une ampoule en haut, une manette en bas, une prise. Dehors, il lui faut un câble."],
 	"centrale": ["Centrale", "La machine réglée et une dynamo, avec une prise. Dehors, elle éclaire au bout d'un câble."],
 }
@@ -473,13 +485,15 @@ const CONSTATS := {
 	"poulie_gorge": "il lui manque une courroie vers une autre poulie.",
 	"embrayage_gorge": "il lui manque une courroie vers une poulie.",
 	"embrayage_ouvert": "il est desserré, rien ne passe. Un clic sur son levier, ou sur sa manette, le serre.",
-	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet, d'un interrupteur ou d'un râteau.",
+	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet, d'un interrupteur, d'un râteau ou d'un plateau.",
 	"trou_fil_fil": "aucun fil n'y mène. Relie-la à ce qui donne du courant, ou à ce qui en reçoit.",
 	"roue_seule": "une seule ne tient pas debout. Il en faut une autre, plus loin.",
 	"roue_haute": "elle ne touchera pas le sol : une autre roue descend plus bas.",
 	"roue_frotte": "le bas de la machine descend plus bas qu'elle, et frottera par terre.",
 	"roue_tout_droit": "aucune roue n'est directrice : le chariot n'ira que tout droit. Un clic en change une.",
 	"roue_patine": "elle patine : elle force trop pour le poids qu'elle porte.",
+	"plateau_sans_roues": "il lui faut une machine qui roule. Ajoute des roues.",
+	"plateau_bas": "il est trop près du sol, il frottera. Pose-le plus haut.",
 	"rateau_sans_roues": "il lui faut une machine qui roule. Ajoute des roues.",
 	"rateau_haut": "ses dents ne descendent pas jusqu'au sol. Pose-le plus bas, ou allonge ses bras.",
 	"rateau_court": "ses dents tombent sur une roue. Allonge ses bras, ou avance-le.",

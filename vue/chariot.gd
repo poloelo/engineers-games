@@ -7,6 +7,7 @@ const Pieces3D := preload("res://vue/pieces_3d.gd")
 const Solides := preload("res://vue/solides.gd")
 const Roulage := preload("res://sim/roulage.gd")
 const Rateau := preload("res://sim/rateau.gd")
+const Plateau := preload("res://sim/plateau.gd")
 
 const BARRE_HAUT_M := 0.95
 
@@ -14,6 +15,7 @@ var chariot: Chariot
 var _roues: Array[Dictionary] = []  # {pivot, tourne}
 var _essieux: Array[MeshInstance3D] = []  # un par paire
 var _volant := Node3D.new()
+var _rampes: Array[Node3D] = []
 var _rateaux: Array[Dictionary] = []  # {bras, groupes}
 
 
@@ -35,6 +37,18 @@ func _ready() -> void:
 		_essieux.append(Solides.boite(self, Vector3(0.05, 0.05, 1.0), Solides.fonte()))
 	for r in chariot.rateaux:
 		_atteler(r)
+	for p in chariot.plateaux:
+		var n := Node3D.new()
+		var rampe := Node3D.new()
+		add_child(n)
+		n.add_child(rampe)
+		n.position = p.place
+		rampe.position.x = p.cote * p.longueur_m
+		Pieces3D.plateau_en_bois(n, rampe, p.longueur_m, Plateau.LARGE_M, p.cote)
+		# Ce qui le tient à la machine.
+		for z: float in [-0.3, 0.3]:
+			Solides.boite(n, Vector3(p.longueur_m + 1.2, 0.06, 0.06), Solides.fonte(), Vector3(p.cote * 0.5 * (p.longueur_m - 1.2), -0.07, z))
+		_rampes.append(rampe)
 	# Deux longerons sous la machine, du siège à l'avant.
 	var s := chariot.siege.position
 	var devant := chariot.avant * 0.5 * chariot.machine.cadre.size.x
@@ -79,6 +93,8 @@ func _process(_delta: float) -> void:
 		_roues[i].tourne.rotation.z = m.axes.angle_rad[m.roues_sol[r.id].axe]
 		if r.directrice:
 			_volant.rotation.y = 4.0 * r.braque_rad
+	for i in _rampes.size():
+		_rampes[i].rotation.z = chariot.plateaux[i].cote * chariot.plateaux[i].rampe_rad
 	for i in _rateaux.size():
 		var r := chariot.rateaux[i]
 		_rateaux[i].bras.rotation.z = Vector2(r.cote * cos(r.angle_rad), sin(r.angle_rad)).angle()

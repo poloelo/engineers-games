@@ -310,6 +310,31 @@ static func tracteur_a_rateau(baisse := 0.0) -> Plan:
 	return plan
 
 
+## Le chariot avec un plateau derrière, sur deux roues de plus, et un treuil qui y hisse les troncs par la rampe.
+static func chariot_a_plateau(baisse := 0.0) -> Plan:
+	var plan := chariot_a_vapeur(baisse)
+	var sol := -80.0 * Pieces.MODULE_M - 0.42
+	plan.poser("roue", 1.95, sol + 0.2, {"rayon_m": 0.2, "rang": 8})  # petites : elles passent dessous
+	plan.relier(plan.poser("trou_levier", 0.72, 0.3, {"position": baisse}), "tringle", plan.poser("plateau", 1.8, sol + 0.45, {"longueur_m": 1.6, "rang": 10}), "levier")
+	# La même manette freine aussi ces roues-là : au pied de la rampe, un gros tronc tire le chariot autant que lui.
+	var frein := plan.poser("frein", 1.95, sol + 0.2, {"serrage": 0.0, "rang": 7})
+	for lien: Dictionary in plan.liens.values():
+		if lien.vers != frein and plan.pieces[lien.vers].type == "frein":
+			plan.relier(lien.de, "tringle", frein, "levier")
+			break
+	# Le treuil : un embrayage à lui, puis cinq fois plus de force sur le tambour.
+	# Poulies assez grandes pour que les disques glissent avant la courroie : elle, elle chaufferait.
+	var menante := plan.poser("poulie", 0.0, 0.0, {"rayon_m": 0.12, "rang": 6})
+	var menee := plan.poser("embrayage", 0.25, 0.45, {"rayon_m": 0.12, "serrage": 0.0, "rang": 6})
+	plan.relier(menante, "gorge", menee, "gorge")
+	plan.relier(plan.poser("trou_levier", 0.5, 0.55, {"position": 0.0}), "tringle", menee, "levier")
+	plan.poser("engrenage", 0.25, 0.45, {"dents": 20.0, "rang": 8})
+	var x := 0.25 - 60.0 * Pieces.MODULE_M
+	plan.poser("engrenage", x, 0.45, {"dents": 100.0, "rang": 8})
+	plan.poser("treuil", x, 0.45, {"poids_kg": 40.0, "rang": 5})  # dans l'axe du plateau, sinon il tire de travers
+	return plan
+
+
 ## Un banc d'essai pour une pièce forgée : un foyer dessous, son charbon et sa fumée. Renvoie la pièce.
 static func sur_le_feu(plan: Plan, piece: Etagere.PieceForgee, x: float, y: float) -> String:
 	plan.commencer_geste()
@@ -362,6 +387,8 @@ static func demonstration(type: String) -> Plan:
 			return chariot_a_vapeur(1.0)
 		"rateau":
 			return tracteur_a_rateau(1.0)
+		"plateau":
+			return chariot_a_plateau(1.0)
 		"roue_pales", "lampe", "trou_chute":
 			return roue_a_eau()
 		"robinet", "sifflet":

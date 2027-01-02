@@ -1079,8 +1079,8 @@ func _suivre_chariot() -> void:
 	joueur.accompagner(conduit.global_transform * conduit.place_conducteur(), _place_de(conduit.machine).w)
 
 
-func manier_rateau() -> void:
-	if conduit and conduit.manier_rateau():
+func manier_outil() -> void:
+	if conduit and conduit.manier_outil():
 		evenement.emit("prise")
 
 

@@ -44,3 +44,21 @@ static func portee_n(plie_m: float, plie_m_s: float, part_kg: float, gravite_m_s
 static func travers_n(voulue_n: float, traction_n: float, charge_n: float) -> float:
 	var reste := sqrt(maxf(0.0, pow(ADHERENCE * charge_n, 2.0) - traction_n * traction_n))
 	return clampf(voulue_n, -reste, reste)
+
+
+## De quel côté s'étend un râteau ou un plateau : vers l'extérieur des roues. -1 à gauche, 1 à droite.
+static func cote(plan: RefCounted, piece: Dictionary) -> float:
+	var x := Vector2(INF, -INF)
+	for p: Dictionary in plan.pieces.values():
+		if p.type == "roue":
+			x = Vector2(minf(x.x, p.x), maxf(x.y, p.x))
+	return -1.0 if x.x < INF and piece.x < 0.5 * (x.x + x.y) else 1.0
+
+
+## Le sol, sur le plan : le bas des roues. Sans roues, il est à cette distance sous la pièce.
+static func sol_m(plan: RefCounted, piece: Dictionary, sous_m: float) -> float:
+	var bas := INF
+	for p: Dictionary in plan.pieces.values():
+		if p.type == "roue":
+			bas = minf(bas, p.y - p.rayon_m)
+	return bas if bas < INF else piece.y - sous_m

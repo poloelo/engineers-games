@@ -13,6 +13,7 @@ const Recepteurs := preload("res://sim/recepteurs.gd")
 const Solides := preload("res://vue/solides.gd")
 const Roulage := preload("res://sim/roulage.gd")
 const Rateau := preload("res://sim/rateau.gd")
+const Plateau := preload("res://sim/plateau.gd")
 
 const ATM_PA := 101325.0
 const PRESSION_PLEINE_PA := 1.0e6
@@ -24,6 +25,7 @@ const LUMIERE_K := 1300.0  # un filament plus froid n'éclaire rien autour
 const RESSORT_REPOS_TOURS := 2.5
 
 const RATEAU_BLEU_M := 0.3
+const PLATEAU_BLEU_M := 0.3
 
 var plan: Plan
 var mecanisme: Mecanisme
@@ -184,13 +186,46 @@ static func fourche(n: Node3D, r: float) -> void:
 	Solides.rondin(n, 0.016, 0.08, Solides.laiton(), Vector3(0.0, r + 0.09, 0.0))
 
 
+## Ici il est étroit, comme le râteau.
+func _plateau(id: String, piece: Dictionary, n: Node3D, _t: Node3D) -> Variant:
+	var cote := Roulage.cote(plan, piece)
+	var rampe := Node3D.new()
+	n.add_child(rampe)
+	rampe.position.x = cote * piece.longueur_m
+	plateau_en_bois(n, rampe, piece.longueur_m, PLATEAU_BLEU_M, cote)
+	var haut: float = piece.y - Roulage.sol_m(plan, piece, 0.45)
+	return func() -> void:
+		rampe.rotation.z = cote * Plateau.rampe_rad(haut, mecanisme.leviers[id].valeur)
+
+
+## Le fond, les ridelles ajourées et la rampe, dont la charnière est à l'origine de son node.
+static func plateau_en_bois(n: Node3D, rampe: Node3D, long: float, large: float, cote: float) -> void:
+	var e := Plateau.PLANCHE_M
+	var nb := maxi(2, roundi(large / 0.16))
+	for i in nb:
+		var z := large * ((i + 0.5) / nb - 0.5)
+		Solides.boite(n, Vector3(long, e, large / nb - 0.008), Solides.bois_clair(), Vector3(0.5 * cote * long, -0.5 * e, z))
+	for z: float in [-0.5, 0.5]:
+		for k in 2:
+			Solides.boite(n, Vector3(long, 0.11, e), Solides.bois(), Vector3(0.5 * cote * long, 0.09 + 0.19 * k, z * (large + e)))
+		for k in 3:
+			Solides.boite(n, Vector3(0.05, Plateau.RIDELLE_M, e), Solides.bois(), Vector3(cote * (0.03 + 0.5 * k * (long - 0.06)), 0.5 * Plateau.RIDELLE_M, z * (large + 3.0 * e)))
+	for k in 2:
+		Solides.boite(n, Vector3(e, 0.11, large), Solides.bois(), Vector3(-0.5 * cote * e, 0.09 + 0.19 * k, 0.0))
+	for i in nb:
+		var z := large * ((i + 0.5) / nb - 0.5)
+		Solides.boite(rampe, Vector3(Plateau.RAMPE_M, e, large / nb - 0.01), Solides.bois(), Vector3(0.5 * cote * Plateau.RAMPE_M, -0.5 * e, z))
+	for x: float in [0.15, 1.15]:
+		Solides.boite(rampe, Vector3(0.05, 0.012, large - 0.02), Solides.fonte(), Vector3(cote * x, 0.004, 0.0))
+
+
 ## Ici il est étroit : dehors, il prend toute la largeur du chariot et plus.
 func _rateau(id: String, piece: Dictionary, n: Node3D, _t: Node3D) -> Variant:
 	var bras := Node3D.new()
 	var peigne := Node3D.new()
 	n.add_child(bras)
 	n.add_child(peigne)
-	var cote := Rateau.cote(plan, piece)
+	var cote := Roulage.cote(plan, piece)
 	bras_de_rateau(bras, piece.bras_m, 0.0)
 	dents_de_rateau(peigne, RATEAU_BLEU_M, 5, cote)
 	Solides.boite(peigne, Vector3(0.08, 0.08, RATEAU_BLEU_M), Solides.bois())

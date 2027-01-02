@@ -36,7 +36,7 @@ func _ready() -> void:
 	# Le bâti : un plancher, aussi profond que la machine.
 	_boite(self, Vector3(base.x, 0.06, machine.profond.y - machine.profond.x - 0.05), Formes.BOIS, Vector3(0.0, machine.plancher_m + 0.03, 0.5 * (machine.profond.x + machine.profond.y)))
 	for id: String in plan.pieces:
-		if machine.chariot and plan.pieces[id].type in ["roue", "rateau"]:
+		if machine.chariot and plan.pieces[id].type in ["roue", "rateau", "plateau"]:
 			_sauf[id] = true
 		else:
 			_batir(id, plan.pieces[id])

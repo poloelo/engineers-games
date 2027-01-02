@@ -2,6 +2,7 @@ extends RefCounted
 ## Le râteau, comparé à la main. Calculs dans taches/15-rateau.md.
 
 const Rateau := preload("res://sim/rateau.gd")
+const Roulage := preload("res://sim/roulage.gd")
 const Poids := preload("res://sim/poids.gd")
 const Plan := preload("res://sim/plan.gd")
 const Mecanisme := preload("res://sim/mecanisme.gd")
@@ -43,8 +44,8 @@ func test_devant_ou_derriere() -> bool:
 	plan.poser("roue", 0.5, 0.0)
 	var gauche := plan.poser("rateau", -0.4, 0.0)
 	var droite := plan.poser("rateau", 0.4, 0.0)
-	var ok := _dire("Près de la roue de gauche, il va à gauche", Rateau.cote(plan, plan.pieces[gauche]) == -1.0, Rateau.cote(plan, plan.pieces[gauche]))
-	return _dire("Près de celle de droite, à droite", Rateau.cote(plan, plan.pieces[droite]) == 1.0, Rateau.cote(plan, plan.pieces[droite])) and ok
+	var ok := _dire("Près de la roue de gauche, il va à gauche", Roulage.cote(plan, plan.pieces[gauche]) == -1.0, Roulage.cote(plan, plan.pieces[gauche]))
+	return _dire("Près de celle de droite, à droite", Roulage.cote(plan, plan.pieces[droite]) == 1.0, Roulage.cote(plan, plan.pieces[droite])) and ok
 
 
 func _constats(plan: Plan, id: String) -> Array:
