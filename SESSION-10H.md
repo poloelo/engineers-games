@@ -32,7 +32,7 @@ L'esprit, dit par Paul le 02/01/2027 : **un Breath of the Wild orienté ingénie
 
 ### 1. Casser la roche, de la pioche à la foreuse
 
-Aujourd'hui : la pioche, des blocs d'environ un mètre, des fentes qu'on ne comprend pas, et une mine dont les murs ne se cassent pas.
+**Fait le 02/01/2027** (`taches/19-casser-la-roche.md`), à essayer par Paul. Foreuse : 397 kg par minute, pioche : 36. Restent pour plus tard : des dents qui s'usent, et les murs de la mine du départ, qui ne se cassent toujours pas. Le minerai le long des parois est dans les grottes.
 
 - **La pioche se comprend.** La fente suit l'endroit frappé et continue là où elle est déjà ouverte. Taper deux fois au même endroit paie, ça se voit et ça s'entend.
 - **De gros rochers**, de trois à cinq mètres, avec des veines de minerai qui courent dedans. À la pioche c'est possible, et très long.

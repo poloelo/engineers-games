@@ -42,6 +42,7 @@ const SUITES_SCENE := [
 	preload("res://tests/test_scene_cables.gd"),
 	preload("res://tests/test_scene_treuil.gd"),
 	preload("res://tests/test_scene_chariot.gd"),
+	preload("res://tests/test_scene_casseur.gd"),
 	preload("res://tests/test_scene_forge.gd"),
 ]
 const DELAI_SCENE_S := 420.0

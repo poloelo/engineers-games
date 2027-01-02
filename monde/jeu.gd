@@ -643,27 +643,49 @@ func etaler(kg: Dictionary, est: float, nord: float) -> void:
 			rang += 1
 
 
-## Des cailloux qui tombent ici : ils grossissent le tas d'à côté, ou en font un nouveau.
+## Des cailloux qui tombent ici : sur le premier tas pas encore plein, en s'éloignant, sinon à la première place libre.
+## Entre quatre murs pleins, le tas le plus proche grossit encore.
 func entasser(quoi: String, kg: float, ou: Vector3) -> void:
 	var ici := reperer(ou)
-	for p in poses:
-		if p.quoi == quoi and p.kg < TAS_MAX_KG and Vector3(p.est, p.nord, p.alt).distance_to(Vector3(ici.x, ici.y, p.alt)) < TAS_M and absf(p.alt - ici.z) < 2.5:
-			p.kg += kg
-			_montrer_tas(p)
+	var proche := {}
+	for k in 19:
+		var la := Vector2(ici.x, ici.y) + Vector2.from_angle(2.4 * k) * TAS_M * 0.75 * sqrt(k)
+		var dessus := point(la.x, la.y, ici.z)
+		if k and _premier_fixe(ou, dessus):
+			continue  # un mur
+		var libre := true
+		for p in poses:
+			if p.quoi in UNITE_KG and absf(p.alt - ici.z) < 2.5 and Vector2(p.est, p.nord).distance_to(la) < 0.9 * TAS_M:
+				if p.quoi == quoi and p.kg < TAS_MAX_KG:
+					_grossir(p, kg)
+					return
+				if p.quoi == quoi and not proche:
+					proche = p
+				libre = false
+		if libre:
+			var sol := _premier_fixe(dessus, point(la.x, la.y, ici.z - 4.0))
+			_poser_au_sol({"quoi": quoi, "kg": kg}, la.x, la.y, reperer(sol.position).z if sol else sol_m(la.x, la.y))
 			return
-	var haut := repere(ici.x, ici.y, ici.z).basis.y
-	var r := PhysicsRayQueryParameters3D.create(ou, ou - haut * 4.0, Formes.SOLIDE)
-	var exclus: Array[RID] = []
-	for essai in 4:
-		r.exclude = exclus
+	if proche:
+		_grossir(proche, kg)
+	else:
+		_poser_au_sol({"quoi": quoi, "kg": kg}, ici.x, ici.y, ici.z)
+
+
+func _grossir(p: Dictionary, kg: float) -> void:
+	p.kg += kg
+	_montrer_tas(p)
+
+
+## Ce qui arrête un rayon, sans compter ce qui roule ou se détache.
+func _premier_fixe(de: Vector3, a: Vector3) -> Dictionary:
+	var r := PhysicsRayQueryParameters3D.create(de, a, Formes.SOLIDE)
+	for essai in 6:
 		var v := get_world_3d().direct_space_state.intersect_ray(r)
-		if v.is_empty():
-			break
-		if not v.collider is RigidBody3D:
-			ici.z = reperer(v.position).z
-			break
-		exclus.append(v.rid)
-	_poser_au_sol({"quoi": quoi, "kg": kg}, ici.x, ici.y, ici.z)
+		if v.is_empty() or not v.collider is RigidBody3D:
+			return v
+		r.exclude = r.exclude + [v.rid]
+	return {}
 
 
 ## Un tas montre une pierre par charge de deux bras, jusqu'à TAS_PIERRES.

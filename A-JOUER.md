@@ -104,6 +104,15 @@ Le tas à gauche refond la plaque, sans rien coûter. La première est donnée. 
 - Les modèles de `monde/modeles/` et les textures de `vue/textures/` sont provisoires, faits par `outils/modeles.py`. Un fichier du même nom les remplace.
 - Les parties d'avant ne se rouvrent pas : le monde a changé. Leur fichier `partie.json` n'est pas effacé.
 
+## Casser la roche
+
+1. À la pioche, sur un gros rocher : frapper plusieurs fois au même endroit, suivre la fente. C'est possible, et très long.
+2. Tab, « Modèles », « Foreuse » : la toupie tourne contre une pierre d'essai. Tirer son ressort : trop peu, elle glisse, trop fort, elle cale. « Banc d'essai » dit combien de kilos par minute.
+3. Dehors, B pour la poser, devant un gros rocher. E pour allumer, lancer et monter. R baisse la toupie, Z avance jusqu'à la roche. Les cailloux tombent en tas : E en prend une charge.
+4. Le « Chariot à marteau » : avancer contre le rocher, puis S. Le marteau tape tout seul, et de gros morceaux finissent par tomber.
+
+Pour essayer tout de suite : F1, « Moi », « Foreuse » ou « Chariot à marteau ».
+
 ## Finir la partie
 
 1. Prendre la hache et la pioche. Abattre un arbre, le débiter, casser un bloc de roche et un bloc taché de vert, et amener les morceaux près de la mine (la butte grise avec une rampe, à l'ouest).
@@ -129,7 +138,7 @@ Le tas à gauche refond la plaque, sans rien coûter. La première est donnée. 
 
 ## Choix faits à ta place
 
-- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, le poids de son treuil, son marteau ni sa chute d'eau. Les ressorts, les balanciers et les aiguilles restent aussi dans le bleu. Pile, dynamo, ampoule, lampe et interrupteur sortent. Un frein, un embrayage ou un robinet se manœuvre dehors avec E, s'il est relié à une manette. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
+- La machine qu'on pose est le plan du monde bleu, sans son puits, sa pompe, le poids de son treuil ni sa chute d'eau. Les ressorts, les balanciers et les aiguilles restent aussi dans le bleu. Pile, dynamo, ampoule, lampe et interrupteur sortent. Un frein, un embrayage ou un robinet se manœuvre dehors avec E, s'il est relié à une manette. Elle entraîne la charge par le trou d'axe s'il y en a un, sinon par le volant.
 - Ce qui tourne lourd se paie en pierre, ce qui tient la pression en cuivre, le reste en bois.
 - Dehors, le bois et l'eau descendent seuls dans la machine. Sans eau, le foyer se ferme : elle n'éclate pas à sec.
 - Un arbre donne son propre poids de bois, moins les copeaux. Une charge ralentit.

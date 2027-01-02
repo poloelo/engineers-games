@@ -65,6 +65,21 @@ Idées de Claude dans le même esprit, pas validées :
 - Roche radioactive : luit la nuit, chauffe sans feu ni air, blesse qui reste à côté.
 - Animaux : tirer une charrette, laine contre le froid, peur d'un sifflet à vapeur.
 
+## Cultiver et élever, avec des machines (Paul, 02/01/2027, 15:07)
+
+Une autre partie du monde, pour plus tard, mêlée à l'ingénierie :
+
+- **Irriguer** : des tuyaux, une pression à tenir jusqu'au bout du champ, et une eau qui ne doit plus être chaude en arrivant.
+- **Les bons engrais** au bon endroit : cela rejoint la chimie.
+- **Apprendre les bases de la permaculture** en jouant, assez poussé : ce qui pousse bien ensemble, ce qui nourrit le sol.
+- **Élever** des abeilles, des poules, du bétail. Les renards attaquent les poules la nuit.
+
+Idées de Claude, pas validées :
+
+- Une pompe, un tuyau et un robinet existent déjà dans le bleu : il manque une sortie d'eau qui arrose dehors, et un sol qui garde l'eau.
+- Un poulailler qui se ferme seul le soir, avec l'horloge ou une cellule : la première machine qui protège quelque chose.
+- L'eau de la chaudière passe d'abord dans un serpentin, chauffe une serre, et arrive tiède aux plantes.
+
 ## Génération du monde, à reprendre après le passage de la roche (Paul, 02/01/2027, 14:28)
 
 - Elle n'est pas parfaite, il a deux ou trois remarques à donner.

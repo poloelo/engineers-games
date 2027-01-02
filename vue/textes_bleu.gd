@@ -557,6 +557,8 @@ const BANC_VITESSE := "Vitesse (tours/min)"
 const BANC_MESURE := "Mesure en cours."
 const BANC_BILAN := "Au mieux %s à %s, sous %s.\nElle brûle alors %s de bois par heure, et %s de la chaleur devient du mouvement.\nSi rien ne la retient, elle monte à %s."
 const BANC_ROULE := "\nSur ses rouleaux, elle roule en ce moment à [b]%s km/h[/b]."
+const BANC_TOUPIE := "\nSa toupie arrache en ce moment [b]%d kg[/b] de roche par minute. À la pioche, sur un gros rocher : 36."
+const BANC_MARTEAU := "\nSon dernier coup de marteau : [b]%d J[/b]. Un coup de pioche : 165."
 const BANC_DEFAUTS := {
 	"sans_moteur": "Rien à mesurer : le banc essaie les machines à feu, et il faut un foyer sous une chaudière.",
 	"sans_axe": "Rien à mesurer : aucun axe ne peut tourner.",

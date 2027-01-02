@@ -31,7 +31,7 @@ const REGLAGES := {
 	"balancier": {"longueur_m": [0.25, 0.06, 1.0]},
 	"regulateur": {"contrepoids_kg": [4.0, 0.0, 20.0]},
 	"treuil": {"poids_kg": [150.0, 10.0, 2000.0]},
-	"marteau": {"masse_kg": [20.0, 2.0, 200.0], "vise": [0.0, -1.0, 1.0]},  # 0 : en bas, -1 : à gauche, 1 : à droite
+	"marteau": {"masse_kg": [20.0, 2.0, 400.0], "vise": [0.0, -1.0, 1.0]},  # 0 : en bas, -1 : à gauche, 1 : à droite
 	"lampe": {"tours": [100.0, 20.0, 400.0]},
 	"sirene": {"trous": [24.0, 4.0, 48.0]},
 	"pile": {"etages": [20.0, 1.0, 60.0]},

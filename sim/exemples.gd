@@ -323,8 +323,8 @@ static func foreuse(baisse := 0.0) -> Plan:
 ## Le chariot, avec un marteau couché devant : un ressort le lance droit dans la roche.
 static func chariot_a_marteau() -> Plan:
 	var plan := chariot_a_vapeur(0.0)
-	plan.poser("marteau", -1.25, 0.0, {"masse_kg": 180.0, "vise": -1.0, "rang": 10})
-	var rapide := _demultiplier(plan, Vector2(-1.25, 0.0), 120.0)
+	plan.poser("marteau", -1.25, 0.0, {"masse_kg": 240.0, "vise": -1.0, "rang": 10})
+	var rapide := _demultiplier(plan, Vector2(-1.25, 0.0), 160.0)
 	plan.poser("volant", rapide.x, rapide.y, {"rayon_m": 0.15, "rang": 12})
 	return plan
 

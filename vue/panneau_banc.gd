@@ -6,6 +6,8 @@ const MondeBleu := preload("res://monde/monde_bleu.gd")
 const Essai := preload("res://monde/essai.gd")
 const Carte := preload("res://sim/carte_moteur.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
+const Foreuse := preload("res://sim/foreuse.gd")
+const Roche := preload("res://sim/roche.gd")
 const Dessin := preload("res://vue/dessin.gd")
 const Textes := preload("res://vue/textes_bleu.gd")
 
@@ -84,7 +86,7 @@ func suivre(delta: float, echelle: float) -> void:
 	for c: String in cartes:
 		if not _courbes.has(c):
 			_courbes[c] = _courbe(cartes[c])
-	_mesures.text = _dire() + _rouler()
+	_mesures.text = _dire() + _rouler() + _casser()
 	_graphe.queue_redraw()
 	reset_size()
 
@@ -93,6 +95,22 @@ func suivre(delta: float, echelle: float) -> void:
 func _rouler() -> String:
 	var m := bleu.mecanisme
 	return Textes.BANC_ROULE % ("%.1f" % (3.6 * absf(m.axes.vitesse_rad_s[m.axe_sol]))).replace(".", ",") if m and m.axe_sol >= 0 else ""
+
+
+## Avec une toupie ou un marteau : ce qu'ils font en ce moment à la pierre d'essai, à côté d'une pioche.
+func _casser() -> String:
+	var m := bleu.mecanisme
+	if m == null:
+		return ""
+	var dit := ""
+	for t: Dictionary in m.toupies.values():
+		if t.baisse > 0.5:
+			var travail_w := Foreuse.couple_nm(t.appui_n, t.tete_m) * absf(m.axes.vitesse_rad_s[t.axe])
+			dit += Textes.BANC_TOUPIE % roundi(60.0 * Roche.MASSE_VOLUMIQUE_KG_M3[Roche.PIERRE] * Foreuse.arrache_m3(travail_w, t.appui_n))
+	for t: Dictionary in m.marteaux.values():
+		if t.dernier_j > 0.0:
+			dit += Textes.BANC_MARTEAU % roundi(t.dernier_j)
+	return dit
 
 
 func _courbe(carte: Carte) -> Dictionary:

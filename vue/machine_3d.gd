@@ -104,7 +104,7 @@ func _batir(id: String, piece: Dictionary) -> void:
 func _batir_jauges() -> void:
 	if machine.posee.mecanisme.foyers.is_empty() and machine.posee.mecanisme.chaudieres.is_empty():
 		return
-	var x := machine.cote_soute * (0.5 * machine.cadre.size.x + 0.2)
+	var x := machine.x_soute
 	_boite(self, Vector3(0.24, 0.04, 0.3), FONTE, Vector3(x, machine.plancher_m + 0.02, 0.1))
 	_bois = _boite(self, Vector3(0.22, 1.0, 0.28), Formes.BOIS, Vector3(x, 0.0, 0.1))
 	_boite(self, Vector3(0.24, 0.04, 0.3), FONTE, Vector3(x, machine.plancher_m + 0.02, -0.25))

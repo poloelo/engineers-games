@@ -20,12 +20,12 @@ const Roulage := preload("res://sim/roulage.gd")
 const Rateau := preload("res://sim/rateau.gd")
 const Plateau := preload("res://sim/plateau.gd")
 const Foreuse := preload("res://sim/foreuse.gd")
-const Recepteurs := preload("res://sim/recepteurs.gd")
 const Casseur := preload("res://monde/casseur.gd")
 
 const VOIE_MIN_M := 1.0  # d'une roue à l'autre, pour ne pas verser
 const ECART_M := 0.1  # de la machine à ses roues
 const SOUTE_M := 0.2  # le bois et l'eau, juste devant la machine
+const SOUTE_DERRIERE_M := 0.45  # du conducteur à la soute, quand une toupie ou un marteau prend la place de devant
 const SIEGE_M := 0.35  # du bord de la machine au conducteur, entre les roues de derrière
 const PLANCHER_M := 0.35  # au-dessus du bas des roues
 const BARRE_S := 0.5  # du milieu à fond
@@ -93,7 +93,7 @@ func _init(m: Machine) -> void:
 					"directrice": piece.directrice > 0.5, "plie_m": Roulage.DEBAT_M, "braque_rad": 0.0, "charge_n": 0.0})
 	_pivot = _moyenne(fixes if fixes else tournent)
 	avant = -1.0 if tournent and _moyenne(tournent) < _pivot else 1.0
-	m.cote_soute = avant
+	m.x_soute = avant * (0.5 * m.cadre.size.x + SOUTE_M)
 	# Le châssis, sans ses roues : trop bas, il frotte.
 	var sans_roues: Machine.Plan = Machine.Plan.lire(plan.en_texte())
 	for id: String in sans_roues.pieces.keys():
@@ -127,6 +127,8 @@ func _init(m: Machine) -> void:
 	add_child(m)
 	if Casseur.utile(plan):
 		m.casseur = Casseur.new(self, m, m.posee, m.place, milieu_z)
+		if m.casseur.toupies.any(func(t: Dictionary) -> bool: return t.cote == avant) or m.casseur.marteaux.any(func(h: Dictionary) -> bool: return h.sens.x * avant > 0.5):
+			m.x_soute = siege.position.x - avant * SOUTE_DERRIERE_M
 		for t in m.casseur.toupies:
 			# Le rouleau rentré à fond. Un peu plus petit : c'est son ressort qui touche d'abord.
 			var rond := CylinderShape3D.new()
@@ -137,7 +139,7 @@ func _init(m: Machine) -> void:
 			t.forme.transform = Transform3D(Basis(Vector3.RIGHT, 0.5 * PI), m.casseur.rouleau(t, -0.03))
 			add_child(t.forme)
 		for h in m.casseur.marteaux:
-			_planche(Vector3(0.16, 0.16, 0.16), h.haut - h.sens * (0.09 + 0.5 * Recepteurs.MARTEAU_HAUT_M))
+			_planche(Vector3(0.16, 0.16, 0.16), h.haut + h.sens * (Casseur.GARDE_M - 0.08))
 	_centre = Poids.centre(plan)
 	_centre = m.place(Vector2(_centre.x, _centre.y), _centre.z)
 	_peser()
@@ -327,7 +329,7 @@ func _peser() -> void:
 	var homme_kg := Roulage.CONDUCTEUR_KG if conducteur else 0.0
 	var total := machine.masse_kg() + homme_kg
 	var ou := (_centre * (total - soute_kg - homme_kg)
-			+ Vector3(avant * (0.5 * machine.cadre.size.x + SOUTE_M), siege.position.y, siege.position.z) * soute_kg
+			+ Vector3(machine.x_soute, siege.position.y, siege.position.z) * soute_kg
 			+ (siege.position + Vector3.UP) * homme_kg) / total
 	if absf(total - mass) > 0.5 or ou.distance_to(center_of_mass) > 0.005:
 		mass = total
@@ -381,6 +383,7 @@ func avancer(duree_s: float, gravite: Vector3, part := 1.0) -> void:
 	var touche: Array[Dictionary] = []
 	var charges := {}
 	var porte := 0.0
+	var penche_n := 0.0  # le sol porte droit vers le haut : le nez bas, une part pousse le long du châssis
 	for r in roues:
 		var moyeu := global_transform * (r.place as Vector3)
 		var rayon := PhysicsRayQueryParameters3D.create(moyeu + 0.5 * r.rayon_m * b.y, moyeu - (r.rayon_m + Roulage.DEBAT_M) * b.y, Formes.SOLIDE, [get_rid()])
@@ -395,12 +398,13 @@ func avancer(duree_s: float, gravite: Vector3, part := 1.0) -> void:
 		r.charge_n = Roulage.portee_n(r.plie_m, -vitesse.dot(v.normal), mass / roues.size(), gravite.length())
 		charges[r.id] = charges.get(r.id, 0.0) + r.charge_n
 		porte += r.charge_n
+		penche_n += r.charge_n * v.normal.dot(b.x)
 		touche.append({"roue": r, "ou": v.position, "normale": v.normal, "vitesse": vitesse})
 	vitesse_m_s = linear_velocity.dot(b.x)
 	_ratisser(duree_s, gravite)
 	for p in plateaux:
 		_tourner_rampe(p)
-	var pousse_n := (gravite * mass + _tire).dot(b.x)
+	var pousse_n := (gravite * mass + _tire).dot(b.x) + penche_n
 	_tire = Vector3.ZERO
 	var m := machine.posee.mecanisme
 	m.rouler(vitesse_m_s, mass, charges, pousse_n)

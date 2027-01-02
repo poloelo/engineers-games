@@ -5,6 +5,7 @@ extends RefCounted
 ## Simplifications :
 ## - La toupie est un cylindre lisse pour Jolt, ses dents comprises. Son ressort pousse dans l'axe du bras.
 ## - Ce qu'elle arrache part d'un seul morceau à la fois, celui qui dépasse le plus, et tombe en tas juste dessous.
+## - Son ressort rentré à fond, c'est un patin du bras qui s'appuie sur la roche : les dents ne reçoivent jamais plus que lui.
 ## - Sur la terre ou la montagne, elle frotte et chauffe sans rien arracher : le sol ne se creuse pas.
 ## - Le recul d'un marteau couché n'est pas senti : ce qu'il tire en armant, il le rend en partant.
 
@@ -16,12 +17,15 @@ const Pieces := preload("res://sim/pieces.gd")
 const Formes := preload("res://monde/formes.gd")
 const Bloc := preload("res://monde/bloc.gd")
 
+const RECUL_M := 0.1  # on la cherche d'un peu derrière : une forme déjà dans la roche ne la verrait pas
+const GARDE_M := 0.11  # les deux glissières d'un marteau touchent la roche quand il lui reste cette course
 const TOUCHE_M := 0.02  # elle touche déjà, si elle est aussi près
 const GLISSE_RAD_S := 0.5  # plus lente, ses dents se posent sans traîner
 const COPEAU_M3 := 0.004  # 10 kg : on ne retaille pas la roche pour moins
-const COPEAU_PART := 0.05  # ni pour moins que ça du morceau
+const COPEAU_PART := 0.02  # ni pour moins que ça du morceau
 const TAS_S := 0.5  # entre deux regards sur ce qui traîne
 const TAS_M := 6.0
+const COUP_MIN_J := 5.0  # sa tête qui se repose sur la roche n'est pas un coup
 const MARTEAU_X_M := 0.13  # de l'axe de sa came à sa tige, comme dans monde/monde_bleu.gd
 const MARTEAU_BAS_M := -0.34
 const TETE_M := 0.1  # du milieu de sa tête aux points qui peuvent toucher
@@ -105,16 +109,17 @@ func _forer(t: Dictionary, duree_s: float, recolte: Node, part: float) -> void:
 	q.shape = forme
 	q.collision_mask = Formes.SOLIDE | Formes.VISABLE
 	q.exclude = _exclus
-	q.transform = Transform3D(g.basis.orthonormalized() * Basis(Vector3.RIGHT, 0.5 * PI), g * rouleau(t, 0.0))
-	q.motion = t.sens * (Foreuse.COURSE_M + TOUCHE_M)
+	q.transform = Transform3D(g.basis.orthonormalized() * Basis(Vector3.RIGHT, 0.5 * PI), g * rouleau(t, -RECUL_M))
+	var loin := RECUL_M + Foreuse.COURSE_M + TOUCHE_M
+	q.motion = t.sens * loin
 	var espace := _machine.get_world_3d().direct_space_state
 	var libre := espace.cast_motion(q)
-	if libre[1] >= 1.0:
+	if libre[1] >= 1.0 and espace.intersect_shape(q, 1).is_empty():
 		t.sort_m = Foreuse.COURSE_M
 		t.touche = false
 		etat.appui_n = 0.0
 		return
-	t.sort_m = minf(Foreuse.COURSE_M, libre[0] * (Foreuse.COURSE_M + TOUCHE_M))
+	t.sort_m = clampf(libre[0] * loin - RECUL_M, 0.0, Foreuse.COURSE_M) if libre[1] < 1.0 else 0.0
 	t.touche = true
 	etat.appui_n = piece.appui_n
 	t.ou = g * rouleau(t, t.sort_m) + t.sens * piece.tete_m
@@ -152,7 +157,7 @@ func _forer(t: Dictionary, duree_s: float, recolte: Node, part: float) -> void:
 
 func _marteler(m: Dictionary, recolte: Node) -> void:
 	var etat: Dictionary = _posee.mecanisme.marteaux[m.id]
-	if etat.coups > m.coups and m.touche and etat.dernier_j > 0.0:
+	if etat.coups > m.coups and m.touche and etat.dernier_j > COUP_MIN_J:
 		recolte.coup_de_machine(m.touche, m.touche.sens, etat.dernier_j, sqrt(2.0 * etat.dernier_j * etat.masse_kg))
 	m.coups = etat.coups
 	var g := _machine.global_transform

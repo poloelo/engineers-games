@@ -55,6 +55,12 @@ func _ready() -> void:
 	for cote: float in [-0.3, 0.3]:
 		Solides.boite(self, Vector3(absf(devant - s.x) + 0.3, 0.07, 0.05), Solides.bois(), Vector3(0.5 * (devant + s.x), s.y - 0.07, s.z + cote))
 	Solides.boite(self, Vector3(0.55, 0.04, 0.75), Solides.bois_clair(), s - Vector3(0.0, 0.02, 0.0))
+	var derriere := absf(chariot.machine.x_soute - s.x)
+	if derriere < 0.6:
+		# La soute est derrière lui : le plancher la porte.
+		Solides.boite(self, Vector3(0.3, 0.04, 0.75), Solides.bois_clair(), Vector3(chariot.machine.x_soute, s.y - 0.02, s.z))
+		for cote: float in [-0.3, 0.3]:
+			Solides.boite(self, Vector3(derriere, 0.07, 0.05), Solides.bois(), Vector3(chariot.machine.x_soute + 0.5 * chariot.avant * (derriere - 0.3), s.y - 0.07, s.z + cote))
 	var pied := s + Vector3(chariot.avant * 0.22, 0.0, 0.0)
 	Solides.boite(self, Vector3(0.035, BARRE_HAUT_M, 0.035), Solides.fonte(), pied + Vector3(0.0, 0.5 * BARRE_HAUT_M, 0.0))
 	add_child(_volant)

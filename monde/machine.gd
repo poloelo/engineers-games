@@ -21,7 +21,7 @@ var profond: Vector2  ## De l'arrière à l'avant, en mètres.
 var plan_origine: Plan  ## Tel qu'il a été payé, pour tout rendre.
 var cout_kg := {}
 var chariot := false  ## Elle roule : monde/chariot.gd la porte.
-var cote_soute := -1.0  ## Où sont le bois et l'eau : à gauche, ou devant un chariot.
+var x_soute := 0.0  ## Où sont le bois et l'eau : à gauche, ou devant un chariot, ou derrière son conducteur.
 var plancher_m := 0.0  ## Le bas du bâti : par terre, ou porté par un chariot.
 var endormie := false  ## Plus rien ne change dedans.
 var casseur: Casseur  ## Ses toupies et ses marteaux, si elle en a. Un chariot fait le sien.
@@ -40,6 +40,7 @@ func _init(plan: Plan, etat := {}) -> void:
 	cout_kg = MachinePosee.cout_kg(plan)
 	posee = MachinePosee.new(plan, etat)
 	cadre = cadre_de(posee.plan)
+	x_soute = -(0.5 * cadre.size.x + 0.2)
 	var f := BoxShape3D.new()
 	profond = profondeur_de(posee.plan)
 	f.size = Vector3(cadre.size.x, cadre.size.y, profond.y - profond.x)
