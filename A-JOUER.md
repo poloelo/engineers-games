@@ -64,7 +64,7 @@ Il existe quand on lance le jeu depuis Godot, jamais dans un jeu exporté (sauf 
 
 - Aller : cliquer sur la carte, ou choisir un biome, une autre planète ou un lieu. Le même bouton encore : le suivant.
 - Monde : changer de graine ou de curseurs en restant sur place, régler l'heure et la vitesse du temps. L'essai va dans une partie à part.
-- Moi : voler, voir son personnage, se donner des objets, la hache et la pioche, poser un filon ou un arbre devant soi, remplir le dépôt de la plage.
+- Moi : voler, voir son personnage, se donner des objets, la hache et la pioche, poser un filon ou un arbre devant soi, remplir le dépôt de la plage. Une machine devant moi : chariot, râteau, plateau, treuil ou centrale, déjà chaude, avec ses troncs à ramasser. La suivante la remplace.
 - Mesures : images par seconde, accrocs, temps de chargement. « Copier cet endroit » donne une ligne à coller dans le chat ou dans la case en dessous : elle ramène au même point du même monde.
 
 ## La cage à marteaux

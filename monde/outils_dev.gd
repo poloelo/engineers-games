@@ -7,6 +7,10 @@ const Archipel := preload("res://monde/archipel.gd")
 const Relief := preload("res://monde/relief.gd")
 const Reglages := preload("res://monde/reglages.gd")
 const Position := preload("res://monde/position.gd")
+const Machine := preload("res://monde/machine.gd")
+const Exemples := preload("res://sim/exemples.gd")
+const Tronc := preload("res://sim/tronc.gd")
+const Bois := preload("res://monde/bois.gd")
 
 ## Dans l'ordre des milieux de monde/archipel.gd. La prairie est ce qui reste : elle vient en dernier.
 const MILIEUX := ["Forêt géante", "Désert rouge", "Jardins suspendus", "Terres de feu", "Glacier",
@@ -29,6 +33,23 @@ const CHERCHE_MAX_M := 140000.0
 const RESERVE_KG := 1000.0
 const ESSAIS_PLANETE := 10000
 
+## Les machines toutes faites : ce qu'on pose devant soi, de gauche à droite, tous les ECART_M.
+const MACHINES := {
+	"Chariot": ["chariot_a_vapeur"],
+	"Chariot à râteau": ["tracteur_a_rateau"],
+	"Chariot à plateau": ["chariot_a_plateau"],
+	"Treuil": ["treuil_a_vapeur"],
+	"Centrale et lampadaire": ["centrale", "lampadaire"],
+}
+const DEVANT_M := 4.5
+const ECART_M := 5.0
+## Les troncs à ramasser : où est leur bout, [à droite, derrière, longueur, rayon] depuis la machine, en mètres.
+const TRONCS := {
+	"Chariot à râteau": [[-4.0, -0.9, 0.9, 0.1], [-4.7, 0.3, 0.9, 0.12], [-5.4, -0.5, 0.9, 0.1], [-6.1, 0.6, 0.9, 0.11]],
+	"Chariot à plateau": [[6.3, 0.2, 1.5, 0.275]],
+	"Treuil": [[7.0, 0.3, 1.5, 0.275]],
+}
+
 var jeu: Jeu
 var essai := "user://parties/essai_dev.json"
 var vus: Dictionary[int, PackedVector2Array] = {}  ## Par milieu : où on a déjà sauté, pour que le clic suivant aille ailleurs.
@@ -36,6 +57,8 @@ var tours_de_lieu: Dictionary[String, int] = {}
 
 var _retours: Array[Dictionary] = []
 var _essais_planete: Dictionary[int, int] = {}
+var _machines: Array[Machine] = []  # posées d'ici
+var _troncs: Array[RigidBody3D] = []
 
 
 func _init(p_jeu: Jeu) -> void:
@@ -379,6 +402,51 @@ func donner_bateau() -> void:
 	if not jeu.bateau:
 		var ou := jeu._au_mouillage()
 		jeu._creer_bateau({"est": ou.x, "nord": ou.y, "cap": -jeu.archipel().plage_azimut})
+
+
+## Une machine toute faite devant soi, chaudière chaude et déjà lancée, sans rien payer, et de quoi l'essayer.
+## La suivante remplace celle d'avant. Faux s'il y a déjà trop de machines, ou ailleurs que sur la première planète.
+func poser_machine(nom: String) -> bool:
+	_ranger_machines()
+	var plans := (MACHINES[nom] as Array).map(func(m: String) -> Machine.Plan: return Exemples.new().call(m))
+	if jeu.planete.ici != 0 or plans.any(jeu.trop_de_machines):
+		jeu.evenement.emit("refus")
+		return false
+	var joueur := jeu.reperer(jeu.joueur.global_position)
+	var cap := jeu.joueur.cap_rad(jeu.repere(joueur.x, joueur.y, joueur.z).basis)
+	var ici := jeu.repere(joueur.x, joueur.y, jeu.sol_m(joueur.x, joueur.y), cap)
+	for i in plans.size():
+		var chaudieres := {}
+		for id: String in plans[i].pieces:
+			if plans[i].pieces[id].type == "chaudiere":
+				chaudieres[id] = {"eau_kg": 8.0, "temperature_k": 415.0}
+		var etat := {"chaudieres": chaudieres, "bois_kg": 30.0, "eau_kg": 20.0, "allumee": true, "vitesses": [-25.0]} if chaudieres else {}
+		var ou := jeu.reperer(ici * Vector3(ECART_M * i, 0.0, -DEVANT_M))
+		jeu._creer_machine(plans[i], etat, ou.x, ou.y, jeu.sol_m(ou.x, ou.y), cap)
+		_machines.append(jeu.machines[-1])
+	var recolte := jeu.get_parent().get_node_or_null("Recolte")
+	for t: Array in TRONCS.get(nom, []) if recolte else []:
+		var ou := jeu.reperer(ici * Vector3(t[0], 0.0, t[1] - DEVANT_M))
+		var b: Bois = Bois.creer(Tronc.new(PackedVector2Array([Vector2(0.0, t[3]), Vector2(t[2], t[3])])), "prairie_arbre_b", 1.0, false, false)
+		recolte._ajouter(b, jeu.repere(ou.x, ou.y, jeu.sol_m(ou.x, ou.y) + t[3] + 0.05, cap) * Transform3D(Basis(Vector3.BACK, -0.5 * PI), Vector3.ZERO))
+		_troncs.append(b)
+	jeu.evenement.emit("construit")
+	return true
+
+
+func _ranger_machines() -> void:
+	for m in _machines:
+		if is_instance_valid(m) and m in jeu.machines:
+			jeu.cables.debrancher(m)
+			jeu.cordes.quitter(m)
+			jeu.machines.erase(m)
+			jeu._retirer(m)
+	_machines.clear()
+	for b in _troncs:
+		if is_instance_valid(b) and not b.is_queued_for_deletion():
+			jeu.cordes.decrocher(b)
+			b.get_parent()._oublier(b)
+	_troncs.clear()
 
 
 # --- La carte ---

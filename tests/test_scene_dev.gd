@@ -225,3 +225,25 @@ func test_aller_sur_les_planetes(p_arbre: SceneTree) -> bool:
 	ok = jeu.planete.ici == 0 and jeu.reperer(jeu.joueur.global_position).z > 1.0 and ok
 	_fermer()
 	return ok
+
+
+## Chaque bouton pose sa machine debout, chaude, avec ses troncs. La suivante la remplace.
+func test_poser_une_machine(p_arbre: SceneTree) -> bool:
+	await _ouvrir(p_arbre)
+	var jeu: Node = scene.get_node("Jeu")
+	var outils: RefCounted = scene.get_node("PanneauDev").outils
+	var vivants: Array = scene.get_node("Recolte").vivants
+	var avant := [jeu.machines.size(), vivants.size()]
+	var ok := true
+	for nom: String in outils.MACHINES:
+		ok = outils.poser_machine(nom) and ok
+		await _attendre(120)
+		var combien: int = outils.MACHINES[nom].size()
+		var troncs: int = outils.TRONCS.get(nom, []).size()
+		var m: Node3D = jeu.machines[-combien]
+		var droite: float = m.global_basis.y.normalized().dot(jeu.joueur.up_direction)
+		print("  %s : %d machine(s), %d tronc(s), droite à %.3f, %.1f rad/s, à %.1f m" % [nom, jeu.machines.size() - avant[0], vivants.size() - avant[1], droite,
+				m.posee.vitesse_rad_s(), m.global_position.distance_to(jeu.joueur.global_position)])
+		ok = jeu.machines.size() == avant[0] + combien and vivants.size() == avant[1] + troncs and droite > 0.95 and absf(m.posee.vitesse_rad_s()) > 5.0 and ok
+	_fermer()
+	return ok
