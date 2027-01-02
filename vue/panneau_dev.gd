@@ -245,7 +245,7 @@ func _onglet_moi(c: VBoxContainer) -> void:
 		objets.append([quoi.capitalize(), func() -> void: outils.donner(quoi)])
 	_rangee(c, objets)
 	c.add_child(Habillage.petit("Dans la partie"))
-	_rangee(c, [["Remplir le dépôt", outils.remplir_depots], ["Vider la mine", outils.vider_mine], ["Bateau à l'eau", outils.donner_bateau]])
+	_rangee(c, [["Remplir le dépôt", outils.remplir_depots], ["Bateau à l'eau", outils.donner_bateau]])
 	c.add_child(_recolte)
 	c.add_child(Habillage.petit("Une machine devant moi, déjà chaude"))
 	_rangee(c, outils.MACHINES.keys().map(func(nom: String) -> Array: return [nom, func() -> void: outils.poser_machine(nom)]))

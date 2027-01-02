@@ -69,6 +69,9 @@ func _init(graine := 8, p_reglages: Reglages = null, p_fiche: RefCounted = null)
 	rivieres.tracer(archipel, reglages, altitude_en)
 	biomes.degager(rivieres.ecart_m)
 	archipel.tracer_chemins(altitude_en, rivieres.surface_m)
+	rivieres.creuser_mare(archipel, func(est: float, nord: float) -> float:
+		var d := direction(est, nord)
+		return altitude_m(d[0], d[1], d[2]))
 	grottes.chercher(archipel, reglages.graine, altitude_en, biomes.sur_une_tour)
 	for region in archipel.regions:
 		if region.milieu == Archipel.FORET:
@@ -168,6 +171,7 @@ func altitude_m(x: float, y: float, z: float, trouvees: Array = []) -> float:
 		altitude = lerpf(altitude, _altitude_naturelle_m(x, y, z), smoothstep(Archipel.RAYON_M, Archipel.RACCORD_M, ecart_m))
 	if ecart_m < RAYON_RACCORD_M:
 		altitude = lerpf(altitude_depart_m, altitude, smoothstep(RAYON_PLAT_M, RAYON_RACCORD_M, ecart_m))
+		altitude = rivieres.creuser_m(est, nord, altitude)  # la mare, dans la plaine déjà aplanie
 	elif ecart_m < 1.3 * Archipel.ILE_M:
 		altitude = grottes.tailler_m(est, nord, altitude)
 	return altitude
@@ -205,7 +209,9 @@ func _altitude_archipel_m(px: float, py: float, pz: float, est: float, nord: flo
 		altitude += place * reglages.relief * biomes.relief_m(px, py, pz, parts, est, nord, est * est + nord * nord > 2.5e7)
 	if creux > 0.0:
 		altitude += creux * biomes.marais_m(px, py, pz)
-	return archipel.tailler_m(est, nord, rivieres.creuser_m(est, nord, altitude))
+	if est * est + nord * nord >= RAYON_RACCORD_M * RAYON_RACCORD_M:
+		altitude = rivieres.creuser_m(est, nord, altitude)
+	return archipel.tailler_m(est, nord, altitude)
 
 
 ## Les parts des milieux : voir monde/archipel.gd. La suite de la liste vient de monde/biomes.gd.

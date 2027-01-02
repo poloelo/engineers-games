@@ -10,6 +10,8 @@ Paul, 02/01/2027 : casser la pierre est lent, et c'est bien, car on a envie d'un
 - [x] Dehors : la toupie creuse la vraie roche, qui tombe en tas de cailloux. Le marteau la fend en gros morceaux.
 - [x] Une machine posée sans roues garde aussi ses toupies et ses marteaux.
 
+- [x] L'ancienne mine du départ est retirée, avec sa pompe et sa courroie (Paul, 02/01/2027 : « un asset littéralement rectangulaire où tu dois passer dans l'eau, mais j'y arrive pas »). Une mare à trente mètres du départ donne l'eau. La loi de la galerie noyée reste dans l'historique, au commit 3610712, si une grotte se remplit d'eau un jour.
+
 ## Calculs à la main
 
 **Ce que coûte un caillou.** Un caillou de 12 cm a 6 x 0,12² m² de faces, chacune partagée avec son voisin : 3 / 0,12 = 25 m² par m³. À 1600 J/m², cela fait 40 000 J par m³, soit 16 J par kilo.

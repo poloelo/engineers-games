@@ -1,12 +1,12 @@
 extends Node3D
-## La partie : ce qu'on ramasse, le dépôt de la plage, les machines posées, la mine, le bateau,
+## La partie : ce qu'on ramasse, le dépôt de la plage, les machines posées, le bateau,
 ## la lumière, et la sauvegarde.
 ## Tout est placé en (est, nord, altitude) autour du point de départ, en 64 bits, et suit le recentrage.
 ##
 ## Simplifications :
 ## - Ce qu'on pose reste où on le pose, sans rouler ni s'empiler.
 ## - Une machine se bâtit avec ce qui traîne autour d'elle. Ce qui reste d'un morceau entamé est posé à côté.
-## - La rivière et la mer ne baissent pas quand on y puise. La mine, si.
+## - La mare, la rivière et la mer ne baissent pas quand on y puise.
 ## - Loin du joueur, une machine et ce qu'elle entraîne sont en pause, comme les objets.
 ## - Les vagues ramènent le nageur, mais ne poussent pas le bateau.
 ## - Loin du joueur, un chariot s'arrête où il est.
@@ -23,7 +23,6 @@ const Position := preload("res://monde/position.gd")
 const Relief := preload("res://monde/relief.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Formes := preload("res://monde/formes.gd")
-const Mine := preload("res://monde/mine.gd")
 const Machine := preload("res://monde/machine.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
 const Bateau := preload("res://monde/bateau.gd")
@@ -46,15 +45,13 @@ const TAS_M := 1.1  # plus près, les cailloux vont sur le même tas
 const TAS_PIERRES := 12
 const SEAU_KG := 1.0
 const SEAU_EAU_KG := 10.0
-const PEPITE_MINE_KG := 4.0
+const PEPITE_KG := 4.0
 
 const REVEIL := Vector2(0.5, 6.0)
 const DEPOT_RAYON_M := 9.0
 const CHANTIER_M := 45.0  # une machine se pose jusque-là d'un dépôt
 const AUTOUR_M := 15.0  # sans dépôt, elle prend ce qui traîne jusque-là
 const MOUILLAGE_M := 120.0  # du bateau au dépôt de la plage
-const MINE := Vector3(-22.0, 2.0, 0.3)  # est, nord, cap
-const POMPE_PORTEE_M := 9.0
 const LACHE_M := 0.05  # un chariot se pose d'un peu plus haut que le sol
 const MACHINES_MAX := 4  # celles qui ont un axe : elles coûtent cher à calculer
 const POSTES_MAX := 12  # les autres : lampadaires, relais
@@ -87,7 +84,6 @@ var poses: Array[Dictionary] = []  ## {quoi, kg, est, nord, alt, noeud}
 var arbres: Array[Dictionary] = []
 var depots: Array[Dictionary] = []
 var machines: Array[Machine] = []
-var mine: Mine
 var forge: Forge
 var bateau: Bateau
 var a_bord := false  ## Assis à la barre, du bateau ou d'un chariot.
@@ -186,11 +182,10 @@ func pieds_m() -> float:
 ## Profondeur d'eau au-dessus des pieds du joueur.
 func immersion_m() -> float:
 	var pieds := joueur.global_position - joueur.up_direction * pieds_m()
-	var m := mine.immersion_m(mine.global_transform.affine_inverse() * pieds)
 	if planete.ici != 0:
 		return -planete.altitude_m(pieds)
 	var ici := reperer(pieds)
-	return maxf(maxf(m, -ici.z), planete.relief.rivieres.surface_m(ici.x, ici.y) - ici.z)
+	return maxf(-ici.z, planete.relief.rivieres.surface_m(ici.x, ici.y) - ici.z)
 
 
 ## Vitesse de l'eau à cet endroit : elle ramène toujours vers une terre où on peut monter.
@@ -209,7 +204,7 @@ func pousser_nageur() -> Vector3:
 		return Vector3.ZERO
 	var ici := reperer(joueur.global_position)
 	if ici.z > 1.5:
-		return Vector3.ZERO  # l'eau de la mine est calme
+		return Vector3.ZERO  # une mare et une rivière sont calmes
 	var c := courant(ici.x, ici.y, true)
 	return repere(ici.x, ici.y, ici.z).basis * Vector3(c.x, 0.0, -c.y)
 
@@ -234,9 +229,6 @@ func commencer(etat: Dictionary) -> void:
 	lumiere_allumee = etat.get("lumiere_allumee", false)
 	_semer(etat)
 	_creer_depot("plage", plage(-6.0, 6.0), etat.get("depots", {}).get("plage", {}))
-	mine = Mine.new()
-	mine.galerie.eau_kg = etat.get("mine_eau_kg", mine.galerie.eau_kg)
-	_ancrer(mine, MINE.x, MINE.y, sol_m(MINE.x, MINE.y), MINE.z)
 	_creer_phare()
 	_creer_cale()
 	_creer_forge()
@@ -310,7 +302,7 @@ func etat() -> Dictionary:
 	var j := reperer(joueur.global_position)
 	var e := {
 		"nom": nom, "personnage": personnage.duplicate(),
-		"monde": planete.relief.reglages.en_texte(), "duree_s": duree_s, "lumiere_allumee": lumiere_allumee, "mine_eau_kg": mine.galerie.eau_kg,
+		"monde": planete.relief.reglages.en_texte(), "duree_s": duree_s, "lumiere_allumee": lumiere_allumee,
 		"porte": porte.duplicate(), "a_bord": en_bateau(), "conduit": machines.find(conduit.machine) if conduit else -1,
 		"joueur": {"est": j.x, "nord": j.y, "alt": j.z, "cap": joueur.cap_rad(repere(j.x, j.y, j.z).basis), "vol": joueur.en_vol},
 		"poses": [], "coupes": {}, "depots": {}, "machines": [], "bateau": null,
@@ -423,16 +415,23 @@ func _semer(etat: Dictionary) -> void:
 			arbres.append(a)
 
 
-## Hors de la mine, du chemin, de l'eau et de la vue vers le large.
+## Hors de la mare, du chemin, de l'eau et de la vue vers le large.
 func _libre(ou: Vector2) -> bool:
-	var devant_mine := (ou - Vector2(MINE.x, MINE.y)).rotated(-MINE.z)
-	if absf(devant_mine.x) < 6.0 and devant_mine.y > -6.0 and devant_mine.y < Mine.BOUT + 4.0:
+	if planete.relief.rivieres.ecart_m(ou.x, ou.y) < 2.5:
 		return false
 	if ou.length() < 100.0 and absf(ou.angle_to(archipel().rivage)) < 0.16:
 		return false
 	if ou.distance_to(archipel().cale) < 14.0:
 		return false
 	return sol_m(ou.x, ou.y) > 1.2
+
+
+## Le bord de la mare, du côté du départ.
+func au_bord_de_la_mare() -> Vector2:
+	var ou := planete.relief.rivieres.mare
+	while planete.relief.rivieres.ecart_m(ou.x, ou.y) < 1.0:
+		ou -= ou.normalized() * 0.25
+	return ou
 
 
 func _premieres_matieres() -> void:
@@ -445,17 +444,15 @@ func _premieres_matieres() -> void:
 			if _libre(ou):
 				nb += 1
 				_poser_au_sol({"quoi": lot[0], "kg": UNITE_KG[lot[0]]}, ou.x, ou.y, sol_m(ou.x, ou.y))
-	for i in 30:
-		var p := reperer(mine.global_transform * mine.place_pepite(i))
-		_poser_au_sol({"quoi": "cuivre", "kg": PEPITE_MINE_KG}, p.x, p.y, p.z)
 	# Un filon au fond de chaque grotte.
 	for g in planete.relief.grottes.liste:
 		var fond: Vector3 = g.points[-7]
 		for i in 10:
 			var ou := Vector2(fond.x, fond.y) + Vector2.from_angle(i * 2.4) * (1.0 + 0.3 * i)
-			_poser_au_sol({"quoi": "cuivre", "kg": PEPITE_MINE_KG}, ou.x, ou.y, fond.z + 0.02)
-	# Deux seaux au pied de la rampe de la mine, deux à la cale : là où l'on puise.
-	for ou: Vector2 in [Vector2(MINE.x - 1.6, MINE.y - 0.4), Vector2(MINE.x - 1.9, MINE.y + 0.3), plage(-8.0, 10.5), plage(-8.6, 10.3)]:
+			_poser_au_sol({"quoi": "cuivre", "kg": PEPITE_KG}, ou.x, ou.y, fond.z + 0.02)
+	# Deux seaux au bord de la mare, deux à la cale : là où l'on puise.
+	var bord := au_bord_de_la_mare()
+	for ou: Vector2 in [bord, bord + 0.7 * bord.normalized().orthogonal(), plage(-8.0, 10.5), plage(-8.6, 10.3)]:
 		_poser_au_sol({"quoi": "seau", "kg": SEAU_KG, "eau_kg": 0.0}, ou.x, ou.y, sol_m(ou.x, ou.y))
 
 
@@ -497,7 +494,7 @@ func _creer_forge() -> void:
 		var note := -20.0 * absf(sol_m(essai.x, essai.y) - sol_m(0.0, 0.0))
 		note += minf(2.0, absf(essai.angle_to(archipel().rivage)))
 		note += 1.5 * essai.normalized().dot(FORGE_DOS)
-		for gene: Array in [[REVEIL, 5.0], [Vector2(MINE.x, MINE.y), 16.0]]:
+		for gene: Array in [[REVEIL, 5.0], [planete.relief.rivieres.mare, 16.0]]:
 			note -= 3.0 * maxf(0.0, gene[1] - essai.distance_to(gene[0]))
 		if note > mieux:
 			mieux = note
@@ -606,8 +603,8 @@ func _lots_autour(est: float, nord: float) -> Array[Dictionary]:
 	for p in poses:
 		if p.quoi == "seau" or Vector2(p.est - est, p.nord - nord).length() > AUTOUR_M:
 			continue
-		# Au fond de la mine ou d'une grotte, ce n'est pas sur le chantier.
-		if p.alt < sol_m(p.est, p.nord) - 1.0 or mine.dedans(mine.global_transform.affine_inverse() * p.noeud.global_position):
+		# Au fond d'une grotte, ce n'est pas sur le chantier.
+		if p.alt < sol_m(p.est, p.nord) - 1.0:
 			continue
 		lots.append({"kg": {p.quoi: p.kg}, "rendre": etaler.bind(p.est, p.nord), "prendre": func() -> void:
 			poses.erase(p)
@@ -765,16 +762,13 @@ func _lacher_ici(vise := {}) -> void:
 	evenement.emit("pose")
 
 
-## Plonge le seau ici, s'il y a de l'eau : rivière, mer, ou creux de la mine.
+## Plonge le seau ici, s'il y a de l'eau : mare, rivière ou mer.
 ## Simplification : l'eau de mer vaut l'eau douce.
 func _puiser(ici: Vector3) -> bool:
 	var manque: float = SEAU_EAU_KG - porte.eau_kg
 	if manque <= 0.0:
 		return false
-	if mine.immersion_m(mine.global_transform.affine_inverse() * point(ici.x, ici.y, ici.z)) > 0.05:
-		manque = minf(manque, mine.galerie.eau_kg)
-		mine.galerie.eau_kg -= manque
-	elif ici.z > -0.05 and planete.relief.rivieres.ecart_m(ici.x, ici.y) >= 0.3:
+	if ici.z > -0.05 and planete.relief.rivieres.ecart_m(ici.x, ici.y) >= 0.3:
 		return false
 	porte.eau_kg += manque
 	return true
@@ -864,7 +858,7 @@ func _donner(corps: Node, role: String, v: Dictionary) -> void:
 				pris = true
 	if pris:
 		evenement.emit("pose")
-	elif role in ["", "objet"] or role == "mine" and porte.quoi == "seau":
+	elif role in ["", "objet"]:
 		_lacher_ici(v)
 	else:
 		evenement.emit("refus")
@@ -1043,19 +1037,6 @@ func _rendre(m: Machine, d: Dictionary) -> void:
 		d.stock[quoi] += m.cout_kg[quoi]
 	d.stock.bois += m.posee.etat().bois_kg
 	_montrer_stock(d)
-
-
-## La machine la plus proche de la pompe l'entraîne, par une courroie.
-func machine_de_la_pompe() -> Machine:
-	var axe := mine.global_transform * Mine.POMPE
-	var proche: Machine = null
-	var distance := POMPE_PORTEE_M
-	for m in machines:
-		var e := (m.global_transform * m.place_sortie()).distance_to(axe)
-		if m.posee.sortie and chariot_de(m) == null and e < distance:
-			distance = e
-			proche = m
-	return proche
 
 
 # --- Bateau ---
@@ -1316,8 +1297,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _avancer(duree: float, gaffe: float) -> void:
-	var entraine := machine_de_la_pompe()
-	var travail_pompe_j := 0.0
 	var actives: Array[Machine] = []
 	actives.assign(machines.filter(func(m: Machine) -> bool: return m.global_position.distance_to(joueur.global_position) <= DISTANCE_ACTIVE_M))
 	cables.avancer(duree, actives)
@@ -1337,14 +1316,8 @@ func _avancer(duree: float, gaffe: float) -> void:
 				c.avancer(duree, planete.gravite_en(c.global_position), 1.0 / pas_par_image)
 			else:
 				c.attendre()
-		elif m == entraine:
-			var couple := mine.galerie.couple_pompe_nm()
-			travail_pompe_j = m.avancer(duree, func(_w: float) -> float: return couple)
-			mine.angle_pompe_rad = fposmod(mine.angle_pompe_rad + m.posee.vitesse_rad_s() * duree, TAU)
 		else:
 			m.avancer(duree)
-	if mine.global_position.distance_to(joueur.global_position) < DISTANCE_ACTIVE_M:
-		mine.galerie.avancer(duree, travail_pompe_j)
 	if bateau and (en_bateau() or bateau.global_position.distance_to(joueur.global_position) < DISTANCE_ACTIVE_M):
 		if bateau.machine and change_d_air:
 			bateau.machine.respirer(planete.air_en(bateau.global_position))

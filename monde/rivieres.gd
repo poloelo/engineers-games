@@ -17,6 +17,11 @@ const PORTEE_M := 80.0
 const MAILLE_M := 80.0
 const GORGE_MAX_M := 42.0
 const SAUT_M := 0.12  # l'eau passe au ras du sol
+const MARE_M := 30.0  # du départ à la mare, jusqu'à dix mètres de plus : de l'eau douce à portée de seau
+const MARE_LARGE_M := 3.0  # demi-largeur, au milieu
+const MARE_POINTS := 15
+const MARE_PAS_M := 0.9
+const MARE_LOIN_M := 14.0  # du milieu d'un chemin
 
 ## Une rivière : des points est, nord, altitude de l'eau, de la source à l'embouchure, et ses demi-largeurs.
 class Riviere:
@@ -24,6 +29,7 @@ class Riviere:
 	var larges := PackedFloat32Array()
 
 var liste: Array[Riviere] = []
+var mare := Vector2.ZERO  ## Le milieu de la mare, près du départ. Elle est la dernière de la liste.
 
 var _points := PackedVector3Array()
 var _larges := PackedFloat32Array()
@@ -146,6 +152,38 @@ func _couler(centre: Vector2, demi_m: float, case_m: float, combien: int, altitu
 			trouvees.append(r)
 			faites += 1
 	return trouvees
+
+
+## Une mare dans l'endroit le plus plat autour du départ, loin des chemins, qui doivent déjà être tracés. Son eau est plate.
+func creuser_mare(archipel: Archipel, altitude_en: Callable) -> void:
+	var mieux := INF
+	for i in 72:
+		var ou := Vector2.from_angle(i * TAU / 24.0) * (MARE_M + 5.0 * (i / 24))
+		var bas := INF
+		var haut := -INF
+		for k in 13:
+			var p := ou + (Vector2.from_angle(k * TAU / 12.0) * 8.0 if k else Vector2.ZERO)
+			var h: float = altitude_en.call(p.x, p.y)
+			bas = minf(bas, h)
+			haut = maxf(haut, h)
+		var note := haut - bas + 5.0 * maxf(0.0, 0.5 - absf(ou.angle_to(archipel.rivage))) + 0.3 * (i / 24)
+		note += maxf(0.0, MARE_LOIN_M - archipel.ecart_chemin_m(ou))
+		if note < mieux:
+			mieux = note
+			mare = ou
+	var r := Riviere.new()
+	var long := mare.normalized().orthogonal() * MARE_PAS_M
+	var eau := INF
+	for i in MARE_POINTS:
+		var ecart := i - 0.5 * (MARE_POINTS - 1)
+		var p := mare + long * ecart + mare.normalized() * 0.035 * ecart * ecart  # un peu courbe
+		eau = minf(eau, altitude_en.call(p.x, p.y) - SAUT_M)
+		r.points.append(Vector3(p.x, p.y, 0.0))
+		r.larges.append(maxf(0.4, MARE_LARGE_M * sqrt(1.0 - pow(2.0 * ecart / (MARE_POINTS - 1), 2.0))))
+	for i in r.points.size():
+		r.points[i].z = eau
+	liste.append(r)
+	_ranger(r)
 
 
 ## Lisse le trajet, le fait glisser au fond des creux, puis donne à l'eau une pente qui ne remonte jamais.

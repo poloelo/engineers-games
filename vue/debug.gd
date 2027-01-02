@@ -46,9 +46,9 @@ func _process(_delta: float) -> void:
 	])
 
 
-## La mine, le bateau et les machines posées.
+## Le bateau et les machines posées.
 func _lire_partie() -> String:
-	var lignes: Array[String] = ["", "mine            %8.2f m d'eau" % jeu.mine.galerie.hauteur_m()]
+	var lignes: Array[String] = [""]
 	var machines := jeu.machines.duplicate()
 	if jeu.bateau:
 		var c := jeu.bateau.coque

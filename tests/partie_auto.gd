@@ -8,7 +8,6 @@ const Jeu := preload("res://monde/jeu.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
 const Bateau := preload("res://monde/bateau.gd")
 const Joueur := preload("res://monde/joueur.gd")
-const Mine := preload("res://monde/mine.gd")
 const Archipel := preload("res://monde/archipel.gd")
 const Preferences := preload("res://monde/preferences.gd")
 const Formes := preload("res://monde/formes.gd")
@@ -177,18 +176,23 @@ func _dire(nom: String) -> void:
 
 func _ramasser(quoi: String, kg: float) -> void:
 	var d := jeu.depots[0]
+	var tours := 0
 	while d.stock[quoi] < kg:
 		var proche: Dictionary = {}
 		var distance := 200.0
 		for p in jeu.poses:
 			var e := Vector2(p.est - d.est, p.nord - d.nord).length()
-			if p.quoi == "cuivre" and p.kg > 3.0:
-				continue  # celles de la mine, encore sous l'eau
 			if p.quoi == quoi and e < distance:
 				distance = e
 				proche = p
 		if proche.is_empty() and quoi == "bois":
 			await _couper(Vector2(d.est, d.nord), _au_depot)
+			continue
+		if proche.is_empty() and quoi == "cuivre":
+			await _casser(quoi, minf(20.0, kg - d.stock[quoi]), tours, _au_depot)
+			await _vider_le_sac()
+			tours += 1
+			await _verifier(tours < 30, "pas assez de cuivre dans les filons")
 			continue
 		await _verifier(not proche.is_empty(), "plus de %s" % quoi)
 		await _prendre(proche)
@@ -230,7 +234,7 @@ func _amasser(cout: Dictionary) -> void:
 
 
 ## Un bloc : la pioche dans ses fentes, jusqu'à en détacher assez, puis le chantier.
-func _casser(quoi: String, kg: float, tour: int) -> void:
+func _casser(quoi: String, kg: float, tour: int, livrer := _au_chantier) -> void:
 	await _outil("pioche")
 	var blocs := recolte.vivants.filter(func(v: RigidBody3D) -> bool: return v is Bloc and v.ancre and Recolte._matieres_kg(v)[quoi] > 5.0)
 	await _verifier(not blocs.is_empty(), "plus de bloc de %s" % quoi)
@@ -269,7 +273,7 @@ func _casser(quoi: String, kg: float, tour: int) -> void:
 	await _attendre(60)
 	print("         %s : %.0f kg en %d coups de pioche" % [quoi, poids.call(), coups])
 	for v: Bloc in libres.call():
-		await _porter(v, _au_chantier)
+		await _porter(v, livrer)
 	recolte.choisir("")
 
 
@@ -299,11 +303,20 @@ func _au_chantier(v: RigidBody3D) -> void:
 
 
 func _au_depot(v: RigidBody3D) -> void:
-	var avant_kg: float = jeu.depots[0].stock.bois
+	var plein := func() -> float: return jeu.depots[0].stock.values().reduce(func(a: float, x: float) -> float: return a + x, 0.0)
+	var avant_kg: float = plein.call()
 	await _aller(jeu.depots[0].tas.bois.global_position, 1.8)
 	await _tenir_la(v)
 	recolte.appuyer()
-	await _verifier(jeu.depots[0].stock.bois > avant_kg + 1.0, "le rondin n'entre pas au dépôt")
+	await _verifier(plein.call() > avant_kg, "le morceau n'entre pas au dépôt")
+
+
+func _vider_le_sac() -> void:
+	if recolte.sac_kg() == 0.0:
+		return
+	await _aller(jeu.depots[0].tas.bois.global_position, 1.8)
+	recolte.utiliser()
+	await _verifier(recolte.sac_kg() == 0.0, "le sac ne se vide pas au dépôt")
 
 
 ## Un arbre : la hache, la chute, le débit en morceaux qu'on peut porter, puis la livraison.
@@ -357,14 +370,11 @@ func _coup() -> void:
 	await _attendre(26)
 
 
-## Devant une eau où plonger le seau : le creux de la mine, ou le bord de la mer.
+## Devant une eau où plonger le seau : la mare, ou le bord de la mer.
 func _au_bord_de_l_eau(mer: bool) -> void:
 	if not mer:
-		joueur.velocity = Vector3.ZERO
-		joueur.global_position = jeu.mine.global_transform * Vector3(0.0, Mine.SEUIL_M + 0.9, -5.6)
-		await _attendre(2)
-		_regarder(jeu.mine.global_transform * Vector3(0.0, 1.0, -7.1))
-		await _attendre(1)
+		var mare := jeu.planete.relief.rivieres.mare
+		await _aller(jeu.point(mare.x, mare.y, jeu.sol_m(mare.x, mare.y)))
 		return
 	var ou := jeu.archipel().cale
 	while jeu.sol_m(ou.x, ou.y) > -0.5:
@@ -495,43 +505,24 @@ func _jouer() -> void:
 	var apres := jeu.matieres_autour(CHANTIER.x, CHANTIER.y)
 	for quoi: String in cout:
 		await _verifier(absf(autour[quoi] - cout[quoi] - apres[quoi]) < 1e-4, "la machine n'a pas coûté le juste poids de %s" % quoi)
-	await _verifier(jeu.machine_de_la_pompe() != null, "la machine est trop loin de la pompe")
-	var a_la_mine := func() -> Node3D: return jeu.machines[0]
-	await _apporter_rondin(a_la_mine)
-	await _apporter_eau(a_la_mine, 2)
-	await _demarrer(a_la_mine)
+	var au_chantier := func() -> Node3D: return jeu.machines[0]
+	await _apporter_rondin(au_chantier)
+	await _apporter_eau(au_chantier, 2)
+	await _demarrer(au_chantier)
 	await _photo("05_machine")
 
-	_dire("vider la mine")
-	var avant := jeu.mine.galerie.hauteur_m()
-	await _verifier(not await _traverser(), "on entre dans la mine sans la vider")
+	_dire("recharger la partie")
 	await _recharger()
 	await _aller_machine(jeu.machines[0])
 	if absf(jeu.machines[0].posee.vitesse_rad_s()) < 2.0:
 		await _taper(KEY_E)
-	_touche(KEY_T)
-	await _jusqu_a(func() -> bool: return jeu.mine.galerie.hauteur_m() < 1.35, 400.0, "l'eau ne descend pas assez")
-	_touche(KEY_T, false)
-	print("         eau de %.2f à %.2f m, machine à %.0f W" % [avant, jeu.mine.galerie.hauteur_m(), jeu.machines[0].posee.travail_livre_j / (pas / 60.0)])
-	await _verifier(await _traverser(), "le couloir ne passe pas à pied")
-	await _photo("06_mine")
-
-	_dire("prendre le cuivre")
+		await _attendre(60 * 8)
+	await _verifier(absf(jeu.machines[0].posee.vitesse_rad_s()) > 2.0, "la machine rechargée ne tourne plus")
 	await _finir(cout)
 
 
 func _finir(cout: Dictionary) -> void:
-	for i in 12:
-		var p: Dictionary = jeu.poses.filter(func(o: Dictionary) -> bool: return o.quoi == "cuivre" and o.kg > 3.0)[0]
-		_regarder(p.noeud.global_position + joueur.up_direction * 0.04)
-		var ici := jeu.mine.global_transform.affine_inverse() * (p.noeud.global_position as Vector3)
-		joueur.global_position = jeu.mine.global_transform * Vector3(ici.x * 0.6, Mine.SEUIL_M + 0.9, ici.z + 0.9)
-		await _attendre(2)
-		_regarder(p.noeud.global_position + joueur.up_direction * 0.04)
-		await _attendre(1)
-		await _cliquer()
-		await _verifier(jeu.porte.get("quoi", "") == "cuivre", "la pépite ne se prend pas")
-		await _deposer()
+	_dire("démonter")
 	await _aller_machine(jeu.machines[0])
 	var avant_kg: float = jeu.matieres_autour(CHANTIER.x, CHANTIER.y).pierre
 	await _taper(KEY_X)
@@ -633,23 +624,6 @@ func _pres_du_bateau() -> void:
 	await _attendre(1)
 
 
-## Marche tout droit dans la mine, depuis l'entrée. Vrai si on arrive dans la salle.
-func _traverser() -> bool:
-	var m := jeu.mine
-	joueur.velocity = Vector3.ZERO
-	joueur.global_position = m.global_transform * Vector3(0.0, Mine.SEUIL_M + 0.9, -Mine.RAMPE.y - 0.3)
-	_touche(KEY_W)
-	var arrive := false
-	for i in 60 * 14:
-		_regarder(m.global_transform * Vector3(0.0, Mine.SEUIL_M + 1.4, -Mine.BOUT))
-		await _attendre(1)
-		if -(m.global_transform.affine_inverse() * joueur.global_position).z > Mine.SALLE + 0.5:
-			arrive = true
-			break
-	_touche(KEY_W, false)
-	return arrive
-
-
 ## Sauvegarde, tout est effacé, puis recharge : la partie est la même.
 func _recharger() -> void:
 	var avant := jeu.etat()
@@ -663,7 +637,7 @@ func _recharger() -> void:
 	var apres := jeu.etat()
 	await _verifier(avant.poses.size() == apres.poses.size() and ecrit.depots == apres.depots
 			and str(avant.coupes) == str(apres.coupes) and avant.machines.size() == apres.machines.size()
-			and avant.plan == apres.plan and absf(avant.mine_eau_kg - apres.mine_eau_kg) < 30.0, "la partie rechargée est différente")
+			and avant.plan == apres.plan, "la partie rechargée est différente")
 
 
 ## Après la fin, le jeu continue : on rentre, et on peut encore poser une machine.

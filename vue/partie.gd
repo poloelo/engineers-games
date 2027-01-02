@@ -1,12 +1,11 @@
 extends Node3D
-## Ce qu'on voit de la partie : ce qu'on tient, les machines, la courroie de la pompe, la lumière au
+## Ce qu'on voit de la partie : ce qu'on tient, les machines, la lumière au
 ## large, et les jauges de matière quand on construit. Aucun texte, sauf la carte de fin.
 
 const Jeu := preload("res://monde/jeu.gd")
 const Machine := preload("res://monde/machine.gd")
 const Machine3D := preload("res://vue/machine_3d.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
-const Mine := preload("res://monde/mine.gd")
 const Bateau := preload("res://monde/bateau.gd")
 const Formes := preload("res://monde/formes.gd")
 const Archipel := preload("res://monde/archipel.gd")
@@ -34,7 +33,6 @@ var _corps := Personnage.new()
 var vue_dehors := false: set = _sortir  ## Mode dev : la caméra passe derrière le personnage.
 var _camera_dehors := Camera3D.new()
 var _fantome: MeshInstance3D
-var _courroies: Array[MeshInstance3D] = []
 var _halos: Array[MeshInstance3D] = []
 var _colonne: MeshInstance3D
 var _fin_s := 0.0
@@ -59,8 +57,6 @@ func _ready() -> void:
 	_fantome = Formes.boite(self, Vector3.ONE, Color(0.6, 0.85, 1.0, 0.35), Transform3D(), false)
 	_fantome.material_override = _fantome.material_override.duplicate()
 	_fantome.mesh = _fantome.mesh.duplicate()  # sa taille change, les autres boîtes gardent la leur
-	for i in 2:
-		_courroies.append(Formes.boite(self, Vector3(0.02, 0.05, 1.0), Color(0.3, 0.2, 0.12), Transform3D(), false))
 	for i in 3:
 		var halo := MeshInstance3D.new()
 		var boule := SphereMesh.new()
@@ -83,7 +79,7 @@ func _ready() -> void:
 	_colonne.material_override = _lueur()
 	add_child(_colonne)
 	# Le jeu est en pause tant que le menu est ouvert : rien de tout ça n'a encore sa place.
-	for n: Node3D in [_fantome, _colonne] + _courroies + _halos:
+	for n: Node3D in [_fantome, _colonne] + _halos:
 		n.hide()
 	calque.draw.connect(_dessiner)
 	jeu.finie.connect(func() -> void: _fin_s = FIN_S)
@@ -125,7 +121,6 @@ func _process(delta: float) -> void:
 		_habiller(jeu.bateau.machine)
 	_montrer_forge()
 	_montrer_fantome()
-	_montrer_courroie()
 	_montrer_lumiere()
 	var sortie: AudioStreamGeneratorPlayback = _bruits.get_stream_playback()
 	if sortie and DisplayServer.get_name() != "headless":
@@ -201,18 +196,6 @@ func _montrer_fantome() -> void:
 		place = jeu.repere(jeu.pose_ici.x, jeu.pose_ici.y, jeu.pose_ici.z, jeu.pose_ici.w)
 	_fantome.global_transform = place.translated_local(Vector3(0.0, 0.5 * taille.y, 0.5 * (profond.x + profond.y)))
 	(_fantome.material_override as StandardMaterial3D).albedo_color = Color(0.6, 0.85, 1.0, 0.35) if jeu.peut_poser() else Color(1.0, 0.55, 0.2, 0.35)
-
-
-func _montrer_courroie() -> void:
-	var m := jeu.machine_de_la_pompe()
-	for i in 2:
-		_courroies[i].visible = m != null
-		if m:
-			var ecart := jeu.joueur.up_direction * (0.06 if i else -0.06)
-			var a: Vector3 = m.global_transform * m.place_sortie() + ecart
-			var b: Vector3 = jeu.mine.global_transform * Mine.POMPE + ecart
-			if a.distance_to(b) > 0.01:
-				_courroies[i].global_transform = Transform3D(Basis.looking_at((b - a).normalized(), jeu.joueur.up_direction).scaled_local(Vector3(1.0, 1.0, a.distance_to(b))), 0.5 * (a + b))
 
 
 ## Trois boules de plus en plus larges et pâles. Allumée, elle est bien plus forte,

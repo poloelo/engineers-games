@@ -32,11 +32,11 @@ L'esprit, dit par Paul le 02/01/2027 : **un Breath of the Wild orienté ingénie
 
 ### 1. Casser la roche, de la pioche à la foreuse
 
-**Fait le 02/01/2027** (`taches/19-casser-la-roche.md`), à essayer par Paul. Foreuse : 397 kg par minute, pioche : 36. Restent pour plus tard : des dents qui s'usent, et les murs de la mine du départ, qui ne se cassent toujours pas. Le minerai le long des parois est dans les grottes.
+**Fait le 02/01/2027** (`taches/19-casser-la-roche.md`), à essayer par Paul. Foreuse : 397 kg par minute, pioche : 36. Restent pour plus tard : des dents qui s'usent. L'ancienne mine du départ est retirée (Paul n'a jamais pu y passer) : le minerai et la roche à percer sont dans les grottes.
 
 - **La pioche se comprend.** La fente suit l'endroit frappé et continue là où elle est déjà ouverte. Taper deux fois au même endroit paie, ça se voit et ça s'entend.
 - **De gros rochers**, de trois à cinq mètres, avec des veines de minerai qui courent dedans. À la pioche c'est possible, et très long.
-- **La mine.** Du minerai tout le long des parois. On avance en cassant le fond du tunnel.
+- **Les grottes.** Du minerai tout le long des parois, et un bouchon de roche à percer.
 - **Deux machines, deux usages.** Le marteau donne peu de coups, mais énormes : il fend les gros rochers. La foreuse, l'idée de toupie de Paul, mange une paroi en continu.
 - **Ce qui fait une bonne foreuse.** Tourner vite ne suffit pas : il faut aussi du couple et une machine assez lourde pour appuyer. Trop vite sans appuyer, elle glisse et chauffe. Trop appuyer, elle cale.
 - **Monde bleu.** Une roche d'essai à attaquer, et le banc d'essai dit combien de kilos par minute.
@@ -122,7 +122,7 @@ Il avance avec les autres, pas à la fin.
 Choix de Claude, à corriger par Paul.
 
 - **But du jeu** : la lumière au large, puis la deuxième île. Ensuite, jeu libre et défis.
-- **Le sol ne se creuse pas.** On creuse les rochers et la mine, qui sont faits pour.
+- **Le sol ne se creuse pas.** On creuse les rochers et les bouchons des grottes, qui sont faits pour.
 - **Monde bleu** : on y essaie autant qu'on veut, avec les pièces qu'on a fabriquées (chantier 2). D'ici là, tout y est gratuit.
 - **Ennemis, vie, nourriture et température** : oui (Paul, 02/01/2027), après la roche, les pièces et le transport. Les armes se construisent avec les mêmes pièces.
 - **Les bâtiments** viennent quand un passage en a besoin : le four, puis la base.
