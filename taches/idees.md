@@ -44,3 +44,23 @@ Principe : un lieu pose un problème, le jeu ne dit jamais quelle machine constr
 - Porte ancienne qui s'ouvre à une vitesse précise, ou à un rythme.
 - Défis : lancer un rocher, sonner une cloche de loin, jouer une mélodie aux sifflets.
 - Planète de glace : abri chauffé. Planète toxique : abri ventilé. En pause avec les planètes.
+
+## Tout réagit avec tout (Paul, 02/01/2027, 14:17)
+
+Idées de Paul :
+
+- Des gobelins, différents selon le milieu. Certains portent une flasque d'essence : on la récupère intacte pour son réservoir, ou on la fait éclater d'une flèche.
+- Un arc, un fusil, une grenade, des véhicules armés, mais inventés par le joueur à partir de matières et de pièces, jamais donnés tout faits.
+- Une coque trop frappée à la forge fait plus d'éclats : la fabrication change l'effet.
+- De la poudre et d'autres métaux dans le monde bleu.
+- De l'hélium, des gaz inflammables, de la radiation. Bien plus tard, des choses qui n'existent pas chez nous, comme des trous noirs.
+
+Idées de Claude dans le même esprit, pas validées :
+
+- Une coque cède là où elle est mince, durcie ou fendue (`sim/ebauche.gd` garde déjà tout cela) : le nombre d'éclats en découle. Ouverte d'un côté et solide, c'est un canon.
+- Arc : une lame de bois qui plie, sa force vient de son épaisseur et de son essence.
+- Gobelins qui volent des pièces et vont vers le bruit.
+- Gaz des marais : ballon, carburant, coup de grisou dans une grotte si l'on entre avec une flamme. Hélium : porte un peu moins, ne brûle pas.
+- Orage : la foudre frappe ce qui est haut et en métal. Le vent porte un cerf-volant ou fait tourner une éolienne, la pluie éteint un feu et remplit une cuve.
+- Roche radioactive : luit la nuit, chauffe sans feu ni air, blesse qui reste à côté.
+- Animaux : tirer une charrette, laine contre le froid, peur d'un sifflet à vapeur.

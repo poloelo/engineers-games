@@ -2,6 +2,8 @@
 
 Le cap, demandé par Paul le 02/01/2027 : un jeu jouable 10 heures d'affilée, fait de passages complets. Ce fichier remplace `ROADMAP.md`, gardé pour l'histoire.
 
+L'esprit, dit par Paul le 02/01/2027 : **un Breath of the Wild orienté ingénieur**. Tout réagit avec tout. Le jeu ne donne jamais une grenade ou un fusil : il donne de quoi les inventer.
+
 ## Comment on ajoute du jeu
 
 1. **Un passage entier, pas un morceau.** Il part d'un problème dans le monde et finit par quelque chose qu'on sait faire de plus.
@@ -12,7 +14,8 @@ Le cap, demandé par Paul le 02/01/2027 : un jeu jouable 10 heures d'affilée, f
    - Qu'est-ce que ça ouvre ensuite ?
 3. **Une idée va dans `taches/idees.md`.** Elle n'est codée que si un passage en a besoin.
 4. **Tout est physique** (Paul, 02/01/2027, 14:14). Ce qui fabrique ou commande est un objet du monde : un bouton s'enfonce à partir d'une certaine force, d'où qu'elle vienne. La main, une pierre lancée ou un marteau de machine font le même travail.
-5. **À la main d'abord, lentement. À la machine ensuite.** C'est la lenteur qui donne envie de construire.
+5. **Des propriétés, pas des objets.** Une matière a des propriétés (brûle, explose, plie, casse, flotte, conduit), et la façon dont on a fabriqué une pièce change son usage. Les objets naissent de là.
+6. **À la main d'abord, lentement. À la machine ensuite.** C'est la lenteur qui donne envie de construire.
 
 ## Les 10 heures
 
@@ -85,7 +88,8 @@ Aujourd'hui : on ne récolte que dans la prairie, et rien ne menace le joueur. D
 
 - Une barre de vie. Manger soigne et donne un vrai avantage. Ne pas manger ne tue pas.
 - Trop froid ou trop chaud, la vie baisse. Un feu, un abri ou une chaudière réchauffent. La montagne et le désert se préparent.
-- Des ennemis nuls, lents et bêtes. Idée de Claude : ils vont vers le bruit, donc vers les machines.
+- Une météo qui oblige à se préparer, et des animaux (Paul, 14:17).
+- Des ennemis nuls, lents et bêtes, différents selon le milieu, de petits gobelins pour commencer. Idée de Claude : ils vont vers le bruit, donc vers les machines.
 - Pas d'arme toute faite : elles se construisent avec les pièces du monde bleu (canon à vapeur, catapulte à ressort, toupie à roche). Le monde bleu donne une cible d'essai.
 
 - Une ou deux matières par milieu, et chacune change ce qu'on sait construire. Pas de matière décorative.
