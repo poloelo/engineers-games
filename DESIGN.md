@@ -67,6 +67,8 @@ Chacune prépare discrètement la suivante : le couvercle qui saute (2) donne l'
 
 Vision de Paul, 02/01/2027, 14:24, rangée par Claude. L'échelle grandit, et chaque âge se sert du précédent : une machine maîtrisée devient une boîte fermée, puis une brique de l'âge suivant. **On ne code que l'âge 1** (`SESSION-10H.md`) tant qu'il n'est pas jouable d'un bout à l'autre.
 
+L'image de Paul : Spore. On part d'un tout petit ingénieur, et on finit intergalactique. Mais rien n'est jeté en route : la première machine tourne encore quand on la survole en fusée.
+
 1. **L'atelier**, 0 à 10 h : des machines à la taille du joueur.
 2. **Le domaine**, 10 à 20 h : grues, grande base, chimie, robots que le joueur programme pour les tâches répétitives, usines.
 3. **La ville** : loger des gobelins, leur fournir eau, chaleur et courant.
