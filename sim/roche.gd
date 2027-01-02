@@ -8,6 +8,8 @@ extends RefCounted
 ## - Les morceaux possibles sont fixés d'avance : rien ne casse au milieu d'un morceau.
 ## - Un joint abîmé garde ce qu'il a reçu, même si on attend.
 ## - Le poids ne casse pas les joints : un surplomb tient.
+## - Une toupie aplatit le morceau qu'elle touche sur toute sa largeur, même à côté d'elle. Ce qu'elle arrache et
+##   ce qu'elle dépense sont justes, la forme du trou est à peu près. Un morceau rongé garde ses joints entiers.
 ## - Dans une grosse masse, chaque coup perd d'abord ecrase_j : la roche serrée s'écrase sous la pointe
 ##   avant de se fendre. Un petit coup n'y fait presque rien, un gros coup passe presque entier.
 
@@ -16,6 +18,8 @@ const Decoupe := preload("res://sim/decoupe.gd")
 const PIERRE := 0
 const CUIVRE := 1
 const SOL := -2  # voisin d'un joint avec la terre
+const RONGE := -3  # voisin d'une face taillée par une toupie
+const MIETTE := 0.12  # un morceau rongé jusque-là part avec le reste
 const MASSE_VOLUMIQUE_KG_M3: Array[float] = [2500.0, 4500.0]  # le cuivre natif est plein de trous
 
 ## Énergie pour ouvrir un mètre carré de joint, poussière et bruit compris.
@@ -31,7 +35,7 @@ const ELAN := 0.85  # part de l'énergie qui passe d'un joint rompu au suivant
 const ECRASE_MASSE_J := 100.0
 const SE_VOIT := 0.04  # à partir de là, une fente se voit
 
-## Par morceau : {centre, volume_m3, matiere, points}. Commun à tous les blocs taillés pareil.
+## Par morceau : {centre, volume_m3, matiere, points, cellule : ses faces autour d'origine}. Commun à tous les blocs taillés pareil.
 var morceaux: Array[Dictionary] = []
 ## {a, b, aire, centre, normale, points, solidite_j, fissure, voisins} : b vaut SOL pour la terre.
 ## voisins : les joints qui partagent une arête avec lui.
@@ -40,6 +44,7 @@ var recu_j := PackedFloat64Array()  ## Par joint.
 var presents: Array[int] = []  ## Les morceaux de ce bloc-ci.
 var ecrase_j := 0.0  ## Perdu à chaque coup, avant toute fente.
 var departs := {}  ## joint -> le point d'où sa fente est partie.
+var ronges := {}  ## Les morceaux qu'une toupie a entamés, à la place de ceux de `morceaux`.
 
 
 ## Remplit `voisins` de chaque joint.
@@ -76,6 +81,88 @@ static func nouveau(p_morceaux: Array[Dictionary], p_joints: Array[Dictionary]) 
 	r.recu_j.resize(p_joints.size())
 	r.presents.assign(range(p_morceaux.size()))
 	return r
+
+
+func morceau(i: int) -> Dictionary:
+	return ronges.get(i, morceaux[i])
+
+
+## Garde de ce morceau ce qui est du côté n . p <= d.
+func _trancher(i: int, n: Vector3, d: float) -> void:
+	var m := morceau(i)
+	var faces := Decoupe.couper(m.cellule, n, d - n.dot(m.origine), RONGE)
+	if faces == m.cellule:
+		return
+	var v := Decoupe.volume(faces) if faces.size() > 3 else Vector4.ZERO
+	var points := PackedVector3Array()
+	for f in faces:
+		for p: Vector3 in f.points:
+			points.append(p + m.origine)
+	# Un morceau recoupé pèse un peu plus que sa forme (voir monde/blocs.gd) : il garde cette différence.
+	var entier: float = m.get("geometrie_m3", Decoupe.volume(m.cellule).w)
+	ronges[i] = {"centre": Vector3(v.x, v.y, v.z) + m.origine, "volume_m3": m.volume_m3 * v.w / entier, "matiere": m.matiere, "points": points, "cellule": faces,
+			"origine": m.origine, "geometrie_m3": v.w, "entier_m3": m.get("entier_m3", m.volume_m3)}
+
+
+## Une toupie qui avance dans ce sens a arraché ce volume au morceau. Renvoie ce qu'il a vraiment perdu : un peu plus
+## ou un peu moins, et tout ce qui restait si c'est une miette.
+func ronger(i: int, sens: Vector3, volume_m3: float) -> float:
+	var m := morceau(i)
+	var avant: float = m.volume_m3
+	if avant - volume_m3 < MIETTE * float(m.get("entier_m3", avant)):
+		presents.erase(i)
+		ronges.erase(i)
+		return avant
+	var pres := INF
+	var loin := -INF
+	for p: Vector3 in m.points:
+		pres = minf(pres, sens.dot(p))
+		loin = maxf(loin, sens.dot(p))
+	var bas := pres
+	var haut := loin
+	var entier: float = m.get("geometrie_m3", Decoupe.volume(m.cellule).w)
+	for k in 9:
+		var t := 0.5 * (bas + haut)
+		var faces := Decoupe.couper(m.cellule, -sens, -t + sens.dot(m.origine), RONGE)
+		var reste := Decoupe.volume(faces).w / entier * avant if faces.size() > 3 else 0.0
+		if avant - reste < volume_m3:
+			bas = t
+		else:
+			haut = t
+	_trancher(i, -sens, -bas)
+	return avant - morceau(i).volume_m3
+
+
+## Ce qu'une toupie a laissé à chaque morceau entamé, à garder avec la partie : {morceau: [[nx, ny, nz, d], ...]}.
+func tailles() -> Dictionary:
+	var t := {}
+	for i: int in ronges:
+		if i in presents:
+			t[i] = []
+			for f: Dictionary in ronges[i].cellule:
+				if f.voisin == RONGE:
+					t[i].append([f.normale.x, f.normale.y, f.normale.z, f.normale.dot(f.points[0] + ronges[i].origine)])
+	return t
+
+
+func retailler(i: int, plans: Array) -> void:
+	for p: Array in plans:
+		_trancher(i, Vector3(p[0], p[1], p[2]), p[3])
+
+
+## Les mêmes tailles, sur un bloc entier : un morceau entamé qu'on recoupe. Sa masse est conservée.
+func retailler_tout(plans: Array, volume_m3: float) -> void:
+	for i in presents.duplicate():
+		retailler(i, plans)
+		if morceau(i).volume_m3 < 1e-5:
+			presents.erase(i)
+			ronges.erase(i)
+	var total := 0.0
+	for i in presents:
+		total += morceau(i).volume_m3
+	for i in presents:
+		ronges[i] = morceau(i).duplicate()
+		ronges[i].volume_m3 *= volume_m3 / total
 
 
 func rompu(j: int) -> bool:
@@ -144,7 +231,7 @@ func _rayon_m(j: int) -> float:
 func masses_kg() -> Array[float]:
 	var total: Array[float] = [0.0, 0.0]
 	for i in presents:
-		total[morceaux[i].matiere] += morceaux[i].volume_m3 * MASSE_VOLUMIQUE_KG_M3[morceaux[i].matiere]
+		total[morceaux[i].matiere] += morceau(i).volume_m3 * MASSE_VOLUMIQUE_KG_M3[morceaux[i].matiere]
 	return total
 
 
@@ -269,4 +356,5 @@ func extraire(groupe: Array) -> RefCounted:
 	r.presents.assign(groupe)
 	r.ecrase_j = ecrase_j
 	r.departs = departs.duplicate()
+	r.ronges = ronges.duplicate()
 	return r

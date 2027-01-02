@@ -21,6 +21,7 @@ const REGLAGES := {
 	"roue": {"rayon_m": [0.3, 0.12, 0.45], "directrice": [0.0, 0.0, 1.0]},
 	"rateau": {"bras_m": [1.0, 0.5, 1.5], "baisse": [1.0, 0.0, 1.0]},
 	"plateau": {"longueur_m": [1.6, 0.6, 2.5], "baisse": [0.0, 0.0, 1.0]},
+	"toupie": {"bras_m": [1.1, 0.7, 1.6], "tete_m": [0.2, 0.1, 0.3], "appui_n": [400.0, 50.0, 2000.0], "baisse": [1.0, 0.0, 1.0]},
 	"engrenage": {"dents": [48.0, 12.0, 160.0]},
 	"poulie": {"rayon_m": [0.08, 0.02, 0.25]},
 	"embrayage": {"rayon_m": [0.08, 0.02, 0.25], "serrage": [1.0, 0.0, 1.0]},
@@ -30,7 +31,7 @@ const REGLAGES := {
 	"balancier": {"longueur_m": [0.25, 0.06, 1.0]},
 	"regulateur": {"contrepoids_kg": [4.0, 0.0, 20.0]},
 	"treuil": {"poids_kg": [150.0, 10.0, 2000.0]},
-	"marteau": {"masse_kg": [20.0, 2.0, 200.0]},
+	"marteau": {"masse_kg": [20.0, 2.0, 200.0], "vise": [0.0, -1.0, 1.0]},  # 0 : en bas, -1 : à gauche, 1 : à droite
 	"lampe": {"tours": [100.0, 20.0, 400.0]},
 	"sirene": {"trous": [24.0, 4.0, 48.0]},
 	"pile": {"etages": [20.0, 1.0, 60.0]},
@@ -67,6 +68,7 @@ const ATTACHES := {
 	"embrayage": {"gorge": "courroie", "levier": "levier"},
 	"frein": {"levier": "levier"},
 	"rateau": {"levier": "levier"},
+	"toupie": {"levier": "levier"},
 	"plateau": {"levier": "levier"},
 	"regulateur": {"bras": "bras"},
 	"sirene": {"entree": "gaz"},
@@ -90,16 +92,16 @@ const COMPATIBLES := {"gaz": "gaz", "eau": "eau", "pousse": "tourne", "tourne": 
 const EXCLUSIVES := ["pousse"]
 
 const TOURNANTES := ["manivelle", "excentrique", "volant", "engrenage", "poulie", "treuil", "roue_pales", "marteau", "lampe", "trou_axe",
-		"embrayage", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo", "aiguille", "roue"]
+		"embrayage", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo", "aiguille", "roue", "toupie"]
 ## Des pièces légères : seules sur leur axe, elles tournent sur des pivots fins.
 const LEGERES := ["engrenage", "roue_pales", "marteau", "lampe", "frein", "ressort", "cliquet", "balancier", "regulateur", "sirene", "dynamo", "aiguille"]
 const LEVIER_ECART_M := 0.045  # du bord de la pièce à son levier
 const LEVIER_COURSE_M := 0.1
 const MANETTE_PIED_M := 0.03
 const PILE_BAS_M := 0.06  # sous le milieu de la pièce
-const ENTIERS := ["dents", "tours", "trous", "etages", "ferme", "directrice", "baisse"]
+const ENTIERS := ["dents", "tours", "trous", "etages", "ferme", "directrice", "baisse", "vise"]
 ## Un clic les fait passer d'un bout à l'autre de ce réglage.
-const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme", "trou_levier": "position", "roue": "directrice", "rateau": "baisse", "plateau": "baisse"}
+const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme", "trou_levier": "position", "roue": "directrice", "rateau": "baisse", "plateau": "baisse", "toupie": "baisse"}
 const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil"]
 
 const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)
@@ -170,7 +172,7 @@ static func rayon_m(piece: Dictionary) -> float:
 			return 0.02
 		"lampe", "marteau":
 			return 0.045
-		"cliquet", "regulateur":
+		"cliquet", "regulateur", "toupie":
 			return 0.05
 		"ressort":
 			return Mouvement.rayon_ressort_m(piece.raideur_nm_rad)
@@ -286,7 +288,7 @@ static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0
 			return ici + Vector2(-rayon_m(piece) - LEVIER_ECART_M, -0.5 * LEVIER_COURSE_M - 0.03)
 		["embrayage", "levier"]:
 			return ici + Vector2(piece.rayon_m + LEVIER_ECART_M, -0.5 * LEVIER_COURSE_M - 0.03)
-		["rateau", "levier"], ["plateau", "levier"]:
+		["rateau", "levier"], ["plateau", "levier"], ["toupie", "levier"]:
 			return ici + Vector2(0.0, 0.1)
 		["interrupteur", "levier"]:
 			return ici + Vector2(0.0, -0.045)

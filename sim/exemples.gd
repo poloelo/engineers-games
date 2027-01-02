@@ -310,6 +310,36 @@ static func tracteur_a_rateau(baisse := 0.0) -> Plan:
 	return plan
 
 
+## Le chariot, avec une toupie devant, que le moteur entraîne cinq fois moins vite qu'il ne tourne.
+## Le conducteur s'approche, freine, et le ressort du bras pousse la toupie dans la roche.
+static func foreuse(baisse := 0.0) -> Plan:
+	var plan := chariot_a_vapeur(0.0)
+	var toupie := plan.poser("toupie", -1.0, -0.1, {"appui_n": 500.0, "baisse": baisse, "rang": 10})
+	plan.relier(plan.poser("trou_levier", 0.72, 0.3, {"position": baisse}), "tringle", toupie, "levier")
+	_demultiplier(plan, Vector2(-1.0, -0.1), 100.0)
+	return plan
+
+
+## Le chariot, avec un marteau couché devant : un ressort le lance droit dans la roche.
+static func chariot_a_marteau() -> Plan:
+	var plan := chariot_a_vapeur(0.0)
+	plan.poser("marteau", -1.25, 0.0, {"masse_kg": 180.0, "vise": -1.0, "rang": 10})
+	var rapide := _demultiplier(plan, Vector2(-1.25, 0.0), 120.0)
+	plan.poser("volant", rapide.x, rapide.y, {"rayon_m": 0.15, "rang": 12})
+	return plan
+
+
+## Du moteur à un axe de devant : deux courroies côte à côte, du côté rapide où l'effort est petit, puis un engrenage.
+## Renvoie la place de l'axe rapide.
+static func _demultiplier(plan: Plan, axe: Vector2, dents: float) -> Vector2:
+	var rapide := axe + Vector2(0.0, 0.5 * (20.0 + dents) * Pieces.MODULE_M)
+	for rang: int in [7, 9]:
+		plan.relier(plan.poser("poulie", 0.0, 0.0, {"rayon_m": 0.15, "rang": rang}), "gorge", plan.poser("poulie", rapide.x, rapide.y, {"rayon_m": 0.15, "rang": rang}), "gorge")
+	plan.poser("engrenage", rapide.x, rapide.y, {"dents": 20.0, "rang": 11})
+	plan.poser("engrenage", axe.x, axe.y, {"dents": dents, "rang": 11})
+	return rapide
+
+
 ## Le chariot avec un plateau derrière, sur deux roues de plus, et un treuil qui y hisse les troncs par la rampe.
 static func chariot_a_plateau(baisse := 0.0) -> Plan:
 	var plan := chariot_a_vapeur(baisse)
@@ -393,6 +423,8 @@ static func demonstration(type: String) -> Plan:
 			return roue_a_eau()
 		"robinet", "sifflet":
 			return marmite_qui_siffle()
+		"toupie":
+			return foreuse(1.0)
 		"marteau":
 			return avec_marteau()
 		"trou_eau":

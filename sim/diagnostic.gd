@@ -10,6 +10,7 @@ const Mecanisme := preload("res://sim/mecanisme.gd")
 const Mouvement := preload("res://sim/mouvement.gd")
 const Chambre := preload("res://sim/chambre.gd")
 const Rateau := preload("res://sim/rateau.gd")
+const Foreuse := preload("res://sim/foreuse.gd")
 const Roulage := preload("res://sim/roulage.gd")
 
 ## Écart d'angle entre tiroir et piston hors duquel la vapeur entre au mauvais moment.
@@ -106,6 +107,8 @@ static func lire(plan: Plan, m: Mecanisme) -> Array[Dictionary]:
 					trouves.append(_constat(id, "engrenages_coinces"))
 			"rateau":
 				_rateau(trouves, id, plan)
+			"toupie":
+				_toupie(trouves, id, plan, m)
 			"plateau":
 				if plan.pieces.values().all(func(p: Dictionary) -> bool: return p.type != "roue"):
 					trouves.append(_constat(id, "plateau_sans_roues"))
@@ -146,7 +149,7 @@ static func _roues(trouves: Array[Dictionary], plan: Plan, m: Mecanisme) -> void
 			trouves.append(_constat(id, "roue_seule"))
 		elif piece.y - piece.rayon_m > bas + ROUE_HAUTE_M:
 			trouves.append(_constat(id, "roue_haute"))
-		elif plan.pieces.values().any(func(p: Dictionary) -> bool: return not p.type in ["roue", "rateau", "plateau"] and not p.type in Pieces.TROUS and not p.type in RESTENT and _bas_m(p) < bas):
+		elif plan.pieces.values().any(func(p: Dictionary) -> bool: return not p.type in ["roue", "rateau", "plateau", "toupie"] and not p.type in Pieces.TROUS and not p.type in RESTENT and _bas_m(p) < bas):
 			trouves.append(_constat(id, "roue_frotte", "", false))
 		elif plan.pieces.values().all(func(p: Dictionary) -> bool: return p.type != "roue" or p.directrice < 0.5):
 			trouves.append(_constat(id, "roue_tout_droit", "", false))
@@ -164,6 +167,18 @@ static func _rateau(trouves: Array[Dictionary], id: String, plan: Plan) -> void:
 		trouves.append(_constat(id, "rateau_haut"))
 	elif roues.any(func(p: Dictionary) -> bool: return cote * (p.x - piece.x) + p.rayon_m > cote * Rateau.bout_m(plan, piece, 1.0).x):
 		trouves.append(_constat(id, "rateau_court"))
+
+
+static func _toupie(trouves: Array[Dictionary], id: String, plan: Plan, m: Mecanisme) -> void:
+	var piece: Dictionary = plan.pieces[id]
+	var cote := Roulage.cote(plan, piece)
+	var rentree: float = piece.bras_m * absf(Foreuse.sens(plan, piece, 1.0).x) - Foreuse.COURSE_M - piece.tete_m - Foreuse.DENTS_M
+	if plan.pieces.values().any(func(p: Dictionary) -> bool: return p.type == "roue" and cote * (p.x - piece.x) + p.rayon_m > rentree):
+		trouves.append(_constat(id, "toupie_courte"))
+	if piece.appui_n < 1.2 * Foreuse.EFFLEURE_N:
+		trouves.append(_constat(id, "toupie_effleure", "", false))
+	elif absf(m.axes.vitesse_rad_s[m.toupies[id].axe]) < 0.05 and range(m.axes.vitesse_rad_s.size()).any(func(a: int) -> bool: return a != m.axe_sol and absf(m.axes.vitesse_rad_s[a]) > 2.0):
+		trouves.append(_constat(id, "toupie_cale", "", false))
 
 
 static func _bas_m(piece: Dictionary) -> float:

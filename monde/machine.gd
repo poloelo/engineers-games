@@ -6,6 +6,7 @@ const MachinePosee := preload("res://sim/machine_posee.gd")
 const Pieces := preload("res://sim/pieces.gd")
 const Plan := preload("res://sim/plan.gd")
 const Formes := preload("res://monde/formes.gd")
+const Casseur := preload("res://monde/casseur.gd")
 
 const DEMI_EPAIS_M := 0.2  # autour de la pièce la plus loin et de la plus proche
 const POUSSEE_RAD_S := 6.0
@@ -23,6 +24,7 @@ var chariot := false  ## Elle roule : monde/chariot.gd la porte.
 var cote_soute := -1.0  ## Où sont le bois et l'eau : à gauche, ou devant un chariot.
 var plancher_m := 0.0  ## Le bas du bâti : par terre, ou porté par un chariot.
 var endormie := false  ## Plus rien ne change dedans.
+var casseur: Casseur  ## Ses toupies et ses marteaux, si elle en a. Un chariot fait le sien.
 
 var _pousse_s := 0.0
 var _sens := -1.0
@@ -42,6 +44,8 @@ func _init(plan: Plan, etat := {}) -> void:
 	profond = profondeur_de(posee.plan)
 	f.size = Vector3(cadre.size.x, cadre.size.y, profond.y - profond.x)
 	Formes.solide(self, f, Formes.en(0.0, 0.5 * cadre.size.y, 0.5 * (profond.x + profond.y)))
+	if Casseur.utile(posee.plan):
+		casseur = Casseur.new(self, self, posee, place, 0.5 * (profond.x + profond.y))
 	for id: String in posee.mecanisme.manettes:
 		var manette := Formes.corps("manette")
 		manette.collision_mask = 0
@@ -84,6 +88,8 @@ static func cadre_de(plan: Plan) -> Rect2:
 		elif piece.type == "foyer":
 			demi = 0.5 * Pieces.FOYER_M
 		var ici := Rect2(Pieces.position(piece) - demi, 2.0 * demi)
+		if piece.type == "marteau" and piece.vise == 0.0:
+			ici = ici.expand(ici.get_center() + Vector2(Casseur.MARTEAU_X_M, Casseur.MARTEAU_BAS_M))  # debout, il pend sous son axe
 		r = ici if vide else r.merge(ici)
 		vide = false
 	return Rect2(-0.3, -0.3, 0.6, 0.6) if vide else r.grow(0.03)
@@ -93,7 +99,7 @@ static func profondeur_de(plan: Plan) -> Vector2:
 	var p := Vector2.ZERO
 	var vide := true
 	for piece: Dictionary in plan.pieces.values():
-		if piece.type in ["rateau", "plateau"]:
+		if piece.type in ["rateau", "plateau", "toupie"]:
 			continue  # il passe de chaque côté
 		var z := Pieces.profondeur_m(piece)
 		p = Vector2(z, z) if vide else Vector2(minf(p.x, z), maxf(p.y, z))

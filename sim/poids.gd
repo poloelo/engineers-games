@@ -8,6 +8,7 @@ const Etagere := preload("res://sim/etagere.gd")
 const Roulage := preload("res://sim/roulage.gd")
 const Rateau := preload("res://sim/rateau.gd")
 const Plateau := preload("res://sim/plateau.gd")
+const Foreuse := preload("res://sim/foreuse.gd")
 
 const BATI_KG := 10.0
 
@@ -41,6 +42,10 @@ static func matieres_kg(piece: Dictionary) -> Dictionary:
 			return {"bois": Rateau.masse_kg(piece.bras_m)}
 		"plateau":
 			return {"bois": Plateau.masse_kg(piece.longueur_m)}
+		"toupie":
+			return Foreuse.matieres_kg(piece)
+		"marteau":
+			return {"bois": 3.0, "pierre": piece.masse_kg}  # une tête de pierre dans un cadre de bois
 		"engrenage", "poulie", "embrayage", "manivelle", "excentrique", "roue_pales":
 			return {"bois": 0.5 + 100.0 * pow(Pieces.rayon_m(piece), 2.0)}
 	return {}
@@ -71,5 +76,8 @@ static func centre(plan: Plan) -> Vector3:
 			somme.x += Rateau.pose_kg(piece.bras_m) * Roulage.cote(plan, piece) * piece.bras_m  # il pèse au bout de ses bras
 		elif piece.type == "plateau":
 			somme.x += Roulage.cote(plan, piece) * (kg * 0.5 * piece.longueur_m + Plateau.rampe_kg() * 0.5 * piece.longueur_m)  # sa rampe est au bout
+		elif piece.type == "toupie":
+			# Le rouleau au bout du bras, qu'on prend à plat et sorti. Le contrepoids est à l'axe.
+			somme.x += (Foreuse.rouleau_kg(piece.tete_m) + 0.5 * Foreuse.BRAS_KG_M * piece.bras_m) * Roulage.cote(plan, piece) * piece.bras_m
 		total += kg
 	return somme / total if total > 0.0 else Vector3.ZERO

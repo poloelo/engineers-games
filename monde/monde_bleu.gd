@@ -22,6 +22,7 @@ const Machine := preload("res://sim/machine_vapeur.gd")
 const Diagnostic := preload("res://sim/diagnostic.gd")
 const Etagere := preload("res://sim/etagere.gd")
 const Rateau := preload("res://sim/rateau.gd")
+const Foreuse := preload("res://sim/foreuse.gd")
 const Plateau := preload("res://sim/plateau.gd")
 const Roulage := preload("res://sim/roulage.gd")
 const Regard := preload("res://monde/regard_bleu.gd")
@@ -36,7 +37,7 @@ const GROUPES := [
 	["Mouvement", ["roue_pales", "volant", "manivelle", "engrenage", "poulie", "excentrique"]],
 	["Régler le mouvement", ["embrayage", "frein", "cliquet", "ressort", "balancier", "regulateur"]],
 	["Feu et vapeur", ["foyer", "chaudiere", "robinet", "cylindre", "tiroir", "soupape"]],
-	["Ce que ça fait marcher", ["roue", "rateau", "plateau", "marteau", "treuil", "pompe", "puits", "sifflet", "sirene", "aiguille"]],
+	["Ce que ça fait marcher", ["roue", "rateau", "plateau", "toupie", "marteau", "treuil", "pompe", "puits", "sifflet", "sirene", "aiguille"]],
 	["Électricité", ["pile", "dynamo", "interrupteur", "ampoule", "lampe"]],
 	["Entrées et sorties", ["trou_chute", "trou_charbon", "trou_fumee", "trou_eau", "trou_axe", "trou_levier", "trou_fil"]],
 ]
@@ -50,7 +51,7 @@ const PIED_PX := 30.0
 
 ## Les modèles à calquer ou à poser, du plus simple au plus compliqué.
 const MODELES := ["roue_a_eau", "marmite_qui_siffle", "roue_a_vapeur", "moteur", "moteur_serre", "avec_marteau", "avec_pompe",
-	"horloge", "marteau_a_ressort", "pile_et_moteur", "courant_au_loin", "sirene", "machine_reglee", "treuil_a_vapeur", "chariot_a_vapeur", "tracteur_a_rateau", "chariot_a_plateau", "lampadaire", "centrale"]
+	"horloge", "marteau_a_ressort", "pile_et_moteur", "courant_au_loin", "sirene", "machine_reglee", "treuil_a_vapeur", "chariot_a_vapeur", "tracteur_a_rateau", "chariot_a_plateau", "foreuse", "chariot_a_marteau", "lampadaire", "centrale"]
 
 ## Dans quel ordre calquer : du feu vers ce qu'il fait marcher. Les autres pièces viennent après.
 const ORDRE_CALQUE := ["trou_chute", "chaudiere", "foyer", "trou_charbon", "trou_fumee", "soupape", "robinet", "sifflet", "roue_pales",
@@ -91,6 +92,10 @@ const LAMPE_BOBINE_M := 0.02
 const LAMPE_M_PAR_TOUR := 1.0e-4
 const MARTEAU_X_M := 0.13  # de l'axe de la came à celui du marteau
 const MARTEAU_BAS_M := -0.34
+const TOUPIE_ESSAI_M := 0.3  # l'épaisseur de sa roche d'essai
+const TOUPIE_RESSORT_M := 0.12  # de l'axe du bras au repère de son ressort, le plus mou
+const TOUPIE_M_PAR_N := 1.0e-4
+const TOUPIE_A_COTE_M := 0.05
 const CHUTE_ECHELLE := 0.012  # 20 m de hauteur sont dessinés sur 24 cm
 const SIFFLET_PIED_M := 0.03
 const LEVIER_M := 0.055
@@ -119,7 +124,7 @@ const EPAISSEURS := {
 	"manivelle": [-0.015, 0.02], "excentrique": [0.025, 0.055], "roue_pales": [-0.025, 0.065], "frein": [0.03, 0.07],
 	"ressort": [0.03, 0.06], "cliquet": [0.04, 0.06], "balancier": [0.03, 0.06], "aiguille": [0.06, 0.08], "sirene": [0.04, 0.06],
 	"regulateur": [-0.02, 0.1], "lampe": [-0.03, 0.03], "dynamo": [-0.05, 0.05], "treuil": [-0.06, 0.06], "marteau": [-0.03, 0.03],
-	"roue": [-0.03, 0.03], "rateau": [-0.03, 0.03], "plateau": [-0.15, 0.15], "foyer": [-0.15, 0.15], "trou_axe": [-0.02, 0.08],
+	"roue": [-0.03, 0.03], "rateau": [-0.03, 0.03], "toupie": [-0.15, 0.15], "plateau": [-0.15, 0.15], "foyer": [-0.15, 0.15], "trou_axe": [-0.02, 0.08],
 }
 const EPAIS_M := 0.025
 const Z_ATTACHES := {"maneton": 0.03, "tige": 0.03, "gorge": -0.05}
@@ -481,7 +486,12 @@ func _recentrer() -> void:
 	regard.recentrer()
 	var montre: Plan = calque if calque else plan
 	if montre.pieces:
-		regard.montrer(boite_de(montre))
+		var b := boite_de(montre)
+		regard.montrer(b)
+		# À plat : plus large que la vue de départ, il faut reculer.
+		var r := VUE_DEPART.merge(Rect2(b.position.x, b.position.y, b.size.x, b.size.y))
+		_centre = r.get_center()
+		_zoom = maxf(ZOOM_MIN, minf(VUE_DEPART.size.x / r.size.x, VUE_DEPART.size.y / r.size.y))
 
 
 ## Ce qui contient toutes les pièces, avec un peu d'air autour.
@@ -497,8 +507,16 @@ static func boite_de(p: Plan) -> AABB:
 				dessous = piece.longueur_m
 			"treuil":
 				dessous = POIDS_SOUS_TAMBOUR_M
-			"marteau", "lampe":
+			"lampe":
 				dessous = 0.4
+			"marteau":
+				for p0: Vector2 in [Vector2(MARTEAU_X_M, MARTEAU_BAS_M - 0.06), Vector2(MARTEAU_X_M, 0.14)]:
+					var bout: Vector2 = p0.rotated(0.5 * PI * piece.vise)
+					ici = ici.expand(Vector3(piece.x + bout.x, piece.y + bout.y, ici.position.z))
+			"toupie":
+				for bas: float in [0.0, 1.0]:
+					var bout: Vector2 = Foreuse.sens(p, piece, bas) * (piece.bras_m + piece.tete_m + 0.5 * TOUPIE_ESSAI_M)
+					ici = ici.expand(Vector3(piece.x + bout.x, piece.y + bout.y - piece.tete_m, ici.position.z)).expand(Vector3(piece.x + bout.x, piece.y + bout.y + piece.tete_m, ici.position.z))
 			"puits":
 				dessous = piece.profondeur_m * PUITS_ECHELLE
 			"rateau":
@@ -1094,7 +1112,13 @@ func _demandee(id: String, nom: String) -> float:
 		"etages":
 			return (ici.y + Pieces.PILE_BAS_M - 0.03) / 0.004
 		"masse_kg":
-			return 2.0 * absf(ici.x - MARTEAU_X_M)
+			return 2.0 * absf(ici.rotated(-0.5 * PI * piece.vise).x - MARTEAU_X_M)
+		"vise":
+			return 0.0 if ici.y > absf(ici.x) else -signf(ici.x)  # on tient sa queue, sa tête est de l'autre côté
+		"tete_m":
+			return ici.distance_to(Foreuse.sens(plan, piece, baisse(id)) * piece.bras_m)
+		"appui_n":
+			return (ici.dot(Foreuse.sens(plan, piece, baisse(id))) - TOUPIE_RESSORT_M) / TOUPIE_M_PAR_N
 		"tours":
 			return (ici.length() - LAMPE_BOBINE_M) / LAMPE_M_PAR_TOUR
 		"ouverture":
@@ -1461,7 +1485,14 @@ func poignees(id: String) -> Dictionary:
 		"sifflet":
 			return {"longueur_m": ici + Vector2(0.0, SIFFLET_PIED_M + piece.longueur_m)}
 		"marteau":
-			return {"masse_kg": ici + Vector2(MARTEAU_X_M + 0.5 * largeur_marteau_m(piece.masse_kg), marteau_m(id) + 0.03)}
+			var couche: float = 0.5 * PI * piece.vise
+			return {"masse_kg": ici + Vector2(MARTEAU_X_M + 0.5 * largeur_marteau_m(piece.masse_kg), marteau_m(id) + 0.03).rotated(couche),
+					"vise": ici + Vector2(MARTEAU_X_M, marteau_m(id) - MARTEAU_BAS_M + 0.17).rotated(couche)}
+		"toupie":
+			var u := Foreuse.sens(plan, piece, baisse(id))
+			var bout: Vector2 = ici + u * piece.bras_m
+			return {"bras_m": bout, "tete_m": bout + Vector2(0.0, piece.tete_m),
+					"appui_n": ici + u * (TOUPIE_RESSORT_M + piece.appui_n * TOUPIE_M_PAR_N) + Vector2(0.0, -TOUPIE_A_COTE_M)}
 		"lampe", "dynamo":
 			return {"tours": ici + de_biais * (LAMPE_BOBINE_M + piece.tours * LAMPE_M_PAR_TOUR)}
 		"robinet":
@@ -1488,8 +1519,10 @@ func est_tringlee(id: String) -> bool:
 	return mecanisme != null and mecanisme.leviers.has(id) and not mecanisme.leviers[id].manettes.is_empty()
 
 
-## Où sont les dents d'un râteau : 1 par terre, 0 levées.
+## Où sont les dents d'un râteau ou une toupie : 1 par terre, 0 levées.
 func baisse(id: String) -> float:
+	if mecanisme and mecanisme.toupies.has(id):
+		return mecanisme.toupies[id].baisse
 	return mecanisme.leviers[id].valeur if mecanisme and mecanisme.leviers.has(id) else plan.pieces[id].baisse
 
 
@@ -1642,7 +1675,11 @@ func _taille_si_dedans(id: String, p: Vector2) -> float:
 			return 0.04 if Rect2(-0.025, -0.005, 0.05, SIFFLET_PIED_M + piece.longueur_m + 0.01).has_point(ici) else INF
 		"marteau":
 			var demi := 0.5 * largeur_marteau_m(piece.masse_kg)
-			if Rect2(MARTEAU_X_M - demi, marteau_m(id), 2.0 * demi, 0.06).has_point(ici):
+			if Rect2(MARTEAU_X_M - demi, marteau_m(id), 2.0 * demi, 0.06).has_point(ici.rotated(-0.5 * PI * piece.vise)):
+				return 0.06
+		"toupie":
+			var bout: Vector2 = Foreuse.sens(plan, piece, baisse(id)) * piece.bras_m
+			if Geometry2D.get_closest_point_to_segment(ici, Vector2.ZERO, bout).distance_to(ici) < 0.04 or ici.distance_to(bout) < piece.tete_m:
 				return 0.06
 		"lampe":
 			if ici.distance_to(Vector2(0.0, -0.33)) < 0.05:

@@ -262,6 +262,7 @@ func avancer(couples_nm: PackedFloat64Array, freins_nm: PackedFloat64Array, dt_s
 			frottement_j += limite / dt_s * absf(tour[g])
 		else:
 			frottement_j -= freine[g] / dt_s * tour[g]
+	var a_rendre := []
 	for c in courroies:
 		var ka: float = c.ra * _rapport[c.a]
 		var kb: float = c.rb * _rapport[c.b]
@@ -270,7 +271,11 @@ func avancer(couples_nm: PackedFloat64Array, freins_nm: PackedFloat64Array, dt_s
 		var chaleur_j: float = -c.force_n * (ka * tour[_groupe[c.a]] - kb * tour[_groupe[c.b]])
 		var perdue_j: float = COURROIE_W_K * (c.temperature_k - T_AMBIANTE_K) * dt_s
 		if c.sol or c.prise_n < force_max_n(c.embrasse, c.temperature_k):
-			frottement_j += chaleur_j  # dans le sol, ou dans les disques de l'embrayage, puis dans l'air
+			frottement_j += maxf(0.0, chaleur_j)  # dans le sol, ou dans les disques de l'embrayage, puis dans l'air
+			if chaleur_j < 0.0:
+				# Au pas où ça accroche, l'effort est compté sur le glissement moyen, un peu trop : un frottement ne
+				# rend rien, c'est donc l'élan qui paie ce microjoule.
+				a_rendre.append([c.b, c.a, -chaleur_j])
 			chaleur_j = 0.0
 		glissement_j += chaleur_j
 		refroidi_j += perdue_j
@@ -283,7 +288,24 @@ func avancer(couples_nm: PackedFloat64Array, freins_nm: PackedFloat64Array, dt_s
 		tours[a] = tour[g] * _rapport[a]
 		angle_rad[a] += tours[a]
 		vitesse_rad_s[a] = _omega[g] * _rapport[a]
+	for r: Array in a_rendre:
+		frottement_j -= _payer(r[1], _payer(r[0], r[2]))
 	return tours
+
+
+## Comme prendre_elan(), mais donne au moins ce qu'il a : l'axe peut s'arrêter. Renvoie ce qui manque.
+func _payer(a: int, energie_j: float) -> float:
+	var g := _groupe[a]
+	if energie_j <= 0.0 or _inverse[g] == 0.0:
+		return energie_j
+	var elan_j := 0.5 * _omega[g] * _omega[g] / _inverse[g]
+	if elan_j > energie_j:
+		return prendre_elan(a, energie_j)
+	_omega[g] = 0.0
+	for b in vitesse_rad_s.size():
+		if _groupe[b] == g:
+			vitesse_rad_s[b] = 0.0
+	return energie_j - elan_j
 
 
 ## Prend cette énergie sur l'élan d'un axe. Renvoie ce qu'il n'a pas pu donner.

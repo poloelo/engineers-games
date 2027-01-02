@@ -8,6 +8,7 @@ const Pieces3D := preload("res://vue/pieces_3d.gd")
 const Formes := preload("res://monde/formes.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
 const HautParleur := preload("res://vue/haut_parleur.gd")
+const VueCasseur := preload("res://vue/casseur.gd")
 
 const FONTE := Color(0.25, 0.26, 0.28)
 const CHEMINEE := Vector3(0.21, 0.5, -0.1)  # du milieu du foyer à celui de sa cheminée
@@ -47,6 +48,8 @@ func _ready() -> void:
 	_pieces.carter = true
 	_pieces.position = machine.place(Vector2.ZERO)
 	add_child(_pieces)
+	if machine.casseur:
+		add_child(VueCasseur.new(machine))
 	_batir_jauges()
 	_fumee = _bouffees(Color(0.4, 0.4, 0.4, 0.16), 0.11, 2.0)
 	_vapeur = _bouffees(Color(1.0, 1.0, 1.0, 0.4), 0.09, 0.8)

@@ -11,6 +11,7 @@ const Axes := preload("res://sim/axes.gd")
 const Mouvement := preload("res://sim/mouvement.gd")
 const Rateau := preload("res://sim/rateau.gd")
 const Plateau := preload("res://sim/plateau.gd")
+const Foreuse := preload("res://sim/foreuse.gd")
 const Roulage := preload("res://sim/roulage.gd")
 
 const FOND := Color(0.055, 0.2, 0.42)
@@ -34,7 +35,7 @@ const PAS_POINTS_M := 0.05
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "roue", "plateau", "rateau", "poulie", "embrayage",
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "roue", "plateau", "rateau", "toupie", "poulie", "embrayage",
 		"engrenage", "frein", "sirene", "ressort", "dynamo", "aiguille", "balancier", "cliquet", "treuil", "marteau", "lampe", "regulateur",
 		"pile", "ampoule", "interrupteur", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
@@ -439,11 +440,15 @@ func _marteau(id: String, piece: Dictionary) -> void:
 		_trait(PackedVector2Array([u * 0.028 + n, u * 0.095 + 0.4 * n, u * 0.095 - 0.4 * n, u * 0.028 - n]), 2.0)
 	_moyeu(id)
 	_couleur = TRAIT
+	_repere(Transform2D(0.5 * PI * piece.vise, Pieces.position(piece)))
 	var x := MondeBleu.MARTEAU_X_M
 	var bas: float = MondeBleu.MARTEAU_BAS_M + etat.hauteur_m
 	var large := MondeBleu.largeur_marteau_m(piece.masse_kg)
 	var taquet: float = etat.hauteur_m - 0.5 * Mecanisme.Recepteurs.MARTEAU_HAUT_M
-	_ligne(Vector2(x, bas + 0.06), Vector2(x, 0.14), 3.0)
+	_ligne(Vector2(x, bas + 0.06), Vector2(x, 0.14 + etat.hauteur_m), 3.0 + _gras(id, "vise") - _gras(id))
+	if piece.vise != 0.0:
+		# Couché, c'est un ressort qui le lance.
+		_zigzag(Vector2(x, bas + 0.06), Vector2(x, -0.16), 0.03)
 	_ligne(Vector2(x, taquet), Vector2(x - 0.055, taquet), 4.0)
 	for y: float in [0.11, -0.16]:
 		_ligne(Vector2(x - 0.02, y), Vector2(x - 0.008, y), 2.0, FIN)
@@ -455,6 +460,22 @@ func _marteau(id: String, piece: Dictionary) -> void:
 	var enclume := MondeBleu.MARTEAU_BAS_M
 	_trait(PackedVector2Array([Vector2(x - 0.07, enclume), Vector2(x + 0.07, enclume), Vector2(x + 0.035, enclume - 0.03),
 			Vector2(x + 0.05, enclume - 0.06), Vector2(x - 0.05, enclume - 0.06), Vector2(x - 0.035, enclume - 0.03), Vector2(x - 0.07, enclume)]), 2.0)
+	# La pierre d'essai : sa fente s'allonge avec ce qu'elle a reçu.
+	var usure := clampf(etat.essai_j / Foreuse.ESSAI_J, 0.0, 1.0)
+	_trait(PackedVector2Array([Vector2(x - 0.11, enclume), Vector2(x - 0.13, enclume - 0.06), Vector2(x - 0.1, enclume - 0.12), Vector2(x + 0.09, enclume - 0.12),
+			Vector2(x + 0.13, enclume - 0.05), Vector2(x + 0.1, enclume), Vector2(x - 0.11, enclume)]), 1.5, FIN)
+	if usure > 0.0:
+		_ligne(Vector2(x, enclume), Vector2(x + 0.012, enclume - 0.05 * usure), 2.5, MAL)
+		_ligne(Vector2(x + 0.012, enclume - 0.05 * usure), Vector2(x - 0.006, enclume - 0.12 * usure), 2.5, MAL)
+
+
+func _zigzag(a: Vector2, b: Vector2, demi: float) -> void:
+	var points := PackedVector2Array([a])
+	var n := (b - a).normalized().orthogonal() * demi
+	for i in 8:
+		points.append(a.lerp(b, (i + 0.5) / 8.0) + n * (1.0 if i % 2 else -1.0))
+	points.append(b)
+	_trait(points, 1.5)
 
 
 
@@ -792,6 +813,40 @@ func _rateau(id: String, piece: Dictionary) -> void:
 	for p in Rateau.dent(signf(bout.x)):
 		dent.append(bout + p)
 	draw_polyline(dent, MOUVEMENT, (_gras(id, "baisse") + 1.5) * _px)
+
+
+## Le bras, son ressort, la courroie qui le longe, le rouleau et ses dents. Devant, la roche d'essai, dont les couches reculent.
+func _toupie(id: String, piece: Dictionary) -> void:
+	_marquer_blocage(id)
+	var etat: Dictionary = mecanisme.toupies.get(id, {"baisse": piece.baisse, "arrache_m3": 0.0})
+	var u := Foreuse.sens(plan, piece, etat.baisse)
+	var n := u.orthogonal()
+	var bout: Vector2 = u * piece.bras_m
+	var r: float = piece.tete_m
+	if mecanisme._est_pris(id, "levier"):
+		_ligne(Vector2.ZERO, Vector2(0.0, 0.1), 2.0, MOUVEMENT)
+	_ligne(Vector2.ZERO, bout, _gras(id, "bras_m") + 2.0)
+	for c: float in [-0.03, 0.03]:
+		_ligne(n * c, bout + n * c, 1.0, MOUVEMENT)
+	var ressort: float = MondeBleu.TOUPIE_RESSORT_M + piece.appui_n * MondeBleu.TOUPIE_M_PAR_N
+	_zigzag(u * ressort + Vector2(0.0, -MondeBleu.TOUPIE_A_COTE_M), u * (piece.bras_m - r) + Vector2(0.0, -MondeBleu.TOUPIE_A_COTE_M), 0.018)
+	_ligne(u * ressort, u * ressort + Vector2(0.0, -1.6 * MondeBleu.TOUPIE_A_COTE_M), _gras(id, "appui_n") + 1.5)
+	_moyeu(id)
+	_cercle(bout, r, _gras(id, "tete_m"))
+	_cercle(bout, 0.03, 1.5)
+	for i in 8:
+		var d := Vector2.from_angle(_angle(id) + i * TAU / 8.0)
+		var t := d.orthogonal() * 0.014
+		_trait(PackedVector2Array([bout + d * r + t, bout + d * (r + Foreuse.DENTS_M), bout + d * r - t]), 1.5)
+		_ligne(bout + d * 0.03, bout + d * (r - 0.02), 1.0, Color(TRAIT, 0.4))
+	var face := bout + u * (r + Foreuse.DENTS_M)
+	var epais := MondeBleu.TOUPIE_ESSAI_M
+	var haut := n * (r + 0.05)
+	_trait(PackedVector2Array([face + haut + u * epais, face + haut, face - haut, face - haut + u * epais]), 2.0, FIN)
+	var recul := fposmod(float(etat.arrache_m3) / (2.0 * r * Foreuse.LARGE_M), 0.1)
+	for i in 3:
+		var la := face + u * (0.1 * (i + 1) - recul)
+		_ligne(la + haut, la - haut, 1.0, Color(FIN, 0.5))
 
 
 func _poulie(id: String, piece: Dictionary) -> void:

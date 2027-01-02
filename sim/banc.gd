@@ -27,6 +27,7 @@ static func mesurer(plan: Plan, air: Air, surpression_pa: float, vitesse_rad_s: 
 	var posee := MachinePosee.new(plan)
 	var m := posee.mecanisme
 	m.respirer(air)
+	m.marteaux.clear()  # on mesure ce que la machine peut donner, pas ce que son marteau prend
 	var axe: int = m.axe_de[posee.sortie]
 	var vapeur_k := Chambre.temperature_ebullition_k(air.pression_pa + surpression_pa)
 	var tenues: Array[Dictionary] = []

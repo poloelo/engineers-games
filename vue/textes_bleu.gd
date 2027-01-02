@@ -142,6 +142,19 @@ const PIECES := {
 			"levier": ["Levier", "À relier à une manette, pour le baisser et le lever en conduisant."],
 		},
 	},
+	"toupie": {
+		"nom": "Toupie à roche", "court": "Toupie",
+		"quoi": "Un rouleau hérissé de dents, au bout d'un bras qui coulisse. L'axe le fait tourner, un ressort l'appuie sur la roche, et ses dents l'arrachent par cailloux. Ici elle mord une roche d'essai. Dehors, pose-la devant les roues d'un chariot.",
+		"reglages": {
+			"bras_m": ["Le bras", "Tirer son bout. Il doit dépasser les roues, même rentré de 40 cm. Plus long, il porte plus haut, mais fait pencher le chariot."],
+			"tete_m": ["Le rouleau", "Tirer son bord. Plus gros, il avance plus droit et arrache plus à chaque tour, mais il est plus dur à tourner."],
+			"appui_n": ["Le ressort", "Glisser la plaque rouge. Trop mou, les dents glissent sur la roche. Trop dur, le moteur cale. Entre les deux, plus il appuie, plus elle arrache."],
+			"baisse": ["Le bras, en hauteur", "Un clic le baisse au ras du sol, un autre le lève. Il met quelques secondes : c'est en le levant qu'on creuse tout un front de roche."],
+		},
+		"attaches": {
+			"levier": ["Levier", "À relier à une manette, pour lever et baisser le bras en conduisant."],
+		},
+	},
 	"engrenage": {
 		"nom": "Engrenage", "court": "Engrenage",
 		"quoi": "Une roue dentée. Deux roues qui se touchent tournent en sens inverse. La plus grande tourne moins vite, avec plus de force.",
@@ -210,7 +223,7 @@ const PIECES := {
 	},
 	"trou_levier": {
 		"nom": "Manette", "court": "Manette",
-		"quoi": "La commande de la machine, au bord de la feuille. Une tringle la relie à un frein, un embrayage, un robinet, un interrupteur, un râteau ou un plateau. Une fois la machine posée dehors, c'est elle qu'on a sous la main. Un clic la bascule.",
+		"quoi": "La commande de la machine, au bord de la feuille. Une tringle la relie à un frein, un embrayage, un robinet, un interrupteur, un râteau, une toupie ou un plateau. Une fois la machine posée dehors, c'est elle qu'on a sous la main. Un clic la bascule.",
 		"reglages": {
 			"position": ["Le levier", "Penché à droite, la vapeur ou le courant passe, l'embrayage ou le frein est serré. Penché à gauche, c'est l'inverse. Entre les deux, à moitié."],
 		},
@@ -279,9 +292,10 @@ const PIECES := {
 	},
 	"marteau": {
 		"nom": "Marteau-pilon", "court": "Marteau",
-		"quoi": "À poser sur un axe. À chaque demi-tour, une dent soulève la masse, puis la lâche sur l'enclume. Si l'axe va trop vite, elle n'a pas le temps de retomber.",
+		"quoi": "À poser sur un axe. À chaque demi-tour, une dent soulève la masse, puis la lâche. Si l'axe va trop vite, elle n'a pas le temps de retomber. Ici elle frappe une pierre d'essai. Dehors, elle fend la vraie roche, si elle est à portée du bout de sa course.",
 		"reglages": {
-			"masse_kg": ["La masse", "Tirer son côté. Plus lourde, elle frappe plus fort, et il faut plus de force pour la lever."],
+			"masse_kg": ["La masse", "Tirer son côté. Plus lourde, elle frappe plus fort, et il faut plus de force pour la lever. Un petit marteau écrase la roche sans la fendre : il en faut un de 90 kg au moins."],
+			"vise": ["Où il frappe", "Tirer sa queue, en haut ou de côté : sa tête va à l'opposé. Couché, un ressort le lance, aussi fort que son poids."],
 		},
 		"attaches": {},
 	},
@@ -464,6 +478,8 @@ const MODELES := {
 	"chariot_a_vapeur": ["Chariot à vapeur", "La machine réglée, des embrayages, un frein et des roues. Dehors, on monte dessus et on roule."],
 	"tracteur_a_rateau": ["Tracteur à râteau", "Le chariot, avec un grand peigne devant qu'on baisse pour ratisser."],
 	"chariot_a_plateau": ["Chariot à plateau", "Un plateau derrière, une rampe, et un treuil. Il charge lui-même les troncs trop lourds pour toi."],
+	"foreuse": ["Foreuse", "Le chariot, avec une toupie devant qui arrache la roche. Approche, freine, et lève le bras doucement."],
+	"chariot_a_marteau": ["Chariot à marteau", "Le chariot, avec un gros marteau couché devant qui fend les rochers."],
 	"lampadaire": ["Lampadaire", "Une ampoule en haut, une manette en bas, une prise. Dehors, il lui faut un câble."],
 	"centrale": ["Centrale", "La machine réglée et une dynamo, avec une prise. Dehors, elle éclaire au bout d'un câble."],
 }
@@ -485,7 +501,7 @@ const CONSTATS := {
 	"poulie_gorge": "il lui manque une courroie vers une autre poulie.",
 	"embrayage_gorge": "il lui manque une courroie vers une poulie.",
 	"embrayage_ouvert": "il est desserré, rien ne passe. Un clic sur son levier, ou sur sa manette, le serre.",
-	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet, d'un interrupteur, d'un râteau ou d'un plateau.",
+	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet, d'un interrupteur, d'un râteau, d'une toupie ou d'un plateau.",
 	"trou_fil_fil": "aucun fil n'y mène. Relie-la à ce qui donne du courant, ou à ce qui en reçoit.",
 	"roue_seule": "une seule ne tient pas debout. Il en faut une autre, plus loin.",
 	"roue_haute": "elle ne touchera pas le sol : une autre roue descend plus bas.",
@@ -497,6 +513,9 @@ const CONSTATS := {
 	"rateau_sans_roues": "il lui faut une machine qui roule. Ajoute des roues.",
 	"rateau_haut": "ses dents ne descendent pas jusqu'au sol. Pose-le plus bas, ou allonge ses bras.",
 	"rateau_court": "ses dents tombent sur une roue. Allonge ses bras, ou avance-le.",
+	"toupie_cale": "elle cale : son ressort appuie trop fort, ou l'axe n'a pas assez de force. Démultiplie avec un engrenage, ou desserre le ressort.",
+	"toupie_effleure": "ses dents glissent sur la roche sans mordre. Serre son ressort.",
+	"toupie_courte": "son rouleau touchera une roue quand le bras rentrera. Allonge le bras, ou avance-la.",
 	"frein_serre": "il est serré. Un clic sur son levier, ou sur sa manette, le lâche.",
 	"ressort_detendu": "il est détendu. Glisse sa clé, ou tourne l'axe à la main.",
 	"balancier_arrete": "il ne bat plus. Un clic le lance, mais il faut quelque chose qui pousse sa roue, comme un ressort remonté.",

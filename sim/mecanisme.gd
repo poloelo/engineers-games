@@ -20,6 +20,7 @@ const Etagere := preload("res://sim/etagere.gd")
 const Paroi := preload("res://sim/paroi.gd")
 const Poids := preload("res://sim/poids.gd")
 const Roulage := preload("res://sim/roulage.gd")
+const Foreuse := preload("res://sim/foreuse.gd")
 
 const SOUS_PAS_S := Machine.SOUS_PAS_S
 const PAS_THERMIQUE := Machine.PAS_THERMIQUE
@@ -44,6 +45,7 @@ const VISQUEUX_FIN_NM_S := 0.002
 const RHO_FONTE_KG_M3 := 7200.0
 const EPAISSEUR_DENTS_M := 0.01
 const EPAISSEUR_POULIE_M := 0.008
+const PESANTEUR_RESSORT_M_S2 := 9.81
 
 var plan: Plan
 var gravite_m_s2 := 9.81
@@ -69,7 +71,9 @@ var roues_sol := {}  ## Celles qui roulent : {axe, rayon_m, pneu : rang dans axe
 var axe_sol := -1  ## Le véhicule qui avance, en m/s vers la droite du plan. -1 sans roue.
 var pousse_sol_n := 0.0  ## Ce que la pente et les cordes ajoutent, vers la droite du plan.
 var lampes := {}
-var marteaux := {}
+var marteaux := {}  ## Voir Recepteurs.marteau_neuf(). vise : son réglage. essai_j : ce que la pierre d'essai a reçu. fendues : combien.
+var toupies := {}  ## {axe, tete_m, appui_n : ce qui l'appuie sur la roche, baisse : où en est son bras, arrache_m3 : depuis le début}
+var dehors := false  ## Posée : plus de pierres d'essai, la vraie roche vient de monde/casseur.gd.
 var freins := {}
 var ressorts := {}
 var cliquets := {}
@@ -252,7 +256,12 @@ func _monter_axes(ancien: RefCounted) -> void:
 				if ancien and ancien.marteaux.has(id):
 					marteaux[id] = ancien.marteaux[id].duplicate()
 					marteaux[id].masse_kg = piece.masse_kg
-				marteaux[id].axe = axe
+				marteaux[id].merge({"axe": axe, "vise": piece.vise}, true)
+				marteaux[id].merge({"essai_j": 0.0, "fendues": 0})
+			"toupie":
+				toupies[id] = {"axe": axe, "tete_m": piece.tete_m, "appui_n": piece.appui_n, "baisse": piece.baisse, "arrache_m3": 0.0}
+				if ancien and ancien.toupies.has(id):
+					toupies[id].merge({"baisse": ancien.toupies[id].baisse, "arrache_m3": ancien.toupies[id].arrache_m3}, true)
 			"frein":
 				freins[id] = {"axe": axe, "couple_nm": 0.0}
 			"ressort":
@@ -409,6 +418,8 @@ func _inertie_kg_m2(piece: Dictionary) -> float:
 			return 2.0 * Mouvement.BOULE_KG * pow(0.5 * Mouvement.BRAS_M, 2.0)
 		"lampe", "marteau", "dynamo":
 			return 2e-3
+		"toupie":
+			return 0.5 * Foreuse.rouleau_kg(piece.tete_m) * piece.tete_m * piece.tete_m
 	return 2e-4
 
 
@@ -731,7 +742,7 @@ func energie_j() -> float:
 	for t: Dictionary in treuils.values():
 		total += _energie_corde_j(t, t.corde_m)
 	for m: Dictionary in marteaux.values():
-		total += Recepteurs.energie_marteau_j(m, gravite_m_s2)
+		total += Recepteurs.energie_marteau_j(m, _pesanteur_marteau(m))
 	for l: Dictionary in lampes.values() + ampoules.values():
 		total += Recepteurs.FILAMENT_J_K * l.temperature_k
 	for r: Dictionary in ressorts.values():
@@ -942,8 +953,10 @@ func _tourner(dt_s: float) -> void:
 	_pousser_recepteurs(couples, dt_s)
 	_pousser_regleurs(couples, frottements, retenues, dt_s)
 	_pousser_dynamos(couples, dt_s)
+	for t: Dictionary in toupies.values():
+		frottements[t.axe] += Foreuse.couple_nm(t.appui_n, t.tete_m)
 	for m: Dictionary in marteaux.values():
-		m.retenue_nm = Recepteurs.retenue_marteau_nm(m, gravite_m_s2)
+		m.retenue_nm = Recepteurs.retenue_marteau_nm(m, _pesanteur_marteau(m))
 		retenues[2 * m.axe + (0 if m.retenue_nm > 0.0 else 1)] += absf(m.retenue_nm)
 
 	var axe_main: int = axe_de.get(main_piece, -1)
@@ -1027,7 +1040,33 @@ func _bilan_recepteurs(angles: PackedFloat64Array, tours: PackedFloat64Array, dt
 	for m: Dictionary in marteaux.values():
 		var travail_j := axes.retenue_exercee_nm(m.axe, m.retenue_nm) * tours[m.axe]
 		axes.frottement_j -= travail_j  # compté comme un frein par axes.gd, mais il lève le marteau
-		choc_marteau_j += Recepteurs.avancer_marteau(m, angles[m.axe], tours[m.axe], travail_j, dt_s, gravite_m_s2)
+		var angle: float = angles[m.axe] - 0.5 * PI * m.vise  # couché, son taquet est un quart de tour plus loin
+		choc_marteau_j += Recepteurs.avancer_marteau(m, angle, tours[m.axe], travail_j, dt_s, _pesanteur_marteau(m))
+		if m.coup_j > 0.0 and not dehors:
+			m.essai_j += Foreuse.coup_utile_j(m.coup_j)
+			if m.essai_j >= Foreuse.ESSAI_J:
+				m.essai_j = 0.0
+				m.fendues += 1
+	for id: String in toupies:
+		var t: Dictionary = toupies[id]
+		# Simplification : au pas où elle s'arrête, tout le frottement compte comme du travail. C'est moins d'un joule.
+		t.arrache_m3 += Foreuse.arrache_m3(Foreuse.couple_nm(t.appui_n, t.tete_m) * absf(tours[t.axe]), t.appui_n)
+		t.baisse = move_toward(t.baisse, leviers[id].valeur, dt_s / Foreuse.LEVE_S)
+
+
+## Debout, le marteau tombe. Couché, un ressort le pousse, aussi fort que son poids sur la première planète.
+func _pesanteur_marteau(m: Dictionary) -> float:
+	return gravite_m_s2 if m.vise == 0.0 else PESANTEUR_RESSORT_M_S2
+
+
+## Ce qui touche un marteau avant le bout de sa course. Le véhicule qui avance le repousse : ce travail vient du dehors.
+func buter_marteau(id: String, butee_m: float) -> void:
+	var m: Dictionary = marteaux[id]
+	Recepteurs.buter_marteau(m, butee_m)
+	if m.hauteur_m < m.butee_m:
+		var avant_j := Recepteurs.energie_marteau_j(m, _pesanteur_marteau(m))
+		m.hauteur_m = m.butee_m
+		chute_j += Recepteurs.energie_marteau_j(m, _pesanteur_marteau(m)) - avant_j
 
 
 func _eclairer(l: Dictionary, filament_j: float, dt_s: float) -> void:

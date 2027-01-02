@@ -62,6 +62,7 @@ func _ready() -> void:
 	recolte.craque.connect(_sur_craque)
 	recolte.tombe.connect(_sur_tombe)
 	recolte.detache.connect(_sur_detache)
+	recolte.ronge.connect(_sur_ronge)
 	recolte.choc.connect(_sur_choc)
 	recolte.feuilles.connect(_sur_feuilles)
 	recolte.pris.connect(_sur_pris)
@@ -215,6 +216,15 @@ func _sur_craque(corps: Node3D, effort: float) -> void:
 func _sur_tombe(corps: Node3D) -> void:
 	_jouer("rupture", corps.global_position + corps.global_basis.y, 1.0, 0.85)
 	_jouer("grince", corps.global_position + corps.global_basis.y * 2.0, 0.9, 0.6)
+
+
+## Les dents d'une toupie : des cailloux qui giclent vers la machine, et de la poussière.
+func _sur_ronge(ou: Vector3, vers: Vector3, kg: float, matiere: String) -> void:
+	var haut: Vector3 = recolte.jeu.joueur.up_direction
+	var sens := (vers + 0.6 * haut).normalized()
+	_eclats(ou, sens, clampi(int(0.8 * kg), 4, 24), POUSSIERE if matiere == "pierre" else Formes.CUIVRE, Vector3(0.05, 0.035, 0.045), 3.0, 1.0, -haut)
+	_poussiere(ou, sens, clampf(kg / 25.0, 0.3, 1.2), -haut)
+	_jouer("pioche_pierre" if matiere == "pierre" else "cuivre", ou, clampf(kg / 40.0, 0.25, 0.8), randf_range(0.5, 0.65))
 
 
 func _sur_detache(ou: Vector3, kg: float, matiere: String) -> void:

@@ -19,6 +19,9 @@ const Poids := preload("res://sim/poids.gd")
 const Roulage := preload("res://sim/roulage.gd")
 const Rateau := preload("res://sim/rateau.gd")
 const Plateau := preload("res://sim/plateau.gd")
+const Foreuse := preload("res://sim/foreuse.gd")
+const Recepteurs := preload("res://sim/recepteurs.gd")
+const Casseur := preload("res://monde/casseur.gd")
 
 const VOIE_MIN_M := 1.0  # d'une roue à l'autre, pour ne pas verser
 const ECART_M := 0.1  # de la machine à ses roues
@@ -97,7 +100,7 @@ func _init(m: Machine) -> void:
 		var ou := Pieces.position(plan.pieces[id])
 		# Un frein sur l'essieu reste entre les roues : il ne grossit pas le bloc.
 		var essieu: bool = plan.pieces[id].type == "frein" and roues.any(func(q: Dictionary) -> bool: return Pieces.position(plan.pieces[q.id]).distance_to(ou) < 0.01)
-		if essieu or sans_roues.pieces[id].type in ["roue", "rateau", "plateau"]:
+		if essieu or sans_roues.pieces[id].type in ["roue", "rateau", "plateau", "toupie", "marteau"]:
 			sans_roues.retirer(id)
 	var cadre := Machine.cadre_de(sans_roues) if sans_roues.pieces else Rect2(Pieces.position(plan.pieces[roues[0].id]) - Vector2(0.3, 0.05), Vector2(0.6, 0.1))
 	var boite := BoxShape3D.new()
@@ -122,6 +125,19 @@ func _init(m: Machine) -> void:
 		elif plan.pieces[id].type == "plateau":
 			_porter_plateau(id, plan, bas, milieu_z)
 	add_child(m)
+	if Casseur.utile(plan):
+		m.casseur = Casseur.new(self, m, m.posee, m.place, milieu_z)
+		for t in m.casseur.toupies:
+			# Le rouleau rentré à fond. Un peu plus petit : c'est son ressort qui touche d'abord.
+			var rond := CylinderShape3D.new()
+			rond.radius = plan.pieces[t.id].tete_m
+			rond.height = Foreuse.LARGE_M - 0.04
+			t.forme = CollisionShape3D.new()
+			t.forme.shape = rond
+			t.forme.transform = Transform3D(Basis(Vector3.RIGHT, 0.5 * PI), m.casseur.rouleau(t, -0.03))
+			add_child(t.forme)
+		for h in m.casseur.marteaux:
+			_planche(Vector3(0.16, 0.16, 0.16), h.haut - h.sens * (0.09 + 0.5 * Recepteurs.MARTEAU_HAUT_M))
 	_centre = Poids.centre(plan)
 	_centre = m.place(Vector2(_centre.x, _centre.y), _centre.z)
 	_peser()
@@ -273,9 +289,10 @@ func _sol_sous(d_ou: Vector3, bas: Vector3) -> Dictionary:
 	return {}
 
 
-## Ce que la touche R manie : le râteau, sinon la rampe du plateau.
+## Ce que la touche R manie : la toupie, sinon le râteau, sinon la rampe du plateau.
 func outils() -> Array[Dictionary]:
-	return (rateaux if rateaux else plateaux).filter(func(r: Dictionary) -> bool: return not machine.posee.mecanisme.leviers[r.id].manettes.is_empty())
+	var toupies: Array[Dictionary] = machine.casseur.toupies if machine.casseur else ([] as Array[Dictionary])
+	return (toupies if toupies else rateaux if rateaux else plateaux).filter(func(r: Dictionary) -> bool: return not machine.posee.mecanisme.leviers[r.id].manettes.is_empty())
 
 
 ## Le conducteur le baisse ou le lève, avec sa manette. Renvoie false s'il n'y a rien.
@@ -327,7 +344,7 @@ func commander(avancer_veut: bool) -> void:
 	for id: String in machine.posee.voulues:
 		for piece: String in leviers:
 			var l: Dictionary = leviers[piece]
-			if id in l.manettes and not l.type in ["rateau", "plateau"] and not piece in levage and (avancer_veut or coupe_tout or l.type in ["embrayage", "frein"]):
+			if id in l.manettes and not l.type in ["rateau", "plateau", "toupie"] and not piece in levage and (avancer_veut or coupe_tout or l.type in ["embrayage", "frein"]):
 				machine.posee.voulues[id] = float(avancer_veut != (l.type == "frein"))
 
 
@@ -353,6 +370,11 @@ func avancer(duree_s: float, gravite: Vector3, part := 1.0) -> void:
 		if conducteur or _attend or not machine.endormie:
 			_reveiller()
 		return
+	if machine.casseur:
+		for t in machine.casseur.toupies:
+			var ou := machine.casseur.rouleau(t, -0.03)
+			if t.forme.position.distance_to(ou) > 0.01:
+				t.forme.position = ou
 	var b := global_basis.orthonormalized()
 	var com := global_transform * center_of_mass
 	var espace := get_world_3d().direct_space_state

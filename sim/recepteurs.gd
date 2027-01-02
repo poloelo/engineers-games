@@ -77,7 +77,12 @@ static func sifflet_hz(longueur_m: float) -> float:
 
 
 static func marteau_neuf(masse_kg: float) -> Dictionary:
-	return {"masse_kg": masse_kg, "prise": 0, "hauteur_m": 0.0, "chute_m_s": 0.0, "coups": 0, "choc_m_s": 0.0, "retenue_nm": 0.0}
+	return {"masse_kg": masse_kg, "prise": 0, "butee_m": 0.0, "coup_j": 0.0, "dernier_j": 0.0, "hauteur_m": 0.0, "chute_m_s": 0.0, "coups": 0, "choc_m_s": 0.0, "retenue_nm": 0.0}
+
+
+## Ce qui l'arrête avant le bout de sa course : il ne peut pas descendre plus bas. Ce qui le touche le soulève sans effort.
+static func buter_marteau(m: Dictionary, butee_m: float) -> void:
+	m.butee_m = clampf(butee_m, 0.0, MARTEAU_HAUT_M)
 
 
 static func energie_marteau_j(m: Dictionary, gravite_m_s2: float) -> float:
@@ -95,31 +100,35 @@ static func retenue_marteau_nm(m: Dictionary, gravite_m_s2: float) -> float:
 ## Il retient la came mais ne la pousse jamais : s'il redescend avec elle, cette énergie est perdue.
 static func avancer_marteau(m: Dictionary, angle_rad: float, tour_rad: float, travail_j: float, dt_s: float, gravite_m_s2: float) -> float:
 	m.choc_m_s = 0.0
+	m.coup_j = 0.0
 	if m.prise != 0:
 		m.hauteur_m += travail_j / (m.masse_kg * gravite_m_s2)
 		if m.hauteur_m >= MARTEAU_HAUT_M:
 			m.prise = 0
 		if tour_rad * m.prise >= 0.0:
 			return 0.0
-		var descente_m := minf(m.hauteur_m, absf(tour_rad) * CAME_RAYON_M)
+		var descente_m := minf(maxf(0.0, m.hauteur_m - m.butee_m), absf(tour_rad) * CAME_RAYON_M)
 		m.hauteur_m -= descente_m
-		if m.hauteur_m <= 0.0:
+		if m.hauteur_m <= m.butee_m:
 			m.prise = 0
 		return m.masse_kg * gravite_m_s2 * descente_m
-	if m.hauteur_m > 0.0:
+	if m.hauteur_m > m.butee_m:
 		var energie := energie_marteau_j(m, gravite_m_s2)
 		m.hauteur_m -= m.chute_m_s * dt_s + 0.5 * gravite_m_s2 * dt_s * dt_s
 		m.chute_m_s += gravite_m_s2 * dt_s
-		if m.hauteur_m > 0.0:
+		if m.hauteur_m > m.butee_m:
 			return 0.0
 		m.choc_m_s = m.chute_m_s
-		m.hauteur_m = 0.0
+		m.hauteur_m = m.butee_m
 		m.chute_m_s = 0.0
 		m.coups += 1
-		return energie
+		m.coup_j = energie - energie_marteau_j(m, gravite_m_s2)
+		m.dernier_j = m.coup_j
+		return m.coup_j
 	# Une dent passe-t-elle sous le marteau, dans un sens ou dans l'autre ?
 	var ici := wrapf(angle_rad, -0.5 * CAME_PAS_RAD, 0.5 * CAME_PAS_RAD)
-	var bord := 0.5 * CAME_LEVE_RAD
+	# Retenu plus haut, il est touché plus tard.
+	var bord: float = 0.5 * CAME_LEVE_RAD - m.butee_m / CAME_RAYON_M
 	if ici < -bord and ici + tour_rad >= -bord:
 		m.prise = 1
 	elif ici > bord and ici + tour_rad <= bord:

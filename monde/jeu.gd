@@ -41,6 +41,9 @@ const Pieces := preload("res://sim/pieces.gd")
 
 const PORTEE_M := 3.2
 const UNITE_KG := {"bois": 10.0, "pierre": 15.0, "cuivre": 2.0}
+const TAS_MAX_KG := 180.0
+const TAS_M := 1.1  # plus près, les cailloux vont sur le même tas
+const TAS_PIERRES := 12
 const SEAU_KG := 1.0
 const SEAU_EAU_KG := 10.0
 const PEPITE_MINE_KG := 4.0
@@ -318,6 +321,7 @@ func etat() -> Dictionary:
 	for p in poses:
 		var copie := p.duplicate()
 		copie.erase("noeud")
+		copie.erase("nb")
 		e.poses.append(copie)
 	for i in arbres.size():
 		if arbres[i].coupe:
@@ -639,6 +643,51 @@ func etaler(kg: Dictionary, est: float, nord: float) -> void:
 			rang += 1
 
 
+## Des cailloux qui tombent ici : ils grossissent le tas d'à côté, ou en font un nouveau.
+func entasser(quoi: String, kg: float, ou: Vector3) -> void:
+	var ici := reperer(ou)
+	for p in poses:
+		if p.quoi == quoi and p.kg < TAS_MAX_KG and Vector3(p.est, p.nord, p.alt).distance_to(Vector3(ici.x, ici.y, p.alt)) < TAS_M and absf(p.alt - ici.z) < 2.5:
+			p.kg += kg
+			_montrer_tas(p)
+			return
+	var haut := repere(ici.x, ici.y, ici.z).basis.y
+	var r := PhysicsRayQueryParameters3D.create(ou, ou - haut * 4.0, Formes.SOLIDE)
+	var exclus: Array[RID] = []
+	for essai in 4:
+		r.exclude = exclus
+		var v := get_world_3d().direct_space_state.intersect_ray(r)
+		if v.is_empty():
+			break
+		if not v.collider is RigidBody3D:
+			ici.z = reperer(v.position).z
+			break
+		exclus.append(v.rid)
+	_poser_au_sol({"quoi": quoi, "kg": kg}, ici.x, ici.y, ici.z)
+
+
+## Un tas montre une pierre par charge de deux bras, jusqu'à TAS_PIERRES.
+func _montrer_tas(p: Dictionary) -> void:
+	var nb := clampi(ceili(p.kg / UNITE_KG[p.quoi] - 1e-6), 1, TAS_PIERRES)
+	if p.get("nb", 1) == nb:
+		return
+	p.nb = nb
+	for n: Node in p.noeud.get_children():
+		n.free()
+	for i in nb:
+		# Trois couches, de plus en plus serrées.
+		var couche := 0 if i < 7 else 1 if i < 11 else 2
+		var rang: int = i - [0, 7, 11][couche]
+		var r: float = [0.34, 0.2, 0.0][couche] * (0.0 if i == 0 else 1.0)
+		var n := Node3D.new()
+		n.transform = Transform3D(Basis(Vector3.UP, 2.4 * i), Vector3(r * cos(1.05 * rang + couche), 0.15 * couche, r * sin(1.05 * rang + couche)))
+		p.noeud.add_child(n)
+		Formes.objet(n, p.quoi)
+	var boite := BoxShape3D.new()
+	boite.size = Vector3(0.5, 0.25, 0.5) if nb < 4 else Vector3(0.95, 0.4, 0.95)
+	Formes.solide(p.noeud, boite, Transform3D(Basis(), Vector3(0.0, 0.5 * boite.size.y, 0.0)))
+
+
 # --- Objets portés ---
 
 func _poser_au_sol(o: Dictionary, est: float, nord: float, alt: float) -> void:
@@ -649,9 +698,18 @@ func _poser_au_sol(o: Dictionary, est: float, nord: float, alt: float) -> void:
 		p.eau_kg = o.eau_kg
 	poses.append(p)
 	_ancrer(noeud, est, nord, alt, fposmod(est * 7.0 + nord * 3.0, TAU))
+	if UNITE_KG.has(o.quoi):
+		_montrer_tas(p)
 
 
 func _prendre(p: Dictionary) -> void:
+	if p.kg > 1.5 * UNITE_KG.get(p.quoi, INF):
+		# Un tas : on n'en prend que ce que deux bras portent.
+		porte = {"quoi": p.quoi, "kg": UNITE_KG[p.quoi]}
+		p.kg -= UNITE_KG[p.quoi]
+		_montrer_tas(p)
+		evenement.emit("prise")
+		return
 	porte = {"quoi": p.quoi, "kg": p.kg}
 	if p.has("eau_kg"):
 		porte.eau_kg = p.eau_kg
@@ -1248,6 +1306,8 @@ func _avancer(duree: float, gaffe: float) -> void:
 		_depuis_air_s = 0.0
 	for m in actives:
 		var c := chariot_de(m)
+		if m.casseur and "recolte" in annexes and (c == null or planete.sol_pret(c) and c.can_process()):
+			m.casseur.avancer(duree, annexes.recolte, 1.0 / pas_par_image)
 		if c:
 			if change_d_air:
 				m.respirer(planete.air_en(c.global_position))

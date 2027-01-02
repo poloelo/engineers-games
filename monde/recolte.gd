@@ -19,6 +19,7 @@ signal choc(corps: RigidBody3D, energie_j: float)
 signal feuilles(ou: Vector3, rayon_m: float, toutes: bool)
 signal pris(quoi: String)  ## outil, sac, mains, lache, depot, refus
 signal dans_le_vide
+signal ronge(ou: Vector3, vers: Vector3, kg: float, matiere: String)  ## une toupie
 
 const Jeu := preload("res://monde/jeu.gd")
 const Decor := preload("res://monde/decor.gd")
@@ -643,23 +644,80 @@ func _separer(b: Bois, ou: Dictionary) -> void:
 
 
 func _fendre(b: Bloc, o: Outil, info: Dictionary) -> void:
+	var elan_ns := o.tete_kg * o.vitesse_m_s * ELAN_RENDU
+	_casser(b, info, o.energie_j() * o.casse, elan_ns)
+	info.entre *= o.casse
+	o.reprendre(0.0)
+
+
+## Un coup sur un bloc, d'une pioche ou d'un marteau.
+func _casser(b: Bloc, info: Dictionary, energie_j: float, elan_ns: float) -> void:
 	info.matiere = "cuivre" if b.matiere_en(info.ou) == Roche.CUIVRE else "pierre"
 	b.recouper()
 	var pointe := b.to_local(info.ou + info.direction * POINTE_M)
-	var c := b.sim.frapper(pointe, o.energie_j() * o.casse)
-	b.marquer(info.ou, info.normale, 0.05 * sqrt(o.energie_j() * o.casse / 165.0))
-	info.entre = o.casse if c.rompus else 0.5 * o.casse
+	var c := b.sim.frapper(pointe, energie_j)
+	b.marquer(info.ou, info.normale, 0.05 * sqrt(energie_j / 165.0))
+	info.entre = 1.0 if c.rompus else 0.5
 	info.usure = 1.0 if c.rompus else b.sim.usure(c.atteints[0]) if c.atteints else 0.0
-	o.reprendre(0.0)
+	_detacher(b, info.direction * elan_ns, info.ou)
+
+
+## Le coup d'un marteau de machine. v : ce que sa tête a rencontré.
+func coup_de_machine(v: Dictionary, direction: Vector3, energie_j: float, elan_ns: float) -> void:
+	var info := {"matiere": "autre", "ou": v.position, "normale": v.normal, "direction": direction, "energie_j": energie_j, "entre": 0.0, "corps": v.collider}
+	if not is_instance_valid(v.collider):
+		return
+	var b := bloc_touche(v)
+	if b:
+		info.corps = b
+		_casser(b, info, energie_j, elan_ns * ELAN_RENDU)
+	elif v.collider is RigidBody3D:
+		v.collider.apply_impulse(direction * elan_ns * ELAN_RENDU, v.position - v.collider.global_position)
+	coup.emit(info)
+
+
+## Le bloc que cette forme touche, ou null. Un bloc du décor prend vie : ses morceaux se verront au pas suivant.
+func bloc_touche(v: Dictionary) -> Bloc:
+	if v.collider is Bloc:
+		return v.collider if v.collider in vivants else null
+	if v.collider is Node3D and v.collider.get_meta("role", "") == "decor":
+		var t := decor.piece_touchee(v.collider, v.shape)
+		if t and t[0].pieces[t[1]][0].begins_with("bloc_"):
+			return _eveiller(v) as Bloc
+	return null
+
+
+## Une toupie qui va dans ce sens, vu du bloc, arrache ce volume à ce morceau. Les cailloux tombent en tas.
+## Renvoie ce qui est vraiment parti.
+func ronger(b: Bloc, i: int, sens: Vector3, volume_m3: float, ou: Vector3, vers: Vector3) -> float:
+	var matiere: int = b.sim.morceaux[i].matiere
+	var parti := b.sim.ronger(i, sens, volume_m3)
+	var kg := parti * Roche.MASSE_VOLUMIQUE_KG_M3[matiere]
+	var nom := "cuivre" if matiere == Roche.CUIVRE else "pierre"
+	jeu.entasser(nom, kg, ou + vers * 0.3)
+	ronge.emit(ou, vers, kg, nom)
+	if b.sim.presents.is_empty():
+		_oublier(b)
+	elif i in b.sim.presents:
+		b.refaire()
+	else:
+		_detacher(b, Vector3.ZERO, ou, true)
+	return parti
+
+
+## Ce qui ne tient plus à rien s'en va.
+func _detacher(b: Bloc, elan: Vector3, ou: Vector3, change := false) -> void:
 	var groupes: Array[Array] = b.sim.groupes()
 	if groupes.size() == 1 and (not b.ancre or b.sim.au_sol()):
-		b.redessiner()
+		if change:
+			b.refaire()
+		else:
+			b.redessiner()
 		return
 	# Le groupe encore en terre, sinon le plus lourd, garde ce corps. Les autres s'en vont.
 	var parts := groupes.map(func(g: Array) -> Roche: return b.sim.extraire(g))
 	var note := func(r: Roche) -> float: return r.masse_kg() + (1e6 if b.ancre and r.au_sol() else 0.0)
 	parts.sort_custom(func(x: Roche, y: Roche) -> bool: return note.call(x) > note.call(y))
-	var elan: Vector3 = info.direction * o.tete_kg * o.vitesse_m_s * ELAN_RENDU
 	for i in parts.size():
 		var r: Roche = parts[i]
 		if i == 0 and (not b.ancre or r.au_sol()):
@@ -670,7 +728,7 @@ func _fendre(b: Bloc, o: Outil, info: Dictionary) -> void:
 		_ajouter(libre_ici, b.global_transform)
 		if not libre_ici.ancre:
 			libre_ici.linear_velocity = b.linear_velocity
-			libre_ici.apply_impulse(elan / parts.size(), info.ou - libre_ici.global_position)
+			libre_ici.apply_impulse(elan / parts.size(), ou - libre_ici.global_position)
 			var m := r.masses_kg()
 			detache.emit(libre_ici.global_transform * libre_ici.center_of_mass, libre_ici.mass, "cuivre" if m[1] > m[0] else "pierre")
 	if b.ancre and not b.sim.au_sol():

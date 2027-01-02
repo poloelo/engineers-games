@@ -38,6 +38,8 @@ const MACHINES := {
 	"Chariot": ["chariot_a_vapeur"],
 	"Chariot à râteau": ["tracteur_a_rateau"],
 	"Chariot à plateau": ["chariot_a_plateau"],
+	"Foreuse": ["foreuse"],
+	"Chariot à marteau": ["chariot_a_marteau"],
 	"Treuil": ["treuil_a_vapeur"],
 	"Centrale et lampadaire": ["centrale", "lampadaire"],
 }

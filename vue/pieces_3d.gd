@@ -14,6 +14,7 @@ const Solides := preload("res://vue/solides.gd")
 const Roulage := preload("res://sim/roulage.gd")
 const Rateau := preload("res://sim/rateau.gd")
 const Plateau := preload("res://sim/plateau.gd")
+const Foreuse := preload("res://sim/foreuse.gd")
 
 const ATM_PA := 101325.0
 const PRESSION_PLEINE_PA := 1.0e6
@@ -26,6 +27,7 @@ const RESSORT_REPOS_TOURS := 2.5
 
 const RATEAU_BLEU_M := 0.3
 const PLATEAU_BLEU_M := 0.3
+const TOUPIE_BLEU_M := 0.3
 
 var plan: Plan
 var mecanisme: Mecanisme
@@ -250,6 +252,61 @@ static func dents_de_rateau(n: Node3D, large_m: float, nb: int, cote: float) -> 
 			Solides.entre(m, Vector3(points[k].x, points[k].y, z), Vector3(points[k + 1].x, points[k + 1].y, z))
 
 
+## Dehors, son bras et son rouleau sont dans vue/casseur.gd : ils font toute la largeur.
+func _toupie(id: String, piece: Dictionary, n: Node3D, t: Node3D) -> Variant:
+	Solides.rondin(t, 0.045, 0.06, Solides.fonte(), Vector3.ZERO, ROTATION_AVANT)
+	if carter:
+		return null
+	var bras := Node3D.new()
+	var rouleau := Node3D.new()
+	n.add_child(bras)
+	n.add_child(rouleau)
+	bras_de_toupie(bras, piece.bras_m, 0.05, 0.0)
+	rouleau_a_dents(rouleau, piece.tete_m, TOUPIE_BLEU_M)
+	var r: float = piece.tete_m + Foreuse.DENTS_M
+	# Le ressort, d'autant plus serré qu'il appuie fort.
+	var debut: float = MondeBleu.TOUPIE_RESSORT_M + piece.appui_n * MondeBleu.TOUPIE_M_PAR_N
+	var fin: float = piece.bras_m - r
+	for i in 9:
+		Solides.couronne(bras, Solides.cercle(0.035, 20), 0.026, -0.004, 0.004, Solides.acier()).transform = Transform3D(Basis(Vector3.UP, 0.5 * PI), Vector3(lerpf(debut, fin, i / 8.0), 0.0, 0.0))
+	Solides.boite(bras, Vector3(0.012, 0.1, 0.07), Solides.rouge(), Vector3(debut, 0.0, 0.0))
+	var epais := MondeBleu.TOUPIE_ESSAI_M
+	var haut := 2.0 * r + 0.06
+	Solides.boite(bras, Vector3(epais, haut, TOUPIE_BLEU_M + 0.04), Solides.pierre(), Vector3(piece.bras_m + r + 0.5 * epais, 0.0, 0.0))
+	var couches: Array[MeshInstance3D] = []
+	for i in 3:
+		couches.append(Solides.boite(bras, Vector3(0.012, haut + 0.004, TOUPIE_BLEU_M + 0.044), Solides.fonte()))
+	return func() -> void:
+		var etat: Dictionary = mecanisme.toupies[id]
+		var u := Foreuse.sens(plan, piece, etat.baisse)
+		bras.rotation.z = u.angle()
+		rouleau.position = Vector3(u.x, u.y, 0.0) * piece.bras_m
+		rouleau.rotation.z = mecanisme.axes.angle_rad[etat.axe]
+		var recul := fposmod(float(etat.arrache_m3) / (2.0 * piece.tete_m * Foreuse.LARGE_M), 0.1)
+		for i in 3:
+			couches[i].position.x = piece.bras_m + r + 0.1 * (i + 1) - recul
+
+
+static func bras_de_toupie(n: Node3D, bras_m: float, large_m: float, z: float) -> void:
+	Solides.boite(n, Vector3(bras_m, 0.07, large_m), Solides.bois(), Vector3(0.5 * bras_m, 0.0, z))
+	Solides.rondin(n, 0.035, large_m + 0.03, Solides.fonte(), Vector3(0.0, 0.0, z), ROTATION_AVANT)
+	Solides.rondin(n, 0.035, large_m + 0.03, Solides.fonte(), Vector3(bras_m, 0.0, z), ROTATION_AVANT)
+
+
+## Un tronc cerclé, hérissé de pointes de cuivre en hélice.
+static func rouleau_a_dents(n: Node3D, tete_m: float, large_m: float) -> void:
+	Solides.rondin(n, tete_m, large_m, Solides.bois(), Vector3.ZERO, ROTATION_AVANT)
+	for z: float in [-0.5, 0.5]:
+		Solides.rondin(n, tete_m + 0.004, 0.02, Solides.fonte(), Vector3(0.0, 0.0, z * (large_m - 0.02)), ROTATION_AVANT)
+	var rangs := maxi(3, roundi(large_m / 0.09))
+	for i in rangs:
+		for k in 8:
+			var a := (k + 0.5 * (i % 2) + 0.12 * i) * TAU / 8.0
+			var d := Vector3(cos(a), sin(a), 0.0)
+			Solides.rondin(n, 0.018, Foreuse.DENTS_M + 0.01, Solides.cuivre(), d * (tete_m + 0.5 * Foreuse.DENTS_M) + Vector3(0.0, 0.0, large_m * ((i + 0.5) / rangs - 0.5)),
+					Basis(Vector3.BACK, a - 0.5 * PI), 0.004)
+
+
 func _roue_a_rayons(t: Node3D, r: float, jante: float, z0: float, z1: float, matiere: Material) -> void:
 	for i in 5:
 		var b := Basis(Vector3.BACK, (i + 0.5) * TAU / 5.0)
@@ -429,18 +486,36 @@ func _marteau(id: String, piece: Dictionary, n: Node3D, t: Node3D) -> Variant:
 	var x := MondeBleu.MARTEAU_X_M
 	var bas := MondeBleu.MARTEAU_BAS_M
 	var large := MondeBleu.largeur_marteau_m(piece.masse_kg)
+	var couche := Node3D.new()
+	couche.rotation.z = 0.5 * PI * piece.vise
+	n.add_child(couche)
+	n = couche
 	var coulisse := Node3D.new()
 	n.add_child(coulisse)
+	if piece.vise != 0.0:
+		for i in 7:
+			Solides.couronne(n, Solides.cercle(0.03, 20), 0.02, -0.004, 0.004, Solides.laiton()).transform = Transform3D(Basis(Vector3.RIGHT, 0.5 * PI), Vector3(x, lerpf(-0.17, bas + 0.1, i / 6.0), 0.0))
 	Solides.boite(coulisse, Vector3(0.022, 0.14 - bas, 0.022), Solides.bois(), Vector3(x, 0.5 * (0.14 + bas), 0.0))
 	Solides.boite(coulisse, Vector3(0.06, 0.014, 0.034), Solides.fonte(), Vector3(x - 0.03, -0.5 * Recepteurs.MARTEAU_HAUT_M, 0.0))
 	Solides.boite(coulisse, Vector3(large, 0.06, large), Solides.acier(), Vector3(x, bas + 0.03, 0.0))
 	for y: float in [0.11, -0.16]:
 		for z: float in [-0.018, 0.018]:
 			Solides.boite(n, Vector3(0.05, 0.016, 0.01), Solides.fonte(), Vector3(x, y, z))
-	# L'enclume.
+	if carter:
+		return func() -> void: coulisse.position.y = mecanisme.marteaux[id].hauteur_m
+	# L'enclume, et la pierre d'essai dessus.
 	Solides.boite(n, Vector3(0.14, 0.03, 0.09), Solides.fonte(), Vector3(x, bas - 0.015, 0.0))
 	Solides.boite(n, Vector3(0.07, 0.03, 0.06), Solides.fonte(), Vector3(x, bas - 0.045, 0.0))
-	return func() -> void: coulisse.position.y = mecanisme.marteaux[id].hauteur_m
+	var moities: Array[MeshInstance3D] = []
+	for cote: float in [-1.0, 1.0]:
+		moities.append(Solides.boite(n, Vector3(0.12, 0.1, 0.18), Solides.pierre(), Vector3(x + 0.06 * cote, bas - 0.05, 0.0)))
+	return func() -> void:
+		var etat: Dictionary = mecanisme.marteaux[id]
+		coulisse.position.y = etat.hauteur_m
+		# Ses deux moitiés s'écartent à mesure que la fente s'ouvre.
+		var ecart: float = 0.061 + 0.012 * etat.essai_j / Foreuse.ESSAI_J
+		moities[0].position.x = x - ecart
+		moities[1].position.x = x + ecart
 
 
 func _bobine(t: Node3D, tours: float, z0: float, z1: float) -> void:

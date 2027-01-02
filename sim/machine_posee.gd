@@ -6,7 +6,7 @@ extends RefCounted
 ## - La réserve de bois et d'eau descend seule dans le foyer et la chaudière.
 ## - Quand l'eau manque, le registre du foyer se ferme : la chaudière ne chauffe jamais à sec.
 ## - Un treuil perd son poids : il tire ce qu'on accroche à sa corde (sim/corde.gd).
-## - Puits, pompes, marteaux et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
+## - Puits, pompes et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
 ## - Ressorts, balanciers et aiguilles aussi : personne ne peut encore les remonter dehors.
 ## - Le verre d'une ampoule, le zinc d'une pile et les aimants d'une dynamo se paient en cuivre : on ne les trouve pas encore.
 ## - Une prise du plan perd son courant d'essai : dehors, seul un câble la nourrit (sim/cablage.gd).
@@ -18,7 +18,7 @@ const Mecanisme := preload("res://sim/mecanisme.gd")
 const Chambre := preload("res://sim/chambre.gd")
 const Poids := preload("res://sim/poids.gd")
 
-const RESTENT_AU_BLEU := ["puits", "pompe", "trou_eau", "trou_charbon", "trou_chute", "marteau",
+const RESTENT_AU_BLEU := ["puits", "pompe", "trou_eau", "trou_charbon", "trou_chute",
 		"ressort", "balancier", "aiguille"]
 const BOIS_J_KG := 8.0e6  # bois sec : 16 MJ/kg, la moitié part en fumée
 const FOYER_BOIS_KG := 0.5
@@ -60,6 +60,9 @@ func _init(p_plan: Plan, etat := {}) -> void:
 		if _filaments().has(id):
 			_filaments()[id].grillee = true
 	mecanisme = Mecanisme.new(plan, mecanisme)
+	mecanisme.dehors = true
+	for t: Dictionary in mecanisme.toupies.values():
+		t.appui_n = 0.0  # la roche est à trouver
 	for a in mecanisme.axes.vitesse_rad_s.size():
 		if etat.has("vitesses") and a < etat.vitesses.size():
 			mecanisme.axes.vitesse_rad_s[a] = etat.vitesses[a]

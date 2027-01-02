@@ -23,6 +23,7 @@ var _eclats: Array[Node3D] = []  # les étoiles blanches laissées par la pointe
 var _formes := {}  # morceau -> sa forme solide
 var _formes_de := -1
 var _nb := 0
+var _tailles := {}  # morceau rongé -> son volume quand sa forme a été faite
 
 
 static func creer(p_sim: Roche, p_rang: int, p_ancre: bool, p_teinte: Color) -> RigidBody3D:
@@ -54,15 +55,20 @@ func _ready() -> void:
 func recouper() -> void:
 	var k := Blocs.recoupe(rang, sim.presents[0]) if sim.presents.size() == 1 else -1
 	if k >= 0:
+		var i: int = sim.presents[0]
+		var taille: Array = sim.tailles().get(i, [])
+		var volume_m3: float = sim.morceau(i).volume_m3
 		rang = k
 		sim = Blocs.neuf(k)
+		if taille:
+			sim.retailler_tout(taille, volume_m3)
 		refaire()
 
 
 func refaire() -> void:
 	_dessin.set_meta("modele", Blocs.nom(rang))
 	for i: int in _formes.keys():
-		if _formes_de != rang or i not in sim.presents:
+		if _formes_de != rang or i not in sim.presents or i in sim.ronges and _tailles.get(i, 0.0) != sim.ronges[i].volume_m3:
 			_formes[i].free()
 			_formes.erase(i)
 	if _formes_de != rang or _nb != sim.presents.size():
@@ -75,7 +81,7 @@ func refaire() -> void:
 	var centre := Vector3.ZERO
 	var total := 0.0
 	for i in sim.presents:
-		var m := sim.morceaux[i]
+		var m := sim.morceau(i)
 		if i not in _formes:
 			var points := PackedVector3Array()
 			for p: Vector3 in m.points:
@@ -84,6 +90,7 @@ func refaire() -> void:
 			f.points = points
 			f.margin = 0.005
 			_formes[i] = Formes.solide(self, f)
+			_tailles[i] = m.volume_m3
 		var kg: float = m.volume_m3 * Roche.MASSE_VOLUMIQUE_KG_M3[m.matiere]
 		centre += m.centre * kg
 		total += kg
@@ -115,14 +122,19 @@ func marquer(ou: Vector3, normale: Vector3, large_m: float) -> void:
 	_eclats.append(m)
 
 
+## Le morceau que cette forme solide représente.
+func morceau_de(forme: int) -> int:
+	return _formes.find_key(shape_owner_get_owner(shape_find_owner(forme))) if forme < _formes.size() else -1
+
+
 func matiere_en(ou: Vector3) -> int:
 	var p := to_local(ou)
 	var proche := 0
 	var d := INF
 	for i in sim.presents:
-		var pts: PackedVector3Array = sim.morceaux[i].points
+		var pts: PackedVector3Array = sim.morceau(i).points
 		for q in pts:
-			var e: float = 0.5 * (q + sim.morceaux[i].centre).distance_to(p * 2.0)
+			var e: float = 0.5 * (q + sim.morceau(i).centre).distance_to(p * 2.0)
 			if e < d:
 				d = e
 				proche = i
@@ -143,7 +155,8 @@ func loin_de(p: Vector3) -> bool:
 
 
 func etat() -> Dictionary:
-	return {"type": "bloc", "rang": rang, "ancre": ancre, "teinte": [teinte.r, teinte.g, teinte.b], "presents": Array(sim.presents), "recu": Array(sim.recu_j),
+	var t := sim.tailles()
+	return {"type": "bloc", "rang": rang, "ronges": t.keys().map(func(i: int) -> Array: return [i, sim.ronges[i].volume_m3, t[i]]), "ancre": ancre, "teinte": [teinte.r, teinte.g, teinte.b], "presents": Array(sim.presents), "recu": Array(sim.recu_j),
 			"departs": sim.departs.keys().map(func(j: int) -> Array: return [j, sim.departs[j].x, sim.departs[j].y, sim.departs[j].z])}
 
 
@@ -153,4 +166,8 @@ static func lire(d: Dictionary) -> RigidBody3D:
 	s.presents.assign(d.presents.map(func(i: float) -> int: return int(i)))
 	for e: Array in d.get("departs", []):
 		s.departs[int(e[0])] = Vector3(e[1], e[2], e[3])
+	for e: Array in d.get("ronges", []):
+		s.retailler(int(e[0]), e[2])
+		s.ronges[int(e[0])] = s.morceau(int(e[0])).duplicate()
+		s.ronges[int(e[0])].volume_m3 = e[1]
 	return creer(s, int(d.rang), d.ancre, Color(d.teinte[0], d.teinte[1], d.teinte[2]))

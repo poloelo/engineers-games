@@ -6,6 +6,7 @@ const Tronc := preload("res://sim/tronc.gd")
 const Roche := preload("res://sim/roche.gd")
 const Decoupe := preload("res://sim/decoupe.gd")
 const Blocs := preload("res://monde/blocs.gd")
+const Bloc := preload("res://monde/bloc.gd")
 
 
 func _proche(nom: String, valeur: float, attendu: float, tolerance: float) -> bool:
@@ -126,12 +127,61 @@ func test_recoupe() -> bool:
 		var r := Blocs.neuf(k)
 		ok = ok and r.au_sol() and r.groupes().size() == 1 and r.masses_kg()[1] > 100.0
 		for i: int in [3, 60, 90]:
-			var q := Blocs.recoupe(k, i)
+			var q := Blocs.recoupe(k, i) if i < r.morceaux.size() else -1
 			if q < 0:
 				continue
 			var fils := Blocs.neuf(q)
 			ok = _proche("Morceau %d du gros rocher %d (kg)" % [i, k], fils.masse_kg(), r.extraire([i]).masse_kg(), 1e-6) and ok
 			ok = ok and fils.groupes().size() == 1 and Blocs.recoupe(q, 0) == -1
+	return ok
+
+
+## Une toupie entame un morceau : il perd ce qu'elle arrache, le reste du bloc ne bouge pas, et la partie le garde.
+## La coupe se cherche en neuf moitiés : à 1/512 de l'épaisseur près. Le morceau fait moins de deux fois sa moyenne au plus large.
+func test_ronger() -> bool:
+	var ok := true
+	for k: int in [0, Blocs.NB, Blocs.PAROI]:
+		var r := Blocs.neuf(k)
+		var i := 3
+		var entier: float = r.morceau(i).volume_m3
+		var avant := r.masse_kg()
+		var sens := Vector3(0.6, -0.48, 0.64)
+		var kg := 0.0
+		for n in 3:
+			var parti := r.ronger(i, sens, 0.1 * entier)
+			ok = _proche("Bloc %d, volume arraché (m3)" % k, parti, 0.1 * entier, 0.008 * entier) and ok
+			kg += parti * Roche.MASSE_VOLUMIQUE_KG_M3[r.morceau(i).matiere]
+		ok = _proche("Bloc %d, masse (kg)" % k, r.masse_kg() + kg, avant, 1e-6 * avant) and ok
+		var b := Bloc.creer(r, k, true, Color.WHITE)
+		var relu: Bloc = Bloc.lire(JSON.parse_string(JSON.stringify(b.etat())))
+		ok = _proche("Bloc %d relu (kg)" % k, relu.sim.masse_kg(), r.masse_kg(), 1e-6 * avant) and ok
+		ok = _proche("Son morceau, au même endroit (m)", relu.sim.morceau(i).centre.distance_to(r.morceau(i).centre), 0.0, 1e-3) and ok
+		for n: Bloc in [b, relu]:
+			n._dessin.free()
+			n.free()
+		var tours := 0
+		while i in r.presents and tours < 20:
+			r.ronger(i, sens, 0.1 * entier)
+			tours += 1
+		ok = ok and tours in [6, 7]  # il restait sept dixièmes, et le dernier part en miettes
+	# Détaché, entamé puis recoupé : la même masse, et aucun bout au-delà de la taille.
+	var gros := Blocs.neuf(Blocs.NB)
+	var la := 0
+	while Blocs.recoupe(Blocs.NB, la) < 0:
+		la += 1
+	var seul: Roche = gros.extraire([la])
+	seul.ronger(la, Vector3.RIGHT, 0.3 * seul.morceau(la).volume_m3)
+	var d := Bloc.creer(seul, Blocs.NB, false, Color.WHITE)
+	var masse := seul.masse_kg()
+	var bord := INF
+	for p: Vector3 in seul.morceau(la).points:
+		bord = minf(bord, p.x)
+	d.recouper()
+	ok = _proche("Entamé puis recoupé (kg)", d.sim.masse_kg(), masse, 1e-6 * masse) and ok
+	for i: int in d.sim.presents:
+		for p: Vector3 in d.sim.morceau(i).points:
+			ok = ok and p.x > bord - 0.002
+	d.free()
 	return ok
 
 

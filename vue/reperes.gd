@@ -18,7 +18,7 @@ const RESERVES := {"bois": "Réserve de bois", "pierre": "Réserve de pierre", "
 const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler", "anneau": "Anneau : relever la pièce", "tas": "Prendre une plaque neuve"}
 const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "prise": "Ta machine", "crochet": "Ta machine", "siege": "Ta machine", "bateau": "Bateau"}
 const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"],
-		"interrupteur": ["Courant coupé", "Courant mis"], "rateau": ["Râteau levé", "Râteau baissé"], "plateau": ["Rampe levée", "Rampe baissée"]}
+		"interrupteur": ["Courant coupé", "Courant mis"], "rateau": ["Râteau levé", "Râteau baissé"], "toupie": ["Toupie levée", "Toupie baissée"], "plateau": ["Rampe levée", "Rampe baissée"]}
 const MANQUE_CUIVRE := "Casse un filon à la pioche et pose les morceaux devant l'atelier, ou garde-les dans ton sac"
 const SOUS_TENSION_V := 1.0
 const FROID_K := 700.0  # en dessous, le cuivre durcit sous les coups
@@ -179,7 +179,7 @@ func _cable(jeu: Jeu, corps: Node) -> Array:
 func _outil(c: Jeu.Chariot) -> String:
 	if c.outils().is_empty():
 		return ""
-	return "R : %s %s    " % ["lever" if c.outil_baisse() else "baisser", "le râteau" if c.rateaux else "la rampe"]
+	return "R : %s %s    " % ["lever" if c.outil_baisse() else "baisser", "la toupie" if c.machine.casseur and c.machine.casseur.toupies else "le râteau" if c.rateaux else "la rampe"]
 
 
 ## Ce qu'elle commande, et où elle en est.

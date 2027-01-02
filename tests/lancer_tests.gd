@@ -18,6 +18,7 @@ const SUITES := [
 	preload("res://tests/test_roulage.gd"),
 	preload("res://tests/test_rateau.gd"),
 	preload("res://tests/test_plateau.gd"),
+	preload("res://tests/test_foreuse.gd"),
 	preload("res://tests/test_plan.gd"),
 	preload("res://tests/test_textes_bleu.gd"),
 	preload("res://tests/test_forge.gd"),

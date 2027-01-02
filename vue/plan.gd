@@ -7,6 +7,8 @@ const BOUFFEE_VIE_S := 1.1
 const JET_KG := 0.03
 const NB_BOUFFEES_MAX := 400
 const Textes := preload("res://vue/textes_bleu.gd")
+const PIERRE := Color(0.85, 0.82, 0.76)
+const CAILLOUX_KG := 0.4  # arrachés entre deux cailloux dessinés
 const SECOUSSE_M := 0.03  # quand une paroi lâche avec 5 kJ de vapeur derrière
 
 @export var bleu: MondeBleu
@@ -18,6 +20,7 @@ var _en_attente := {}  # masse sortie par chaque ouverture, pas encore dessinée
 var _chemin := {}  # lien -> de combien ses points ont avancé, en mètres
 var _z_m := 0.0  # la profondeur de ce qui souffle
 var _coups := {}  # marteau -> ses coups déjà montrés
+var _arraches := {}  # toupie -> ce qu'on a déjà montré
 
 
 func _process(delta: float) -> void:
@@ -92,10 +95,24 @@ func _souffler(delta: float) -> void:
 	for id: String in mecanisme.marteaux:
 		var coups: int = mecanisme.marteaux[id].coups
 		if coups > _coups.get(id, coups):
+			var couche: float = 0.5 * PI * plan.pieces[id].vise
 			for cote: float in [-1.0, -0.6, 0.6, 1.0]:
-				_bouffees.append({"position": Pieces.position(plan.pieces[id]) + Vector2(MondeBleu.MARTEAU_X_M + 0.06 * cote, MondeBleu.MARTEAU_BAS_M),
-						"age": 0.5, "rayon": 0.02, "eau": false, "clarte": 3.0, "z": Pieces.profondeur_m(plan.pieces[id]), "vitesse": Vector2(1.2 * cote, 0.5)})
+				_bouffees.append({"position": Pieces.position(plan.pieces[id]) + Vector2(MondeBleu.MARTEAU_X_M + 0.06 * cote, MondeBleu.MARTEAU_BAS_M).rotated(couche),
+						"age": 0.5, "rayon": 0.02, "eau": false, "clarte": 3.0, "z": Pieces.profondeur_m(plan.pieces[id]), "vitesse": Vector2(1.2 * cote, 0.5).rotated(couche)})
 		_coups[id] = coups
+	for id: String in mecanisme.toupies:
+		# Les cailloux tombent de la roche d'essai.
+		var t: Dictionary = mecanisme.toupies[id]
+		_z_m = Pieces.profondeur_m(plan.pieces[id])
+		var u := Foreuse.sens(plan, plan.pieces[id], t.baisse)
+		var ou: Vector2 = Pieces.position(plan.pieces[id]) + u * (plan.pieces[id].bras_m + plan.pieces[id].tete_m)
+		var kg: float = _en_attente.get(id, 0.0) + 2500.0 * maxf(0.0, t.arrache_m3 - _arraches.get(id, t.arrache_m3))
+		if kg > CAILLOUX_KG and _bouffees.size() < NB_BOUFFEES_MAX:
+			_bouffees.append({"position": ou + Vector2(0.0, randf_range(-0.8, 0.5) * plan.pieces[id].tete_m), "age": 0.0, "rayon": randf_range(0.008, 0.018), "eau": true,
+					"couleur": PIERRE, "clarte": 1.0, "z": _z_m, "vitesse": Vector2(-u.x * randf_range(0.2, 0.8), randf_range(-0.3, 0.3))})
+			kg = 0.0
+		_en_attente[id] = kg
+		_arraches[id] = t.arrache_m3
 	for id: String in mecanisme.chaudieres:
 		_z_m = Pieces.profondeur_m(plan.pieces[id])
 		if mecanisme.chaudieres[id].has("paroi") and mecanisme.chaudieres[id].paroi:
@@ -210,7 +227,7 @@ func _dessiner_bouffees() -> void:
 		var usure: float = b.age / BOUFFEE_VIE_S
 		var loupe := 1.0 / bleu.regard.metres_par_px(Vector3(b.position.x, b.position.y, b.z)) if bleu.en_volume else 1.0
 		if b.eau:
-			draw_circle(bleu.toile(b.position, b.z), b.rayon * loupe, Color(0.6, 0.85, 1.0, 0.8 * (1.0 - usure)))
+			draw_circle(bleu.toile(b.position, b.z), b.rayon * loupe, Color(b.get("couleur", Color(0.6, 0.85, 1.0)), 0.8 * (1.0 - usure)))
 		else:
 			draw_circle(bleu.toile(b.position, b.z), b.rayon * loupe * (0.4 + 0.8 * usure), Color(TRAIT, 0.3 * b.clarte * (1.0 - usure)))
 

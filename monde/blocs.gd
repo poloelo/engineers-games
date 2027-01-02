@@ -316,7 +316,8 @@ static func _assembler(t: Dictionary) -> Dictionary:
 		for f: Dictionary in cellules[i]:
 			for p: Vector3 in f.points:
 				points.append(p + centre)
-		morceaux.append({"centre": Vector3(v.x, v.y, v.z) + centre, "volume_m3": v.w, "matiere": Roche.CUIVRE if i in cuivre else Roche.PIERRE, "points": points})
+		morceaux.append({"centre": Vector3(v.x, v.y, v.z) + centre, "volume_m3": v.w, "matiere": Roche.CUIVRE if i in cuivre else Roche.PIERRE, "points": points,
+				"cellule": cellules[i], "origine": centre})
 	if t.has("volume_m3"):
 		# La taille perd parfois un éclat trop mince pour faire une face : les autres se le partagent.
 		var total := 0.0
@@ -477,9 +478,12 @@ static func dessiner(r: Roche, k: int) -> ArrayMesh:
 	for i in r.presents:
 		la[i] = true
 	for i in r.presents:
+		if i in r.ronges:
+			_facettes(r.ronges[i], points, normales, couleurs, indices)
+			continue
 		for f: Dictionary in faces[i]:
 			var dehors: bool = f.voisin < 0
-			if not dehors and f.voisin in la and not r.rompu(f.joint):
+			if not dehors and f.voisin in la and not r.rompu(f.joint) and not f.voisin in r.ronges:
 				continue
 			var base := points.size()
 			points.append_array(f.points)
@@ -497,6 +501,20 @@ static func dessiner(r: Roche, k: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
 	return mesh
+
+
+## Un morceau rongé par une toupie : ses faces plates, la roche fraîche là où les dents sont passées.
+static func _facettes(m: Dictionary, points: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, indices: PackedInt32Array) -> void:
+	for f: Dictionary in m.cellule:
+		var couleur := METAL if m.matiere == Roche.CUIVRE else FRAIS if f.voisin == Roche.RONGE else FRAIS * 0.92
+		couleur.a = 1.0
+		var base := points.size()
+		for p: Vector3 in f.points:
+			points.append(p + m.origine)
+			normales.append(f.normale)
+			couleurs.append(couleur * (0.94 + 0.08 * fposmod(sin(p.x * 31.7 + p.y * 47.3 + p.z * 23.1) * 437.5, 1.0)))
+		for q in range(1, f.points.size() - 1):
+			indices.append_array([base, base + q + 1, base + q])
 
 
 ## Jusqu'où chaque fente commencée a couru : {joint: [départ, longueur]}.
