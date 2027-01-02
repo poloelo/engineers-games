@@ -63,6 +63,20 @@ Un ingénieur touche un truc quantique qu'il n'aurait pas dû toucher. Boum : t�
 
 Chacune prépare discrètement la suivante : le couvercle qui saute (2) donne l'idée du piston (3), puis du moteur (4).
 
+## Les âges
+
+Vision de Paul, 02/01/2027, 14:24, rangée par Claude. L'échelle grandit, et chaque âge se sert du précédent : une machine maîtrisée devient une boîte fermée, puis une brique de l'âge suivant. **On ne code que l'âge 1** (`SESSION-10H.md`) tant qu'il n'est pas jouable d'un bout à l'autre.
+
+1. **L'atelier**, 0 à 10 h : des machines à la taille du joueur.
+2. **Le domaine**, 10 à 20 h : grues, grande base, chimie, robots que le joueur programme pour les tâches répétitives, usines.
+3. **La ville** : loger des gobelins, leur fournir eau, chaleur et courant.
+4. **L'espace** : fusées, radars, bases sur d'autres planètes. Une vraie gravitation et des planètes en orbite, à la Outer Wilds et Kerbal. Un gros ennemi par planète, comme un énorme alien volant, qui demande de se préparer.
+5. **Les mondes** : donner une nouvelle atmosphère à une planète. Tout au bout, une guerre galactique, avec des usines et des robots pour construire les vaisseaux.
+
+- **La chimie de ce monde** : pas forcément réaliste, mais on sait ce que chaque chose fait. On obtient une matière par une machine du monde bleu. Exemple de Claude : du courant dans de l'eau donne de l'hydrogène, qui brûle et porte.
+- **Des planètes uniques.** Feu, glace et toxique ressemblent trop à No Man's Sky. Idée de Claude : une règle physique étrange par planète (air épais où l'on nage, marées qui recouvrent tout), plutôt qu'un thème.
+- **Plusieurs buts à la fois** : bâtir, explorer, combattre, automatiser. Le joueur choisit.
+
 ## Les physiques, dans l'ordre
 
 1. Gravité, frottements, chaleur, pression
