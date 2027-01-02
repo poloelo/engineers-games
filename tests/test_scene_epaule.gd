@@ -4,6 +4,8 @@ extends RefCounted
 const Jeu := preload("res://monde/jeu.gd")
 const Formes := preload("res://monde/formes.gd")
 const Preferences := preload("res://monde/preferences.gd")
+const Personnage := preload("res://vue/personnage.gd")
+const Allure := preload("res://vue/allure.gd")
 
 const DOSSIER := "user://test_epaule/"
 
@@ -130,4 +132,43 @@ func test_elle_ne_traverse_pas_les_murs(p_arbre: SceneTree) -> bool:
 	await _attendre(120)
 	ok = _dire("Recul une fois le mur parti (m)", epaule.position.z > 0.9 * epaule.RECUL.z, epaule.position.z) and ok
 	_fermer()
+	return ok
+
+
+## Un pied posé recule à la vitesse du sol, en marche comme en course : le personnage ne patine pas.
+## Et la main tient le manche, même loin du corps.
+func test_les_pieds_ne_glissent_pas(p_arbre: SceneTree) -> bool:
+	var p := Personnage.new()
+	p_arbre.root.add_child(p)
+	await p_arbre.process_frame
+	var os := p.squelette()
+	var ok := true
+	for v: float in [1.2, 2.5, 6.5]:
+		var a := Allure.new(os)
+		a.vitesse = Vector3(0.0, 0.0, -v)
+		for i in 120:
+			a.avancer(1.0 / 60.0)
+		var pire := 0.0
+		var poses := 0
+		var avant := 0.0
+		for i in 240:
+			var p0 := a.phase
+			a.avancer(1.0 / 240.0)
+			var z := os.get_bone_global_pose(os.find_bone("RightFoot")).origin.z
+			if p0 > 0.0 and a.phase > p0 and a.phase < 0.6 * Allure.appui(v):
+				if poses:
+					pire = maxf(pire, absf((z - avant) * 240.0 - v))
+				poses += 1
+			else:
+				poses = 0
+			avant = z
+		ok = _dire("Glissement du pied posé à %.1f m/s (m/s)" % v, pire < 0.05 * v, pire) and ok
+	var b := Allure.new(os)
+	var manche := Vector3(0.1, 0.6, -0.6).normalized()
+	b.mains.Right = {"ou": Vector3(0.25, 1.15, -0.35), "manche": manche}
+	for i in 60:
+		b.avancer(1.0 / 60.0)
+	var ecart_m: float = b.paumes.Right.distance_to(b.mains.Right.ou)
+	ok = _dire("De la paume au manche (m)", ecart_m < 0.02, ecart_m) and ok
+	p.free()
 	return ok

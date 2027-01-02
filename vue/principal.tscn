@@ -190,9 +190,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="Partie" type="Node3D" parent="." node_paths=PackedStringArray("jeu", "camera", "calque")]
+[node name="Partie" type="Node3D" parent="." node_paths=PackedStringArray("jeu", "recolte", "camera", "calque")]
 script = ExtResource("partie")
 jeu = NodePath("../Jeu")
+recolte = NodePath("../Recolte")
 camera = NodePath("../Atelier/Joueur/Camera")
 calque = NodePath("../Calque/Dessin")
 

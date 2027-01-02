@@ -3,6 +3,7 @@ extends Node3D
 ## large, et les jauges de matière quand on construit. Aucun texte, sauf la carte de fin.
 
 const Jeu := preload("res://monde/jeu.gd")
+const Recolte := preload("res://monde/recolte.gd")
 const Machine := preload("res://monde/machine.gd")
 const Machine3D := preload("res://vue/machine_3d.gd")
 const MachinePosee := preload("res://sim/machine_posee.gd")
@@ -25,6 +26,7 @@ const LAMPE_M := 96.0
 const FIN_S := 14.0
 
 @export var jeu: Jeu
+@export var recolte: Recolte
 @export var camera: Camera3D
 @export var calque: Control
 
@@ -44,7 +46,7 @@ func _ready() -> void:
 	_en_main = Node3D.new()
 	camera.add_child(_en_main)
 	_en_main.position = Vector3(0.34, -0.33, -0.82)
-	jeu.joueur.add_child(Corps.new(jeu))
+	jeu.joueur.add_child(Corps.new(jeu, recolte))
 	add_child(VueCables.new(jeu, camera))
 	add_child(VueCordes.new(jeu, camera))
 	jeu.aspect_change.connect(_habiller_joueur)

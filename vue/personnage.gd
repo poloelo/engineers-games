@@ -37,6 +37,11 @@ func habiller(aspect: Dictionary) -> void:
 	_modele.scale = Vector3(lerpf(0.93, 1.12, aspect.carrure), 1.0, lerpf(0.94, 1.10, aspect.carrure))
 
 
+## Ses os, pour vue/allure.gd.
+func squelette() -> Skeleton3D:
+	return _modele.find_children("*", "Skeleton3D", true, false)[0]
+
+
 ## Seulement l'ombre : à la première personne, on ne voit pas son propre corps.
 func ombre_seule(oui: bool) -> void:
 	for n: MeshInstance3D in _modele.find_children("*", "MeshInstance3D", true, false):
