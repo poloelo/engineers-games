@@ -47,6 +47,15 @@ func _init(plan: Plan, etat := {}) -> void:
 		Formes.solide(manette, boite, Transform3D())
 		manette.position = place(Pieces.position(posee.plan.pieces[id]), profond.y + MANETTE_Z_M)
 		add_child(manette)
+	for id: String in posee.mecanisme.prises:
+		var prise := Formes.corps("prise")
+		prise.collision_mask = 0
+		prise.set_meta("prise", id)
+		var boite := BoxShape3D.new()
+		boite.size = Vector3(0.14, 0.14, 0.1)
+		Formes.solide(prise, boite, Transform3D())
+		prise.position = place(Pieces.position(posee.plan.pieces[id]), profond.y + MANETTE_Z_M)
+		add_child(prise)
 
 
 ## Le rectangle du plan qui contient toutes les pièces, tuyaux exclus.
@@ -54,7 +63,7 @@ static func cadre_de(plan: Plan) -> Rect2:
 	var r := Rect2()
 	var vide := true
 	for piece: Dictionary in plan.pieces.values():
-		if piece.type in Pieces.TROUS and not piece.type in ["trou_axe", "trou_levier"]:
+		if piece.type in Pieces.TROUS and not piece.type in ["trou_axe", "trou_levier", "trou_fil"]:
 			continue
 		var demi := Vector2.ONE * maxf(0.1, Pieces.rayon_m(piece))
 		if Pieces.est_chaudiere(piece):
@@ -80,6 +89,11 @@ static func profondeur_de(plan: Plan) -> Vector2:
 ## Un point du plan dans le repère de la machine.
 func place(p: Vector2, z := 0.0) -> Vector3:
 	return Vector3(p.x - cadre.get_center().x, p.y - cadre.position.y, z)
+
+
+## Où le câble se branche, devant le bâti.
+func place_prise(id: String) -> Vector3:
+	return place(Pieces.position(posee.plan.pieces[id]), profond.y + MANETTE_Z_M + 0.025)
 
 
 func place_sortie() -> Vector3:

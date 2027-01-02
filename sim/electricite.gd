@@ -8,11 +8,13 @@ extends RefCounted
 const PILE_V := 1.0  # un disque de cuivre, un de zinc, du carton mouillé d'eau salée entre les deux
 const PILE_OHM := 0.1
 const PILE_CHARGE_C := 1.0e4  # environ 3 g de zinc par étage
+const ESSAI_OHM := 1.0  # le courant d'essai du monde bleu : comme une ligne qui viendrait de loin
 
 
 ## Chaque élément : une tension (V) derrière une résistance (ohm), entre le fil et le bâti.
-static func tension_du_fil_v(tensions_v: PackedFloat64Array, resistances_ohm: PackedFloat64Array) -> float:
-	var courant := 0.0
+## entre_a : le courant qu'un câble apporte en plus, de dehors.
+static func tension_du_fil_v(tensions_v: PackedFloat64Array, resistances_ohm: PackedFloat64Array, entre_a := 0.0) -> float:
+	var courant := entre_a
 	var conductance := 0.0
 	for i in tensions_v.size():
 		courant += tensions_v[i] / resistances_ohm[i]

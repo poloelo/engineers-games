@@ -14,8 +14,10 @@ const Habillage := preload("res://vue/habillage.gd")
 const OBJETS := {"bois": "Bûche", "pierre": "Pierre", "cuivre": "Cuivre", "seau": "Seau"}
 const RESERVES := {"bois": "Réserve de bois", "pierre": "Réserve de pierre", "cuivre": "Réserve de cuivre"}
 const POSTES := {"feu": "Feu", "enclume": "Enclume", "forme": "Forme à rouler", "anneau": "Anneau : relever la pièce", "tas": "Prendre une plaque neuve"}
-const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "bateau": "Bateau"}
-const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"]}
+const RECOIT := {"tas": "Réserve", "machine": "Ta machine", "manette": "Ta machine", "prise": "Ta machine", "bateau": "Bateau"}
+const MANETTES := {"frein": ["Frein lâché", "Frein serré"], "embrayage": ["Embrayage desserré", "Embrayage serré"], "robinet": ["Vapeur fermée", "Vapeur ouverte"],
+		"interrupteur": ["Courant coupé", "Courant mis"]}
+const SOUS_TENSION_V := 1.0
 const FROID_K := 700.0  # en dessous, le cuivre durcit sous les coups
 
 @export var recolte: Recolte
@@ -55,6 +57,8 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 		# Un gros rondin cache ce qu'il y a derrière : on regarde à travers, comme le fait le clic.
 		var la: String = RECOIT.get(recolte.derriere_tenu().get_meta("role", "") if recolte.derriere_tenu() else "", "")
 		return [la, "Clic : mettre dedans" if la else "E : lâcher"]
+	if jeu.cables.en_main:
+		return _cable(jeu, corps)
 	match corps.get_meta("role", "") if corps else "":
 		"forge":
 			return ["Forge : faire une pièce de tes mains", "E : s'installer"]
@@ -79,6 +83,10 @@ func _ce_qu_on_regarde(jeu: Jeu) -> Array:
 			if porte:
 				return _machine(corps.get_parent() as Machine, porte)
 			return [_manette((corps.get_parent() as Machine).posee, corps.get_meta("manette")), "E : la basculer"]
+		"prise":
+			if porte:
+				return _machine(corps.get_parent() as Machine, porte)
+			return _prise(jeu, corps.get_parent() as Machine, corps.get_meta("prise"))
 		"mine":
 			if porte == "seau":
 				return ["Mine noyée", "Clic dans l'eau : remplir le seau"]
@@ -117,6 +125,27 @@ func _couper() -> String:
 	return "    Clic : couper" if recolte.en_main == "hache" else ""
 
 
+func _prise(jeu: Jeu, m: Machine, id: String) -> Array:
+	if not m in jeu.machines:
+		return ["Prise", "Aucun câble ne peut suivre un bateau"]
+	var p := m.posee.mecanisme
+	var vive: bool = absf(p.fils[p.fil_de[id + "/fil"]].tension_v) > SOUS_TENSION_V
+	return ["Prise, sous tension" if vive else "Prise, sans courant",
+			"E : tirer un câble" + ("    X : débrancher" if jeu.cables.est_branchee(m, id) else "")]
+
+
+## Un câble dans la main.
+func _cable(jeu: Jeu, corps: Node) -> Array:
+	if corps == null or corps.get_meta("role", "") != "prise":
+		return ["Câble en main", "E sur la prise d'une autre machine : le brancher    E ailleurs : le lâcher"]
+	match jeu.cables.empeche(corps.get_parent() as Machine, corps.get_meta("prise")):
+		"deja":
+			return ["Prise", "Celle-ci ne va pas : il en faut une autre"]
+		"cuivre":
+			return ["Prise", "Pas assez de cuivre dans ton sac ou autour de toi pour un câble si long"]
+	return ["Prise", "E : brancher le câble, payé en cuivre"]
+
+
 ## Ce qu'elle commande, et où elle en est.
 func _manette(p: Machine.MachinePosee, id: String) -> String:
 	var ouverte: bool = p.voulues[id] > 0.5
@@ -132,6 +161,8 @@ func _machine(m: Machine, porte: String) -> Array:
 	if porte == "bois":
 		return ["Ta machine", "Clic : donner la bûche"]
 	var p := m.posee
+	if p.mecanisme.foyers.is_empty():
+		return ["Ta machine", "X : démonter"]
 	var manque: Array[String] = []
 	if p.bois_kg <= 0.0:
 		manque.append("du bois")

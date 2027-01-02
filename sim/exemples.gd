@@ -234,6 +234,27 @@ static func courant_au_loin() -> Plan:
 	return plan
 
 
+## La machine à vapeur serrée, avec plus de fil dans sa dynamo et une prise au bord. L'ampoule dit qu'elle donne.
+static func centrale() -> Plan:
+	var plan := moteur_serre()
+	for id: String in plan.pieces.keys():
+		if plan.pieces[id].type == "dynamo":
+			plan.regler(id, "tours", 90.0)
+			plan.relier(id, "fil", plan.poser("trou_fil", 0.38, 0.2, {"rang": 4}), "fil")
+	return plan
+
+
+## Une ampoule en haut, sa manette en bas. Il lui faut un câble pour éclairer.
+static func lampadaire() -> Plan:
+	var plan := Plan.new()
+	var prise := plan.poser("trou_fil", -0.12, -0.55, {"essai_v": 15.0})
+	var inter := plan.poser("interrupteur", 0.0, -0.45)
+	plan.relier(prise, "fil", inter, "gauche")
+	plan.relier(plan.poser("trou_levier", 0.0, -0.75), "tringle", inter, "levier")
+	plan.relier(inter, "droite", plan.poser("ampoule", 0.0, 0.75), "fil")
+	return plan
+
+
 ## Un banc d'essai pour une pièce forgée : un foyer dessous, son charbon et sa fumée. Renvoie la pièce.
 static func sur_le_feu(plan: Plan, piece: Etagere.PieceForgee, x: float, y: float) -> String:
 	plan.commencer_geste()
@@ -337,6 +358,8 @@ static func demonstration(type: String) -> Plan:
 			return plan
 		"dynamo":
 			return courant_au_loin()
+		"trou_fil":
+			return lampadaire()
 		"trou_axe":
 			var plan := moteur()
 			plan.poser("trou_axe", 0.0, 0.0)

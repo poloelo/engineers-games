@@ -42,6 +42,7 @@ const REGLAGES := {
 	"trou_chute": {"hauteur_m": [5.0, 0.5, 20.0]},
 	"trou_axe": {},
 	"trou_levier": {"position": [1.0, 0.0, 1.0]},
+	"trou_fil": {"essai_v": [0.0, 0.0, 60.0]},
 	"aiguille": {"rayon_m": [0.1, 0.05, 0.3]},
 	"forgee": {},  # faite par le joueur : sa forme vient de l'atelier, elle ne se règle pas ici
 }
@@ -75,6 +76,7 @@ const ATTACHES := {
 	"trou_fumee": {"fumee": "fumee"},
 	"trou_chute": {"eau": "chute"},
 	"trou_levier": {"tringle": "bras"},
+	"trou_fil": {"fil": "fil"},
 }
 const COMPATIBLES := {"gaz": "gaz", "eau": "eau", "pousse": "tourne", "tourne": "pousse",
 		"courroie": "courroie", "charbon": "charbon", "fumee": "fumee", "chute": "chute",
@@ -93,7 +95,7 @@ const PILE_BAS_M := 0.06  # sous le milieu de la pièce
 const ENTIERS := ["dents", "tours", "trous", "etages", "ferme"]
 ## Un clic les fait passer d'un bout à l'autre de ce réglage.
 const COMMANDES := {"robinet": "ouverture", "embrayage": "serrage", "frein": "serrage", "cliquet": "sens", "interrupteur": "ferme", "trou_levier": "position"}
-const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier"]
+const TROUS := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil"]
 
 const AIRE := Rect2(-2.0, -1.3, 4.0, 2.6)
 ## La profondeur : chaque pièce a un rang, de l'arrière vers l'avant. Tous les axes traversent la feuille tout droit,
@@ -283,6 +285,8 @@ static func attache(plan: RefCounted, id: String, port: String, angle_rad := 0.0
 			return ici + Vector2(0.0, -0.045)
 		["trou_levier", "tringle"]:
 			return ici + Vector2(0.0, -MANETTE_PIED_M - 0.02)
+		["trou_fil", "fil"]:
+			return ici + Vector2(0.0, -0.05)
 		["regulateur", "bras"]:
 			return ici + Vector2(0.075, 0.065)
 		["sirene", "entree"]:

@@ -35,7 +35,7 @@ const GROUPES := [
 	["Feu et vapeur", ["foyer", "chaudiere", "robinet", "cylindre", "tiroir", "soupape"]],
 	["Ce que ça fait marcher", ["marteau", "treuil", "pompe", "puits", "sifflet", "sirene", "aiguille"]],
 	["Électricité", ["pile", "dynamo", "interrupteur", "ampoule", "lampe"]],
-	["Entrées et sorties", ["trou_chute", "trou_charbon", "trou_fumee", "trou_eau", "trou_axe", "trou_levier"]],
+	["Entrées et sorties", ["trou_chute", "trou_charbon", "trou_fumee", "trou_eau", "trou_axe", "trou_levier", "trou_fil"]],
 ]
 const BANDE_COLONNES := 3
 const CASE_MAX_PX := 92.0
@@ -47,7 +47,7 @@ const PIED_PX := 30.0
 
 ## Les modèles à calquer ou à poser, du plus simple au plus compliqué.
 const MODELES := ["roue_a_eau", "marmite_qui_siffle", "roue_a_vapeur", "moteur", "moteur_serre", "avec_marteau", "avec_pompe",
-	"horloge", "marteau_a_ressort", "pile_et_moteur", "courant_au_loin", "sirene", "machine_reglee"]
+	"horloge", "marteau_a_ressort", "pile_et_moteur", "courant_au_loin", "sirene", "machine_reglee", "lampadaire", "centrale"]
 
 ## Dans quel ordre calquer : du feu vers ce qu'il fait marcher. Les autres pièces viennent après.
 const ORDRE_CALQUE := ["trou_chute", "chaudiere", "foyer", "trou_charbon", "trou_fumee", "soupape", "robinet", "sifflet", "roue_pales",
@@ -91,6 +91,8 @@ const MARTEAU_BAS_M := -0.34
 const CHUTE_ECHELLE := 0.012  # 20 m de hauteur sont dessinés sur 24 cm
 const SIFFLET_PIED_M := 0.03
 const LEVIER_M := 0.055
+const ESSAI_BAS_M := 0.05  # la réglette du courant d'essai, au-dessus de la prise
+const ESSAI_M_PAR_V := 0.002
 const MANETTE_M := 0.075
 const PENDULE := Vector2(0.0, Pieces.Mouvement.PIVOT_M)  # où pend le balancier, au-dessus de sa roue
 const CLE_Y_M := 0.02  # la réglette qui remonte le ressort, au-dessus de lui
@@ -1077,6 +1079,8 @@ func _demandee(id: String, nom: String) -> float:
 			return (absf(ici.x) - CONTREPOIDS_BASE_M) / CONTREPOIDS_M_PAR_KG
 		"trous":
 			return (ici.length() - SIRENE_BASE_M) / SIRENE_M_PAR_TROU
+		"essai_v":
+			return (ici.y - ESSAI_BAS_M) / ESSAI_M_PAR_V
 		"etages":
 			return (ici.y + Pieces.PILE_BAS_M - 0.03) / 0.004
 		"masse_kg":
@@ -1404,6 +1408,8 @@ func poignees(id: String) -> Dictionary:
 			return points
 		"frein":
 			return {} if est_tringlee(id) else {"serrage": ici + levier_m(piece, piece.serrage)}
+		"trou_fil":
+			return {"essai_v": ici + Vector2(0.0, ESSAI_BAS_M + piece.essai_v * ESSAI_M_PAR_V)}
 		"trou_levier":
 			return {"position": ici + bout_manette_m(piece.position)}
 		"ressort":
@@ -1625,6 +1631,8 @@ func _taille_si_dedans(id: String, p: Vector2) -> float:
 				return 0.05
 		"pile":
 			return 0.06 if Rect2(-0.035, -Pieces.PILE_BAS_M, 0.07, Pieces.hauteur_pile_m(piece)).has_point(ici) else INF
+		"trou_fil":
+			return 0.045 if Rect2(-0.04, -0.04, 0.08, 0.08).has_point(ici) else INF
 		"interrupteur":
 			return 0.045 if Rect2(-0.045, -0.03, 0.09, 0.08).has_point(ici) else INF
 		"puits":

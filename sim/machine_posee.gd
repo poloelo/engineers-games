@@ -8,6 +8,7 @@ extends RefCounted
 ## - Puits, pompes, treuils, marteaux et chutes d'eau du plan restent dans le monde bleu : dehors, la charge est réelle.
 ## - Ressorts, balanciers et aiguilles aussi : personne ne peut encore les remonter dehors.
 ## - Le verre d'une ampoule, le zinc d'une pile et les aimants d'une dynamo se paient en cuivre : on ne les trouve pas encore.
+## - Une prise du plan perd son courant d'essai : dehors, seul un câble la nourrit (sim/cablage.gd).
 ## - Le capot est fermé : un frein, un robinet ou un embrayage sans manette reste comme il a été réglé.
 
 const Plan := preload("res://sim/plan.gd")
@@ -63,6 +64,8 @@ func _init(p_plan: Plan, etat := {}) -> void:
 		if etat.has("vitesses") and a < etat.vitesses.size():
 			mecanisme.axes.vitesse_rad_s[a] = etat.vitesses[a]
 	mecanisme.axes.assembler()
+	for p: Dictionary in mecanisme.prises.values():
+		p.essai_v = 0.0  # dehors, il n'y a que ce qu'un câble apporte
 	sortie = _trouver_sortie()
 	bois_kg = etat.get("bois_kg", 0.0)
 	eau_kg = etat.get("eau_kg", 0.0)
@@ -80,6 +83,7 @@ func _filaments() -> Dictionary:
 ## Un filament chaud ou une pile qui se vide : il se passe encore quelque chose, même à l'arrêt.
 func courant_passe() -> bool:
 	return (mecanisme.piles.values().any(func(p: Dictionary) -> bool: return absf(p.courant_a) > 1e-3)
+			or mecanisme.prises.values().any(func(p: Dictionary) -> bool: return absf(p.courant_a) > 1e-3)
 			or _filaments().values().any(func(f: Dictionary) -> bool: return f.temperature_k > Mecanisme.Recepteurs.T_AMBIANTE_K + 10.0))
 
 
@@ -130,7 +134,7 @@ static func cout_kg(p: Plan) -> Dictionary:
 				c.cuivre += 0.5
 			"dynamo", "lampe":
 				c.cuivre += 0.5 + 0.01 * piece.tours
-			"ampoule", "interrupteur":
+			"ampoule", "interrupteur", "trou_fil":
 				c.cuivre += 0.2
 			"pile":
 				c.cuivre += 0.05 * piece.etages

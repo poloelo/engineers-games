@@ -391,6 +391,19 @@ func _ampoule(id: String, _piece: Dictionary, n: Node3D, _t: Node3D) -> Variant:
 	return _bulbe(n, Vector3.ZERO, -1.0, func() -> Dictionary: return mecanisme.ampoules[id])
 
 
+## Le trou de la prise regarde devant. Dehors, la réglette d'essai n'existe pas.
+func _trou_fil(_id: String, piece: Dictionary, n: Node3D, _t: Node3D) -> Variant:
+	Solides.boite(n, Vector3(0.07, 0.07, 0.03), Solides.bois())
+	Solides.rondin(n, 0.02, 0.014, Solides.laiton(), Vector3(0.0, 0.0, 0.016), ROTATION_AVANT)
+	Solides.rondin(n, 0.01, 0.002, Solides.noir(), Vector3(0.0, 0.0, 0.0235), ROTATION_AVANT)
+	Solides.rondin(n, 0.004, 0.02, Solides.fil(), Vector3(0.0, -0.042, 0.0))
+	if not carter:
+		var haut: float = MondeBleu.ESSAI_BAS_M + Pieces.REGLAGES.trou_fil.essai_v[2] * MondeBleu.ESSAI_M_PAR_V
+		Solides.boite(n, Vector3(0.004, haut - 0.035, 0.004), Solides.fonte(), Vector3(0.0, 0.5 * (haut + 0.035), 0.0))
+		Solides.boite(n, Vector3(0.034, 0.008, 0.014), Solides.rouge(), Vector3(0.0, MondeBleu.ESSAI_BAS_M + piece.essai_v * MondeBleu.ESSAI_M_PAR_V, 0.0))
+	return null
+
+
 func _aiguille(_id: String, piece: Dictionary, n: Node3D, t: Node3D) -> Variant:
 	var r := Pieces.rayon_m(piece)
 	Solides.rondin(n, r, 0.006, Solides.papier(), Vector3(0.0, 0.0, 0.063), ROTATION_AVANT)

@@ -19,6 +19,7 @@ Ouvrir le projet dans Godot 4.8 et appuyer sur F5, ou en ligne de commande : `go
 | Tab | monde bleu : régler sa machine |
 | Monde bleu en 3D | Glisser dans le vide : tourner autour. Clic droit et glisser : déplacer la vue. Molette : zoom. Molette en tenant une pièce, ou Page haut et Page bas : la pousser au fond ou la ramener. V : feuille à plat |
 | Banc d'essai | Bouton du monde bleu : la puissance de la machine selon sa vitesse. Un bouton par ciel. La courbe se refait quand on change une pièce |
+| Câble | Dehors, E sur une prise : tirer un câble. E sur la prise d'une autre machine : le brancher, payé en cuivre. X : le débrancher, ou le lâcher. Essayer les modèles « Centrale » et « Lampadaire » |
 | Dans le monde bleu | Clic sur un levier ou un interrupteur : le manœuvrer. Espace : pause. Maj et glisser : choisir plusieurs pièces. Ctrl+D : copier. Ctrl+Z, Ctrl+Y : annuler, refaire. R : remettre à zéro |
 | B puis clic | poser sa machine dehors ou dans le bateau. Dehors, elle prend ce qui traîne à moins de 15 m, et le sac |
 | X | démonter la machine regardée, tout est rendu, par terre ou au dépôt de la plage |

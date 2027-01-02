@@ -31,6 +31,7 @@ const INDISPENSABLES := {
 	"embrayage": ["gorge"],
 	"regulateur": ["bras"],
 	"trou_levier": ["tringle"],
+	"trou_fil": ["fil"],
 	"sirene": ["entree"],
 	"pile": ["fil"],
 	"dynamo": ["fil"],

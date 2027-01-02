@@ -61,6 +61,7 @@ func _cadre(type: String) -> Rect2:
 		"embrayage": return Rect2(-0.09, -0.115, 0.23, 0.23)
 		"frein": return Rect2(-0.14, -0.12, 0.24, 0.24)
 		"aiguille": return Rect2(-0.12, -0.12, 0.24, 0.24)
+		"trou_fil": return Rect2(-0.08, -0.07, 0.16, 0.16)
 		"trou_levier": return Rect2(-0.08, -0.07, 0.16, 0.16)
 		"cliquet": return Rect2(-0.07, -0.06, 0.15, 0.15)
 		"ressort": return Rect2(-0.11, -0.105, 0.22, 0.22)

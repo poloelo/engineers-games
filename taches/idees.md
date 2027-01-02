@@ -28,4 +28,5 @@ Hors de la tâche en cours. À trier avec Paul.
 - Monde bleu en volume : renvoi d'angle, pour des axes dans les autres directions. Pièces qui se cognent au lieu de se traverser.
 - Dehors, lire la carte du banc d'essai (`sim/carte_moteur.gd`) au lieu de calculer la machine pas à pas. L'eau, le bois, la chaudière et l'élan resteraient calculés, pour que l'énergie reste juste.
 - Banc d'essai pour les roues à eau et les moteurs à pile.
-- La boîte : des prises au bord du plan (axe, fil, tuyau), et des câbles ou des courroies entre deux machines posées.
+- La boîte : des prises d'axe et de tuyau au bord du plan, et des courroies ou des tuyaux entre deux machines posées. La prise de fil est faite (fiche 12).
+- Un câble qui chauffe et fond quand trop de courant y passe, et des sections à choisir. Des poteaux pour le tenir en l'air.

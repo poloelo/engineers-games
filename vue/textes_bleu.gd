@@ -187,6 +187,16 @@ const PIECES := {
 			"tringle": ["Tringle", "Vers un levier. Une manette peut en tirer plusieurs à la fois."],
 		},
 	},
+	"trou_fil": {
+		"nom": "Prise", "court": "Prise",
+		"quoi": "Un trou pour le courant, au bord de la feuille. Une fois la machine posée dehors, on y branche un câble vers la prise d'une autre machine. Le courant y passe dans les deux sens.",
+		"reglages": {
+			"essai_v": ["Courant d'essai", "Monter la réglette : la feuille fait comme si un câble amenait du courant. En bas, rien n'arrive. Dehors, seul un vrai câble compte."],
+		},
+		"attaches": {
+			"fil": ["Fil", "Vers une dynamo ou une pile qui donne, ou vers une ampoule ou un moteur qui reçoit."],
+		},
+	},
 	"aiguille": {
 		"nom": "Aiguille et cadran", "court": "Aiguille",
 		"quoi": "À poser sur un axe. Elle montre où il en est, sur un cadran partagé en soixante. Sur la roue d'une horloge, elle donne les secondes.",
@@ -419,6 +429,8 @@ const MODELES := {
 	"courant_au_loin": ["Courant au loin", "L'eau fait tourner une dynamo, et le courant lève un marteau plus loin."],
 	"sirene": ["Sirène", "La vapeur lance un disque percé. La note monte avec la vitesse."],
 	"machine_reglee": ["Machine réglée", "La machine à vapeur, avec des boules qui l'empêchent de s'emballer et une manette qui coupe la vapeur."],
+	"lampadaire": ["Lampadaire", "Une ampoule en haut, une manette en bas, une prise. Dehors, il lui faut un câble."],
+	"centrale": ["Centrale", "La machine à vapeur serrée et sa dynamo, avec une prise. Dehors, elle éclaire au bout d'un câble."],
 }
 
 ## Ce que dit sim/diagnostic.gd : ce qui manque, ou ce qui bloque.
@@ -439,6 +451,7 @@ const CONSTATS := {
 	"embrayage_gorge": "il lui manque une courroie vers une poulie.",
 	"embrayage_ouvert": "il est desserré, rien ne passe. Un clic sur son levier, ou sur sa manette, le serre.",
 	"trou_levier_tringle": "elle ne manœuvre rien. Relie-la au levier d'un frein, d'un embrayage, d'un robinet ou d'un interrupteur.",
+	"trou_fil_fil": "aucun fil n'y mène. Relie-la à ce qui donne du courant, ou à ce qui en reçoit.",
 	"frein_serre": "il est serré. Un clic sur son levier, ou sur sa manette, le lâche.",
 	"ressort_detendu": "il est détendu. Glisse sa clé, ou tourne l'axe à la main.",
 	"balancier_arrete": "il ne bat plus. Un clic le lance, mais il faut quelque chose qui pousse sa roue, comme un ressort remonté.",

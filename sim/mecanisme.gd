@@ -75,7 +75,8 @@ var sirenes := {}
 var piles := {}
 var dynamos := {}
 var ampoules := {}
-var fils: Array[Dictionary] = []  ## Ce qui est relié par des fils : {tension_v, piles, dynamos, ampoules}
+var prises := {}  ## {essai_v, courant_a : ce qui entre par le câble, essai_a, recu_j}
+var fils: Array[Dictionary] = []  ## Ce qui est relié par des fils : {tension_v, piles, dynamos, ampoules, prises}
 var fil_de := {}  ## "pièce/attache" -> rang dans fils.
 var tuyaux := {}  ## Lien -> passages du réseau : {passage, joint}
 var courroies := {}  ## Lien -> rang dans axes.courroies.
@@ -102,6 +103,7 @@ var eau_reseau_kg := 0.0  ## Prise au trou d'eau.
 var chute_j := 0.0  ## Donnée aux roues par les chutes d'eau.
 var choc_marteau_j := 0.0
 var bobine_j := 0.0  ## Chaleur perdue dans le fil des dynamos et dans les piles.
+var prise_j := 0.0  ## Reçue par les prises, moins ce qu'elles ont donné.
 var pile_j := 0.0  ## Donnée par les piles, moins ce qu'on y a renvoyé : elles ne se rechargent pas.
 var pertes_balancier_j := 0.0
 var lumiere_j := 0.0  ## Rayonnée par les filaments.
@@ -523,6 +525,8 @@ func _monter_fils(ancien: RefCounted) -> void:
 			"ampoule":
 				var avant: Dictionary = ancien.ampoules[id] if ancien and ancien.ampoules.has(id) else {}
 				ampoules[id] = {"grillee": avant.get("grillee", false), "temperature_k": avant.get("temperature_k", Recepteurs.T_AMBIANTE_K)}
+			"trou_fil":
+				prises[id] = {"essai_v": piece.essai_v, "courant_a": 0.0, "essai_a": 0.0, "recu_j": 0.0}
 	_grouper_fils()
 
 
@@ -547,10 +551,10 @@ func _grouper_fils() -> void:
 	for bout: String in fil_de:
 		if not rangs.has(fil_de[bout]):
 			rangs[fil_de[bout]] = fils.size()
-			fils.append({"tension_v": 0.0, "piles": [], "dynamos": [], "ampoules": []})
+			fils.append({"tension_v": 0.0, "piles": [], "dynamos": [], "ampoules": [], "prises": []})
 		fil_de[bout] = rangs[fil_de[bout]]
 		var id := bout.get_slice("/", 0)
-		for table: String in ["piles", "dynamos", "ampoules"]:
+		for table: String in ["piles", "dynamos", "ampoules", "prises"]:
 			if get(table).has(id):
 				fils[fil_de[bout]][table].append(id)
 
@@ -668,7 +672,7 @@ func _energie_corde_j(t: Dictionary, corde_m: float) -> float:
 func energie_attendue_j() -> float:
 	return (depart_j + chaleur_j + travail_main_j + alimentation_j - pertes_j - gaz.energie_sortie_j
 			- travail_atmosphere_j - travail_pompe_j - travail_paroi_j - axes.frottement_j - axes.refroidi_j
-			+ chute_j + pile_j - choc_marteau_j - bobine_j - lumiere_j - pertes_balancier_j)
+			+ chute_j + pile_j + prise_j - choc_marteau_j - bobine_j - lumiere_j - pertes_balancier_j)
 
 
 ## Eau et vapeur dans la machine et les puits, plus celle qui est partie, moins celle qui est venue.
@@ -987,6 +991,27 @@ func pousser_balancier(id: String) -> void:
 
 # --- Électricité ---
 
+## Ce qu'une prise montre au câble : une tension derrière une résistance, infinie si rien ne mène au bâti.
+## Une dynamo sur un axe léger change de vitesse dès qu'elle débite : sa résistance compte ce recul sur la durée donnée.
+func vue_de_la_prise(id: String, duree_s: float) -> Vector2:
+	var f: Dictionary = fils[fil_de[id + "/fil"]]
+	var courant := 0.0
+	var conductance := 0.0
+	for p: String in f.piles:
+		var g: float = 1.0 / (piles[p].etages * Electricite.PILE_OHM)
+		courant += g * (piles[p].etages * Electricite.PILE_V if piles[p].reste_c > 0.0 else 0.0)
+		conductance += g
+	for d: String in f.dynamos:
+		var k: float = dynamos[d].v_par_rad_s
+		var g: float = 1.0 / (dynamos[d].ohm + k * k * duree_s / axes.inertie_sentie_kg_m2(dynamos[d].axe))
+		courant -= g * k * axes.vitesse_rad_s[dynamos[d].axe]
+		conductance += g
+	for a: String in f.ampoules:
+		if not ampoules[a].grillee:
+			conductance += 1.0 / Recepteurs.FILAMENT_OHM
+	return Vector2(courant / conductance, 1.0 / conductance) if conductance > 0.0 else Vector2(0.0, INF)
+
+
 func _pousser_dynamos(couples: PackedFloat64Array, dt_s: float) -> void:
 	for f: Dictionary in fils:
 		var tensions := PackedFloat64Array()
@@ -1002,7 +1027,19 @@ func _pousser_dynamos(couples: PackedFloat64Array, dt_s: float) -> void:
 			if not ampoules[id].grillee:
 				tensions.append(0.0)
 				resistances.append(Recepteurs.FILAMENT_OHM)
-		f.tension_v = Electricite.tension_du_fil_v(tensions, resistances)
+		var entre_a := 0.0
+		for id: String in f.prises:
+			entre_a += prises[id].courant_a
+			if prises[id].essai_v > 0.0:
+				tensions.append(prises[id].essai_v)
+				resistances.append(Electricite.ESSAI_OHM)
+		f.tension_v = Electricite.tension_du_fil_v(tensions, resistances, entre_a)
+		for id: String in f.prises:
+			var p: Dictionary = prises[id]
+			p.essai_a = (p.essai_v - f.tension_v) / Electricite.ESSAI_OHM if p.essai_v > 0.0 else 0.0
+			var recu: float = f.tension_v * (p.courant_a + p.essai_a) * dt_s
+			p.recu_j += recu
+			prise_j += recu
 		var i := 0
 		for id: String in f.piles:
 			var a: float = (tensions[i] - f.tension_v) / resistances[i]

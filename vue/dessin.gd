@@ -30,7 +30,7 @@ const PAS_POINTS_M := 0.05
 const LUMIERE_M := Machine.EXCENTRIQUE_M - Machine.RECOUVREMENT_M
 
 ## Du fond vers l'avant.
-const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "poulie", "embrayage",
+const ORDRE := ["trou_charbon", "trou_eau", "trou_fumee", "trou_chute", "trou_axe", "trou_levier", "trou_fil", "puits", "foyer", "chaudiere", "forgee", "volant", "roue_pales", "poulie", "embrayage",
 		"engrenage", "frein", "sirene", "ressort", "dynamo", "aiguille", "balancier", "cliquet", "treuil", "marteau", "lampe", "regulateur",
 		"pile", "ampoule", "interrupteur", "robinet", "sifflet", "cylindre", "pompe", "tiroir", "soupape", "manivelle", "excentrique"]
 
@@ -685,6 +685,20 @@ func _dynamo(id: String, piece: Dictionary) -> void:
 	_masse(Vector2(-0.03, -0.085))
 
 
+## Une prise : son trou, et au-dessus la réglette du courant d'essai.
+func _trou_fil(id: String, piece: Dictionary) -> void:
+	var fil: Color = COULEURS.fil
+	_boite(Rect2(-0.035, -0.035, 0.07, 0.07), _gras(id), 0.2)
+	_cercle(Vector2.ZERO, 0.02, 2.0)
+	draw_circle(Vector2.ZERO, 0.009, Color(fil, 0.25 + 0.75 * clampf(0.3 * absf(mecanisme.prises[id].essai_a), 0.0, 1.0)))
+	_ligne(Vector2(0.0, -0.035), Vector2(0.0, -0.05), 2.0, fil)
+	var haut := MondeBleu.ESSAI_BAS_M + Pieces.REGLAGES.trou_fil.essai_v[2] * MondeBleu.ESSAI_M_PAR_V
+	_ligne(Vector2(0.0, 0.035), Vector2(0.0, haut), 1.0, FIN)
+	var y: float = MondeBleu.ESSAI_BAS_M + piece.essai_v * MondeBleu.ESSAI_M_PAR_V
+	_ligne(Vector2(0.0, 0.035), Vector2(0.0, y), 2.5, fil if piece.essai_v > 0.0 else FIN)
+	_ligne(Vector2(-0.016, y), Vector2(0.016, y), _gras(id, "essai_v") + 2.0, MOUVEMENT)
+
+
 func _ampoule(id: String, _piece: Dictionary) -> void:
 	var etat: Dictionary = mecanisme.ampoules[id]
 	_couleur = MAL if etat.grillee else TRAIT
@@ -1028,6 +1042,8 @@ func _courant_a(id: String, port: String) -> float:
 		return mecanisme.piles[id].courant_a
 	if mecanisme.dynamos.has(id):
 		return mecanisme.dynamos[id].courant_a
+	if mecanisme.prises.has(id):
+		return mecanisme.prises[id].essai_a + mecanisme.prises[id].courant_a
 	if mecanisme.ampoules.has(id) and not mecanisme.ampoules[id].grillee:
 		return -mecanisme.fils[mecanisme.fil_de[id + "/" + port]].tension_v / Mecanisme.Recepteurs.FILAMENT_OHM
 	return 0.0

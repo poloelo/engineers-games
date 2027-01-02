@@ -38,6 +38,8 @@ func _ready() -> void:
 		_batir(id, plan.pieces[id])
 	for id: String in machine.posee.mecanisme.manettes:
 		_pieces.z_de[id] = machine.profond.y + Machine.MANETTE_Z_M
+	for id: String in machine.posee.mecanisme.prises:
+		_pieces.z_de[id] = machine.profond.y + Machine.MANETTE_Z_M
 	_pieces.carter = true
 	_pieces.position = machine.place(Vector2.ZERO)
 	add_child(_pieces)
@@ -53,7 +55,7 @@ func _boite(parent: Node3D, taille: Vector3, couleur: Color, ou := Vector3.ZERO)
 	return Formes.boite(parent, taille, couleur, Transform3D(Basis(), ou), false)
 
 
-## Ce qui porte les pièces : un poteau derrière chaque axe, des pieds sous le feu et sous les manettes.
+## Ce qui porte les pièces : un poteau derrière chaque axe et chaque pièce électrique, des pieds sous le feu et sous les manettes.
 func _batir(id: String, piece: Dictionary) -> void:
 	var ici := machine.place(Pieces.position(piece), Pieces.profondeur_m(piece))
 	if piece.type in Pieces.TOURNANTES:
@@ -75,14 +77,20 @@ func _batir(id: String, piece: Dictionary) -> void:
 			_boite(self, Vector3(0.09, 0.9, 0.09), FONTE, ici + CHEMINEE)
 		"cylindre":
 			_boite(self, Vector3(0.05, maxf(0.05, ici.y), 0.1), Formes.BOIS, Vector3(ici.x + 0.05, 0.5 * ici.y, ici.z))
+		"ampoule", "pile", "interrupteur":
+			_boite(self, Vector3(0.04, maxf(0.05, ici.y + 0.04), 0.03), Formes.BOIS, Vector3(ici.x, 0.5 * (ici.y + 0.04), ici.z - 0.06))
+		"trou_fil":
+			_boite(self, Vector3(0.05, maxf(0.05, ici.y), 0.03), Formes.BOIS, Vector3(ici.x, 0.5 * ici.y, machine.profond.y + Machine.MANETTE_Z_M - 0.03))
 		"trou_levier":
 			# Un support devant le bâti, qu'on voit de loin.
 			var z := machine.profond.y + Machine.MANETTE_Z_M
 			_boite(self, Vector3(0.05, maxf(0.05, ici.y - Pieces.MANETTE_PIED_M), 0.05), Formes.BOIS, Vector3(ici.x, 0.5 * (ici.y - Pieces.MANETTE_PIED_M), z))
 
 
-## La soute de bois, le tonneau d'eau, le tube de niveau et le manomètre.
+## La soute de bois, le tonneau d'eau, le tube de niveau et le manomètre. Sans feu ni chaudière, il n'y a rien à remplir.
 func _batir_jauges() -> void:
+	if machine.posee.mecanisme.foyers.is_empty() and machine.posee.mecanisme.chaudieres.is_empty():
+		return
 	var x := -0.5 * machine.cadre.size.x - 0.2
 	_boite(self, Vector3(0.24, 0.04, 0.3), FONTE, Vector3(x, 0.02, 0.1))
 	_bois = _boite(self, Vector3(0.22, 1.0, 0.28), Formes.BOIS, Vector3(x, 0.0, 0.1))
@@ -135,6 +143,8 @@ func _process(_delta: float) -> void:
 	_vapeur.emitting = souffle[0] > 1e-6
 	for id: String in m.tiroirs:
 		_vapeur.position = machine.place(Pieces.attache(posee.plan, id, "echappement"), Pieces.profondeur_m(posee.plan.pieces[id]))
+	if _bois == null:
+		return
 	_remplir(_bois, posee.bois_kg / MachinePosee.RESERVE_MAX_KG)
 	_remplir(_eau, posee.eau_kg / MachinePosee.RESERVE_MAX_KG)
 	if _niveau:
